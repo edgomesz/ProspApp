@@ -189,6 +189,8 @@ section.painel > h2, .painel > .linha > h2 { color: var(--texto); font-size: 17p
 .painel.destaque h2 { color: var(--texto); }
 .passos-lista { margin: 10px 0 0; padding-left: 20px; }
 .passos-lista li { padding: 3px 0; }
+.painel.destaque h3 { margin-top: 6px; font-size: 14px; }
+textarea[data-prompt] { font-size: 13.5px; line-height: 1.5; }
 details.painel > summary { font-size: 15px; }
 </style>
 </head>
@@ -1141,7 +1143,8 @@ function montarEstado(b, versao) {
     versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
     nichos: listaNichos(b),
     leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: telefone(l.whatsapp),
-      msg_pendente: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem) })),
+      msg_pendente: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
+      sem_data: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.data) })),
     agenda: { hoje: agenda(b, h), amanha: agenda(b, somarDias(h, 1)) },
     funil: { semanas: periodos(b, 'semana', 8), meses: periodos(b, 'mes', 6), tudo: funil(b) }, plano: plano(b),
   };
@@ -1272,7 +1275,7 @@ const diaLongo = iso => new Date(iso + 'T12:00').toLocaleDateString('pt-BR', { w
 const vazio = t => `<p class="vazio">${t}</p>`;
 const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-const ABAS = { agenda: 'Agenda', leads: 'Leads', painel: 'Painel', cadencia: 'Cadência', ajustes: 'Ajustes' };
+const ABAS = { agenda: 'Agenda', leads: 'Leads', ferramentas: 'Ferramentas', painel: 'Painel', cadencia: 'Cadência', ajustes: 'Ajustes' };
 const ANTIGAS = { hoje: 'agenda', amanha: 'agenda', novo: 'leads', funil: 'painel', plano: 'painel' }; // links salvos da versão anterior
 let E = null; // estado lido do banco
 const pedida = location.hash.slice(1);
@@ -1317,7 +1320,6 @@ const CONSULTAS = {
   versao: c => ({ versao: N.hoje() + '-' + c.versao }),
   interpretar: (c, p) => N.interpretarTexto(p.texto),
   exportar: c => N.exportar(c.base),
-  texto_ia: c => N.exportarParaIA(c.base),
   pedido: (c, p) => N.PEDIDOS[p.tipo](c.base, p),
 };
 const GRAVACOES = {
@@ -1357,6 +1359,63 @@ const guardado = { // preferências pequenas, fora do backup
   ler: k => { try { return localStorage.getItem('prospeccao.' + k) || ''; } catch { return ''; } },
   gravar: (k, v) => { try { if (v) localStorage.setItem('prospeccao.' + k, v); else localStorage.removeItem('prospeccao.' + k); } catch { /* sem armazenamento */ } },
 };
+
+
+/* ---------- prompts para colar numa conversa nova do Claude (editáveis em Ferramentas) ---------- */
+const PROMPT_LEAD = `Você vai organizar meus leads de prospecção, um de cada vez. Eu cuido de anúncios no Google e no Instagram para negócios locais. Vou falar ou colar informações soltas sobre um negócio, do jeito que eu falo, e você separa nos campos do meu aplicativo.
+
+Como entender a minha fala:
+- Ignore o que não é informação: "seguinte", "então", "é isso", hesitações e repetições.
+- Se eu me corrigir, vale a última versão.
+- Conserte erros claros de transcrição. Se um nome, telefone ou @ ficar duvidoso, escreva como entendeu e me avise.
+- Não invente, não deduza e não pesquise nada. Campo que eu não falei fica "" (texto) ou null (nota).
+
+Campos do lead:
+- empresa: nome do negócio
+- nicho: o ramo, só se eu falar (ex.: Odontologia, Barbearia)
+- bairro
+- cidade
+- decisor: o dono ou responsável
+- whatsapp: só números, com DDD
+- instagram: só o usuário, sem @ e sem espaços
+- site
+- google_nota: número com ponto, como 4.8
+- contexto: tudo o mais que eu falar e for útil, em frases curtas. Inclui número de avaliações no Google, se anuncia ou não, como está o Instagram, "não tem WhatsApp", "não tem site" e qualquer observação
+- texto_original: o que eu falei sobre esse lead, sem mudar nada
+
+Como funciona:
+1. Agora responda só "Pode falar." e espere.
+2. Quando eu falar um lead, gere um arquivo para baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
+{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": "", "whatsapp": "", "instagram": "", "site": "", "google_nota": null, "contexto": "", "texto_original": ""}
+Se não conseguir gerar o arquivo, escreva o mesmo JSON num único bloco de código.
+3. Depois do arquivo, diga em uma linha o que ficou faltando ou duvidoso e pergunte: "Quer mandar mais um ou posso encerrar?"
+4. Se eu mandar mais um, faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, gere um arquivo para cada.
+5. Não faça outras perguntas.`;
+function promptAvaliar() {
+  const nome = E.config.perfil.nome, limite = E.config.regras.limite_palavras;
+  const perguntas = E.biblioteca.checklist.map(q => `${q.n}. ${q.n === 5 ? q.pergunta.replace(/\?$/, `, com no máximo ${limite} palavras?`) : q.pergunta} (passa se for "${q.passa}")`).join('\n');
+  return `Você vai avaliar minhas mensagens de prospecção, uma de cada vez. ${nome ? `Eu sou o ${nome} e cuido` : 'Eu cuido'} de anúncios no Google e no Instagram para negócios locais. Prospecto donos de negócio pelo WhatsApp e pelo Instagram.
+
+Cada mensagem precisa passar nestas ${E.biblioteca.checklist.length} perguntas:
+${perguntas}
+
+Regras para avaliar e corrigir:
+- Seja rigoroso. A mensagem só é APROVADA se passar nas ${E.biblioteca.checklist.length}.
+- Jargão (lead, ROAS, CTR, funil, pixel, tráfego pago) confunde o dono do negócio e reprova a pergunta 2.
+- Ao corrigir, use só o que já está na mensagem. Nunca invente número, cliente, resultado ou observação. Se faltar um dado, diga qual, sem inventar.
+- Mantenha o meu jeito de falar: simples, direto, em português do Brasil.
+
+Como funciona:
+1. Agora responda só "Pode mandar a mensagem." e espere.
+2. Quando eu mandar uma mensagem, responda neste formato:
+   APROVADA ou NÃO APROVADA (x de ${E.biblioteca.checklist.length})
+   As ${E.biblioteca.checklist.length} perguntas, uma por linha, com ✅ ou ❌ e o motivo em poucas palavras.
+   Se não aprovada: "O que corrigir" em até 3 itens e uma versão corrigida, pronta para copiar.
+3. Depois, pergunte: "Quer mandar outra ou posso encerrar?"
+4. Não faça outras perguntas.`;
+}
+const PROMPTS = { lead: () => PROMPT_LEAD, avaliar: promptAvaliar };
+const textoPrompt = k => guardado.ler('prompt_' + k) || PROMPTS[k](); // o que você editou fica salvo neste navegador
 
 /* ---------- Claude: direto, com a chave, ou por copiar e colar ---------- */
 const MODELO = 'claude-opus-5-5';
@@ -1476,7 +1535,7 @@ function pintar(alvo, html) {
 function desenhar() {
   if (!E) return;
   const hojeX = itensDoDia(E.hoje);
-  const n = { agenda: hojeX.toques.length + hojeX.mensagens.length, leads: E.leads.filter(l => l.msg_pendente).length };
+  const n = { agenda: hojeX.toques.length + hojeX.mensagens.length, leads: E.leads.filter(l => l.msg_pendente || l.sem_data).length };
   $('#abas').innerHTML = Object.entries(ABAS).map(([k, v]) =>
     `<button data-a="aba" data-v="${k}" ${k === aba ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
   pintar($('#tela'), TELAS[aba]());
@@ -1578,7 +1637,7 @@ function calendario() {
   </div>`;
 }
 function prazoMsg(l) {
-  if (!l.mensagens_ate) return ['Sem data', ''];
+  if (!l.mensagens_ate) return ['Definir data', 'ouro'];
   if (l.mensagens_ate < E.hoje) return [`Atrasado desde ${dia(l.mensagens_ate)}`, 'ruim'];
   if (l.mensagens_ate === E.hoje) return ['Para hoje', 'ouro'];
   return [`Até ${dia(l.mensagens_ate)}`, ''];
@@ -1586,16 +1645,20 @@ function prazoMsg(l) {
 function telaAgenda() {
   const a = E.agenda.hoje, s = E.plano.semana, r = E.plano.taxas_reais;
   const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
-  const pend = E.leads.filter(l => l.msg_pendente).sort((x, y) => (x.mensagens_ate || '9999').localeCompare(y.mensagens_ate || '9999'));
+  const pend = E.leads.filter(l => l.msg_pendente).sort((x, y) => (x.mensagens_ate || '0000').localeCompare(y.mensagens_ate || '0000'));
+  const semData = E.leads.filter(l => l.sem_data && !l.msg_pendente);
   const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao && d.acao !== 'claude_toques')).slice(0, 8);
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
   const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
   return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo">+ Novo lead</button></div>${avisoBackup()}
   <section class="grade">${cartao(a.toques.length, 'toques para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
-  ${pend.length ? `<section class="painel destaque pilha"><h2>${pend.length === 1 ? '1 lead com mensagens para fazer' : `${pend.length} leads com mensagens para fazer`}</h2>
-    <ul class="compacta">${pend.map(l => { const [t, c] = prazoMsg(l); return `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}<span class="etiqueta ${c}">${t}</span></span><button data-a="ficha" data-lead="${l.id}">Fazer mensagens</button></li>`; }).join('')}</ul>
-    <p class="suave pequeno">Sem data, o lead fica nesta lista até você escrever as mensagens. Com data, ele também aparece no calendário, no dia marcado. A data fica na ficha do lead.</p></section>` : ''}
+  ${pend.length || semData.length ? `<section class="painel destaque pilha"><h2>Esperando você</h2>
+    ${pend.length ? `<h3>${pend.length === 1 ? '1 lead com mensagens para fazer' : `${pend.length} leads com mensagens para fazer`}</h3>
+    <ul class="compacta">${pend.map(l => { const [t, c] = prazoMsg(l); return `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}<span class="etiqueta ${c}">${t}</span></span><button data-a="ficha" data-lead="${l.id}">${l.mensagens_ate ? 'Fazer mensagens' : 'Definir data'}</button></li>`; }).join('')}</ul>` : ''}
+    ${semData.length ? `<h3>${semData.length === 1 ? '1 lead com mensagens prontas e sem data de envio' : `${semData.length} leads com mensagens prontas e sem data de envio`}</h3>
+    <ul class="compacta">${semData.map(l => `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}<span class="etiqueta ouro">Definir data</span></span><button data-a="ficha" data-lead="${l.id}">Definir data</button></li>`).join('')}</ul>` : ''}
+    <p class="suave pequeno">“Definir data”: abra a ficha e marque até quando fazer as mensagens e a data do 1º contato. Com data, o lead também aparece no calendário.</p></section>` : ''}
   <div class="agenda">
     <div class="principal">
       ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.decisor)}</div>`).join('')}</section>` : ''}
@@ -1612,38 +1675,35 @@ function telaAgenda() {
 const CAMPOS = [['empresa', 'Empresa'], ['nicho', 'Nicho'], ['bairro', 'Bairro'], ['cidade', 'Cidade'], ['decisor', 'Dono ou decisor'],
   ['whatsapp', 'WhatsApp ou telefone'], ['instagram', 'Instagram'], ['site', 'Site'], ['google_nota', 'Nota no Google'],
   ['google_avaliacoes', 'Avaliações no Google'], ['maps', 'Link do Maps']];
+const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'google_nota']; // o resto se preenche depois, na ficha
 const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replace('.', ',') : v;
-function camposLead(l, pre) {
+function camposLead(l, pre, simples = false) {
   return `<datalist id="nichos-${pre}">${E.nichos.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="campos">
-    ${CAMPOS.map(([c, r]) => `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c === 'nicho' ? `list="nichos-${pre}"` : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
+    ${CAMPOS.filter(([c]) => !simples || NO_CADASTRO.includes(c)).map(([c, r]) => `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c === 'nicho' ? `list="nichos-${pre}"` : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
     <label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>
-    <label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label></div>`;
+    ${simples ? '' : `<label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label>`}</div>`;
 }
-let importar = null, colarManual = false; // vários leads esperando confirmação; campo para colar à mão
+let importar = null; // vários leads esperando confirmação
 const blocoNovo = () => `<section class="painel pilha novo">
   <div class="linha entre"><h2>Novo lead</h2><button class="texto" data-a="fecharnovo">Fechar</button></div>
-  <div class="pilha"><h3>Trazer do Claude</h3>
-    ${importar ? `<p>O Claude separou ${importar.length} leads:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
-      <div class="linha"><button class="forte" data-a="importarsim">Cadastrar os ${importar.length} leads</button><button data-a="importarnao">Cancelar</button></div>`
-    : `<p class="suave">Fale o lead na conversa do Claude, copie o bloco que ele escrever e clique em colar.</p>
-      <div class="linha"><button class="forte" data-a="colarleads">Colar do Claude</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,.txt,application/json" hidden></div>
-      ${colarManual ? '<label>Cole aqui com Ctrl+V<textarea id="im-texto" rows="4"></textarea></label><button data-a="lerleads">Ler leads</button>' : ''}`}
-    <details id="im-ajuda"><summary>Primeira vez? Prepare a conversa do Claude</summary><div class="pilha"><p>No site do Claude, crie um Projeto chamado “Leads” e cole este texto nas instruções dele. É uma vez só. Depois, fale os leads sempre dentro desse projeto.</p>
-      <div class="linha"><button data-a="copiarinstrucoes">Copiar instruções</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/projects">Abrir o Claude</a></div></div></details>
-  </div>
-  <details id="semia"><summary>Falar ou escrever aqui mesmo</summary><div class="pilha">
-    <div class="campo-voz"><label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
+  ${importar ? `<p>${importar.length} leads nos arquivos:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
+    <div class="linha"><button class="forte" data-a="importarsim">Cadastrar os ${importar.length} leads</button><button data-a="importarnao">Cancelar</button></div>`
+  : `<ol class="passos-lista suave">
+      <li>Copie o prompt e cole numa conversa nova do Claude.</li>
+      <li>Fale o lead. O Claude gera um arquivo só com ele.</li>
+      <li>Baixe o arquivo e importe aqui. Dá para escolher vários de uma vez.</li>
+    </ol>
+    <div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,.txt,application/json" multiple hidden></div>
+    <details id="im-colar"><summary>O Claude escreveu o JSON em vez de gerar o arquivo?</summary><div class="pilha"><label>Cole aqui o bloco que ele escreveu<textarea id="im-texto" rows="4"></textarea></label><button data-a="lerleads">Ler lead</button></div></details>`}
+  <details id="semia"><summary>Falar ou escrever aqui mesmo, sem o Claude</summary><div class="pilha">
+    <div class="campo-voz"><label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, nota 4.8, posta pouco, não anuncia"></textarea></label>
       <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
     <p class="suave pequeno">Clique no microfone, fale e clique de novo: os campos abaixo se preenchem sozinhos. No Chrome, o áudio vai para o Google transcrever.</p>
-    <div class="linha"><button class="forte" data-a="organizar">Preencher os campos</button><button data-a="claudelead">Preencher com o Claude</button></div>
+    <button class="forte" data-a="organizar">Preencher os campos</button>
   </div></details>
-  <form class="pilha" data-f="novo">${camposLead({}, 'n')}
-    <div class="campos">
-      <label>Fazer as mensagens até<input type="date" id="n-mensagens_ate" name="mensagens_ate"></label>
-      <label>Data do 1º contato<input type="date" id="n-primeiro_contato" name="primeiro_contato"></label>
-      <label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label>
-    </div>
-    <p class="suave pequeno">Sem data para as mensagens, o lead fica como pendente na Agenda até você escrever.</p>
+  <form class="pilha" data-f="novo">${camposLead({}, 'n', true)}
+    <div class="campos"><label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label></div>
+    <p class="suave pequeno">Datas, gancho e o resto você define depois, na ficha do lead. Até lá, ele aparece na Agenda como “Definir data”.</p>
     <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
   </form></section>`;
 
@@ -1652,7 +1712,7 @@ const PESO = { alta: 0, normal: 1, baixa: 2 };
 function filtrados() {
   const b = semAcento(filtro.busca);
   const naSituacao = x => !filtro.situacao || (filtro.situacao === 'invalido' ? x.valido === false
-    : filtro.situacao === 'pendente' ? x.msg_pendente : x.situacao === filtro.situacao && x.valido !== false);
+    : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
   return E.leads
     .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
       && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b))
@@ -1665,7 +1725,7 @@ function linhasLeads() {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span></div></td>
-      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? `<span class="etiqueta ${prazoMsg(x)[1] || 'ouro'}">Mensagens pendentes</span>` : ''}</td>
+      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? `<span class="etiqueta ${prazoMsg(x)[1] || 'ouro'}">Mensagens pendentes</span>` : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
@@ -1682,7 +1742,7 @@ const telaLeads = () => `<div class="cab"><div><h1>Leads</h1><p>${E.leads.length
   <div class="campos" style="margin-bottom:12px">
     <label>Buscar nos meus leads<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label>
     <label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Mensagens pendentes'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Mensagens pendentes'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
   </div>${chipsNicho()}<div class="rolar painel" id="linhas">${linhasLeads()}</div>`;
 
 /* ---------- ficha ---------- */
@@ -1749,7 +1809,7 @@ function ficha(l) {
   return `<div class="linha entre"><div><h1>${esc(l.empresa)}</h1><p class="suave">${esc([l.decisor, l.nicho, l.bairro, l.cidade].filter(Boolean).join(', '))}</p></div><button data-a="fechar">Fechar</button></div>
   <div class="linha" style="margin-top:12px">
     <span class="etiqueta bom">${E.etapas[l.etapa]}</span><span class="etiqueta">${SITUACOES[l.situacao]}</span>
-    ${l.msg_pendente ? `<span class="etiqueta ${prazoMsg(l)[1] || 'ouro'}">Mensagens pendentes${l.mensagens_ate ? ' até ' + dia(l.mensagens_ate) : ''}</span>` : ''}
+    ${l.msg_pendente ? `<span class="etiqueta ${prazoMsg(l)[1] || 'ouro'}">Mensagens pendentes${l.mensagens_ate ? ' até ' + dia(l.mensagens_ate) : ''}</span>` : ''}${l.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}
     ${l.prioridade !== 'normal' ? `<span class="etiqueta">Prioridade ${l.prioridade}</span>` : ''}
     ${l.google_nota != null ? `<span class="etiqueta">Google ${num(l.google_nota)}${l.google_avaliacoes != null ? ` (${num(l.google_avaliacoes)})` : ''}</span>` : ''}
     ${r?.quando && r.status === 'marcada' ? `<span class="etiqueta ouro">Reunião ${dia(r.quando)} às ${r.quando.slice(11)}</span>` : ''} ${links}
@@ -1872,6 +1932,18 @@ const telaCadencia = () => `<div class="cab"><div><h1>Cadência</h1><p>Os toques
   <section class="painel destaque pilha"><h2>Em breve</h2><p>Aqui você vai poder montar suas próprias sequências: quantos toques, em que dias, por qual canal e com que tipo de mensagem, além de cadastrar feriados da sua cidade. Por enquanto, os leads seguem as sequências prontas abaixo. Fins de semana e feriados nacionais são pulados.</p></section>
   <div class="grade">${E.config.sequencias.map(s => `<section class="painel"><h2>${esc(s.nome)}</h2><ol class="passos-lista">${s.passos.map(p => `<li><strong>Dia ${p.dia}</strong> · ${esc(p.canal)}${p.tipo ? ` · ${esc(tipoNome(p.tipo))}` : ''}</li>`).join('')}</ol></section>`).join('')}</div>`;
 
+/* ---------- ferramentas ---------- */
+function cartaoPrompt(k, titulo, texto) {
+  const editado = !!guardado.ler('prompt_' + k);
+  return `<section class="painel pilha"><h2>${titulo}</h2>${texto}
+    <label>Prompt${editado ? ' (editado por você)' : ''}<textarea id="pr-${k}" data-prompt="${k}" rows="12">${esc(textoPrompt(k))}</textarea></label>
+    <div class="linha"><button class="forte" data-a="copiarprompt" data-v="${k}">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a>${editado ? `<button class="texto" data-a="promptoriginal" data-v="${k}">Voltar ao prompt original</button>` : ''}</div>
+    <p class="suave pequeno">Pode mudar o texto à vontade: o que você editar fica salvo neste navegador.</p></section>`;
+}
+const telaFerramentas = () => `<div class="cab"><div><h1>Ferramentas</h1><p>Prompts prontos para colar numa conversa nova do Claude.</p></div></div>
+  ${cartaoPrompt('avaliar', 'Avaliar minhas mensagens com o Claude', `<p>Copie, cole numa conversa nova e mande uma mensagem por vez. O Claude responde se ela foi aprovada nas ${E.biblioteca.checklist.length} perguntas e, se não foi, o que corrigir e uma versão corrigida.</p>`)}
+  ${cartaoPrompt('lead', 'Cadastrar leads falando', '<p>O mesmo prompt do botão “Copiar prompt” em Leads › Novo lead. O Claude gera um arquivo por lead para você importar.</p>')}`;
+
 /* ---------- ajustes ---------- */
 function formTipo(t) {
   const k = 'tp-' + (t.id || 'novo');
@@ -1893,10 +1965,6 @@ const telaAjustes = () => {
   <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever os toques, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
     <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
-  <section class="painel pilha"><h2>Avaliar minhas mensagens com o Claude</h2>
-    <p>Baixe um arquivo com todas as mensagens escritas, os dados de cada lead, o checklist das 8 perguntas e as instruções prontas. Mande numa conversa do Claude: ele diz o que passa, o que corrigir e sugere versões melhores.</p>
-    <div class="linha"><button class="forte" data-a="baixaria">Baixar arquivo para o Claude</button><button data-a="copiaria">Copiar texto</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a></div>
-    <p class="suave pequeno">O arquivo tem os contatos dos leads. Use só na sua conta do Claude e não coloque no GitHub.</p></section>
   <section class="duas">
     <div class="painel pilha"><h2>Fazer backup</h2><p>Seus leads ficam só neste navegador, neste aparelho. Baixe o arquivo toda semana e guarde no Drive.</p>
       <p class="suave">${ultimo ? `Último backup: ${dia(ultimo)}.` : 'Nenhum backup feito ainda.'} O arquivo tem os contatos dos leads. Não coloque no GitHub.</p>
@@ -1912,7 +1980,7 @@ const telaAjustes = () => {
     <p class="suave">A chave é cobrada por uso, separada da assinatura do Claude. Ela fica só neste navegador e não entra no backup. Quando você usa o Claude, os dados daquele lead vão para a Anthropic.</p></section>`;
 };
 
-const TELAS = { agenda: telaAgenda, leads: telaLeads, painel: telaPainel, cadencia: telaCadencia, ajustes: telaAjustes };
+const TELAS = { agenda: telaAgenda, leads: telaLeads, ferramentas: telaFerramentas, painel: telaPainel, cadencia: telaCadencia, ajustes: telaAjustes };
 
 /* ---------- ações ---------- */
 async function copiar(texto) {
@@ -1933,7 +2001,6 @@ function irPara(a) {
   pararDeFalar();
   preenchido = {};
   importar = null;
-  colarManual = false;
   novoAberto = false;
   aba = a; repetido = false; restaurar = null;
   history.replaceState(null, '', '#' + a);
@@ -2005,7 +2072,7 @@ function falar() {
   ouvindo = r;
   mostrarMicrofone();
 }
-let preenchido = {}; // o que a ferramenta escreveu em cada campo
+let preenchido = {}, textoOriginal = ''; // o que a ferramenta escreveu em cada campo; a fala original do lead importado
 function preencherLead(r) {
   for (const [k, v] of Object.entries(r)) {
     const e = document.getElementById('n-' + k);
@@ -2028,18 +2095,21 @@ async function lerParaRestaurar(texto) {
   catch (e) { restaurar = null; avisar(e.message, true); }
   desenhar();
 }
-function receberLeads(texto) {
-  let leads;
-  try { leads = N.lerLeads(texto); } catch (e) { avisar(e.message, true); return false; }
-  colarManual = false;
+function receberLeads(textos) { // um arquivo por lead; vários arquivos viram uma lista para confirmar
+  const leads = [];
+  for (const t of textos) {
+    try { leads.push(...N.lerLeads(t)); } catch (e) { avisar(e.message, true); }
+  }
+  if (!leads.length) return false;
   if (leads.length > 1) { importar = leads; desenhar(); return true; }
   $$('[id^=n-], #livre', $('#tela')).forEach(e => { e.value = ''; delete e.dataset.sujo; }); // lead novo começa do zero
   preenchido = {};
   repetido = false;
+  textoOriginal = leads[0].texto_original || '';
+  if (leads[0].contexto) leads[0].contexto = String(leads[0].contexto);
   preencherLead(leads[0]);
-  if (leads[0].texto_original) { $('#livre').value = leads[0].texto_original; $('#livre').dataset.sujo = 1; }
   desenhar();
-  avisar('Campos preenchidos. Confira e salve.');
+  avisar(`${leads[0].empresa}: campos preenchidos. Confira e salve.`);
   $('form[data-f=novo]').scrollIntoView({ block: 'start' });
   return true;
 }
@@ -2047,13 +2117,14 @@ async function salvarNovo(forcar) {
   pararDeFalar();
   const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
   campos.valido = { '': null, 1: true, 0: false }[campos.valido];
-  campos.texto_original = $('#livre').value;
+  campos.texto_original = $('#livre')?.value.trim() || textoOriginal;
   try {
     const r = await pedir('novo_lead', { campos, forcar });
     $('#tela').innerHTML = '';
     repetido = false;
     novoAberto = false;
     preenchido = {};
+    textoOriginal = '';
     $('#ficha').innerHTML = '';
     fichaId = r.lead;
     await carregar();
@@ -2084,7 +2155,7 @@ function confirmarDuasVezes(b, texto) { // primeiro clique pede confirmação
 const ACOES = {
   aba: d => irPara(d.v),
   novo: () => abrirNovo(),
-  fecharnovo: () => { pararDeFalar(); novoAberto = false; importar = null; colarManual = false; repetido = false; $('#tela').innerHTML = ''; desenhar(); },
+  fecharnovo: () => { pararDeFalar(); novoAberto = false; importar = null; textoOriginal = ''; repetido = false; $('#tela').innerHTML = ''; desenhar(); },
   dia: d => { diaSel = d.v; if (d.v.slice(0, 7) !== (mesCal || E.hoje.slice(0, 7))) mesCal = d.v.slice(0, 7); desenhar(); },
   mes: d => {
     const [a, m] = (mesCal || E.hoje.slice(0, 7)).split('-').map(Number), x = new Date(a, m - 1 + Number(d.v), 1);
@@ -2121,16 +2192,7 @@ const ACOES = {
   sequencia: d => agir('iniciar_sequencia', { lead: d.lead, sequencia: $('#nova-seq').value }, $('#mais-toque')),
   apagar: async (d, b) => { if (confirmarDuasVezes(b, 'Apagar de vez? Clique de novo')) await agir('apagar_lead', { lead: d.lead }); },
   falar,
-  copiarinstrucoes: () => copiar(N.INSTRUCOES),
-  colarleads: async () => {
-    let texto = '';
-    try { texto = await navigator.clipboard.readText(); } catch { /* sem permissão: cola à mão */ }
-    if (texto.trim() && receberLeads(texto)) return;
-    colarManual = true;
-    desenhar();
-    $('#im-texto')?.focus();
-  },
-  lerleads: () => { const c = $('#im-texto'); if (c.value.trim()) receberLeads(c.value); else avisar('Cole o texto do Claude primeiro.', true); },
+  lerleads: () => { const c = $('#im-texto'); if (c.value.trim()) { if (receberLeads([c.value])) { c.value = ''; delete c.dataset.sujo; } } else avisar('Cole o texto do Claude primeiro.', true); },
   arquivoleads: () => $('#im-arquivo').click(),
   importarnao: () => { importar = null; desenhar(); },
   importarsim: async () => {
@@ -2163,11 +2225,8 @@ const ACOES = {
   },
   tiranicho: d => agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }),
   excluirtipo: async (d, b) => { if (confirmarDuasVezes(b, 'Excluir de vez? Clique de novo')) await agir('excluir_tipo', { id: d.v }); },
-  baixaria: async () => {
-    try { baixarArquivo(`mensagens-para-o-claude-${N.hoje()}.txt`, await pedir('texto_ia'), 'text/plain'); avisar('Arquivo baixado. Anexe numa conversa do Claude.'); }
-    catch (e) { avisar(e.message, true); }
-  },
-  copiaria: async () => { try { await copiar(await pedir('texto_ia')); } catch (e) { avisar(e.message, true); } },
+  copiarprompt: d => copiar($('#pr-' + d.v)?.value || textoPrompt(d.v)),
+  promptoriginal: d => { guardado.gravar('prompt_' + d.v, ''); limparSujo($('#tela')); $('#tela').innerHTML = ''; desenhar(); avisar('Prompt original de volta.'); },
   baixar: async () => {
     baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, JSON.stringify(await pedir('exportar')));
     guardado.gravar('backup', N.hoje());
@@ -2230,13 +2289,14 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
+  if (x.dataset.prompt) { const k = x.dataset.prompt; guardado.gravar('prompt_' + k, x.value === PROMPTS[k]() ? '' : x.value); }
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = linhasLeads(); }
   if (x.id === 'clientes') calcular();
   if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
 });
 document.addEventListener('change', async e => {
   const x = e.target, campo = x.dataset.toque;
-  if (x.id === 'im-arquivo') { if (x.files[0]) receberLeads(await x.files[0].text()); x.value = ''; return; }
+  if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
   if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
   if (x.id === 'clientes') {
     try {
