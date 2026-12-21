@@ -211,6 +211,7 @@ details.painel > summary { font-size: 15px; }
 .vazio-col { text-align: center; padding: 18px 0; }
 button.etiqueta { cursor: pointer; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 99px; }
 a.botao.insta { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
+.coluna .arquivar-todos { margin: -4px 0 10px; padding: 0; }
 </style>
 </head>
 <body>
@@ -895,6 +896,7 @@ function registrarFeedback(b, id, tipo, nota, data, reuniao) {
   guardar(l, FEEDBACKS[tipo]);
   if (ETAPA_DO_FEEDBACK[tipo]) { l.valido = true; marcarEtapa(l, ETAPA_DO_FEEDBACK[tipo], data); } // se respondeu, o contato funciona
   if (!['nao_respondeu', 'visualizou', 'sem_verba'].includes(tipo)) { parar(l, FEEDBACKS[tipo]); l.situacao = 'ativo'; l.lembrete = null; }
+  if (tipo !== 'perdido' && tipo !== 'sem_interesse') l.arquivado = null; // respondeu depois: volta a aparecer
   if (tipo === 'sem_interesse' || tipo === 'perdido') l.situacao = tipo;
   else if (tipo === 'fechou') { l.situacao = 'fechado'; if (l.reuniao) l.reuniao.status = 'realizada'; }
   else if (tipo === 'sem_verba') l.prioridade = 'baixa';
@@ -937,6 +939,7 @@ function voltarEtapa(b, id, etapa) { // corrige a etapa: volta, ou tira de "perd
   l.etapa = 'extraido';
   marcarEtapa(l, etapa, hoje());
   if (['perdido', 'sem_interesse', 'fechado'].includes(l.situacao)) l.situacao = 'ativo';
+  l.arquivado = null;
   l.venda = null;
   if (alvo < ETAPAS.indexOf('reuniao')) l.reuniao = null;
   if (alvo >= ETAPAS.indexOf('valido')) l.valido = true;
@@ -952,6 +955,18 @@ function fecharVenda(b, id, p) {
   else { msg = registrarFeedback(b, id, 'fechou', p.nota, data); l = acharLead(b, id); }
   l.venda = { mensal, implantacao, data };
   return msg;
+}
+
+function arquivarLead(b, id, valor = true) { // some do pipeline e da agenda; continua no histórico e no Painel
+  const l = acharLead(b, id);
+  guardar(l, valor ? 'arquivamento' : 'desarquivamento');
+  l.arquivado = valor ? hoje() : null;
+  evento(l, 'arquivo', valor ? 'arquivado' : 'desarquivado');
+  return `${l.empresa}: ${valor ? 'arquivado' : 'de volta'}.`;
+}
+function arquivarVarios(b, ids) {
+  ids.forEach(id => arquivarLead(b, id));
+  return ids.length === 1 ? '1 lead arquivado.' : `${ids.length} leads arquivados.`;
 }
 
 /* ---------- dicas ---------- */
@@ -1006,7 +1021,7 @@ function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
   const ehHoje = dia === hoje(), cabe = d => d && (d === dia || (ehHoje && d < dia));
   const toques = [], reunioes = [], lembretes = [];
   for (const l of b.dados.leads) {
-    if (l.valido === false) continue;
+    if (l.valido === false || l.arquivado) continue;
     const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, prioridade: l.prioridade };
     for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: tem(l.whatsapp) ? telefone(l.whatsapp) : '', instagram: tem(l.instagram) ? l.instagram : '', atrasado: t.data < dia });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === dia) reunioes.push({ ...ref, quando: l.reuniao.quando });
@@ -1310,7 +1325,7 @@ function lerResposta(texto) {
 return {
   hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, marcarContatado, voltarEtapa, fecharVenda, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
+  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
@@ -1388,6 +1403,8 @@ const GRAVACOES = {
   apagar_lead: (b, p) => N.apagarLead(b, p.lead),
   marcar_valido: (b, p) => N.marcarValido(b, p.lead, p.valor),
   marcar_contatado: (b, p) => N.marcarContatado(b, p.lead),
+  arquivar: (b, p) => N.arquivarLead(b, p.lead, p.valor),
+  arquivar_varios: (b, p) => N.arquivarVarios(b, p.leads),
   voltar_etapa: (b, p) => N.voltarEtapa(b, p.lead, p.etapa),
   fechar_venda: (b, p) => N.fecharVenda(b, p.lead, p),
   feedback: (b, p) => N.registrarFeedback(b, p.lead, p.tipo, p.nota, p.data, p.reuniao),
@@ -1670,7 +1687,7 @@ function itensDoDia(iso) { // o que já passou e ficou pendente aparece em hoje
   if (iso < E.hoje) return r;
   const ehHoje = iso === E.hoje, cabe = d => d && (d === iso || (ehHoje && d < iso));
   for (const l of E.leads) {
-    if (l.valido === false) continue;
+    if (l.valido === false || l.arquivado) continue;
     for (const t of l.toques) if (t.status === 'pendente' && cabe(t.data)) r.toques.push({ l, t });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === iso) r.reunioes.push(l);
     if (l.lembrete && cabe(l.lembrete.data)) r.lembretes.push(l);
@@ -1764,7 +1781,7 @@ const SITUACOES = { ativo: 'Ativo', adiado: 'Falar depois', sem_interesse: 'Sem 
 const PESO = { alta: 0, normal: 1, baixa: 2 };
 function filtrados() {
   const b = semAcento(filtro.busca);
-  const naSituacao = x => !filtro.situacao || (filtro.situacao === 'invalido' ? x.valido === false
+  const naSituacao = x => !filtro.situacao || (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.valido === false
     : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
   return E.leads
     .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
@@ -1778,7 +1795,7 @@ function linhasLeads() {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div>${linkInsta(x) ? `<div style="margin-top:8px">${linkInsta(x)}</div>` : ''}</td>
-      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
+      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
@@ -1797,7 +1814,7 @@ function cartaoPipeline(l, col) {
   const prox = l.toques.find(t => t.status === 'pendente');
   let info = '';
   if (col === 'fechado') info = l.venda ? `<strong>${reais0(l.venda.mensal)}/mês</strong>${l.venda.implantacao ? ` <span class="suave">+ ${reais0(l.venda.implantacao)}</span>` : ''}` : `<button class="texto" data-a="venda" data-lead="${l.id}">Informar valor</button>`;
-  else if (col === 'perdido') info = `<span class="suave">${l.situacao === 'sem_interesse' ? 'Sem interesse' : 'Perdido'}</span>`;
+  else if (col === 'perdido') info = `<span class="suave">${l.situacao === 'sem_interesse' ? 'Sem interesse' : 'Perdido'}</span><button class="texto" data-a="arquivar" data-lead="${l.id}">Arquivar</button>`;
   else if (l.valido === false) info = '<span class="etiqueta ruim">Contato inválido</span>';
   else if (l.reuniao?.status === 'marcada' && l.reuniao.quando) info = `<span class="etiqueta ouro">Reunião ${dia(l.reuniao.quando)} às ${l.reuniao.quando.slice(11)}</span>`;
   else if (l.msg_pendente) info = '<span class="etiqueta ouro">Escrever mensagens</span>';
@@ -1814,13 +1831,13 @@ function cartaoPipeline(l, col) {
 }
 function pipeline() {
   const b = semAcento(filtro.busca);
-  const leads = E.leads.filter(x => (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
+  const leads = E.leads.filter(x => !x.arquivado && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
     && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b));
   if (!E.leads.length) return vazio('Nenhum lead ainda. Clique em Novo lead.');
-  return `<p class="suave pequeno">Arraste o cartão para outra coluna, ou use “Mover para…”. Role para o lado para ver todas as colunas. Ao mover para Fechados, o app pede o valor. Errou? Abra a ficha e clique em Desfazer.</p>
+  return `<p class="suave pequeno">Arraste o cartão para outra coluna, ou use “Mover para…”. Role para o lado para ver todas as colunas. Ao mover para Fechados, o app pede o valor. Errou? Abra a ficha e clique em Desfazer. Arquivados saem daqui e ficam na Lista, no filtro “Arquivados”.</p>
   <div class="pipeline">${COLUNAS().map(([k, n]) => {
     const aqui = leads.filter(l => colunaDe(l) === k), soma = k === 'fechado' ? aqui.reduce((s, l) => s + (l.venda?.mensal || 0), 0) : 0;
-    return `<section class="coluna" data-coluna="${k}" aria-label="${n}"><h2>${n} <span>${aqui.length}</span></h2>${soma ? `<p class="soma">${reais0(soma)}/mês</p>` : ''}
+    return `<section class="coluna" data-coluna="${k}" aria-label="${n}"><h2>${n} <span>${aqui.length}</span></h2>${soma ? `<p class="soma">${reais0(soma)}/mês</p>` : ''}${k === 'perdido' && aqui.length > 1 ? `<button class="texto pequeno arquivar-todos" data-a="arquivartodos" data-v="${aqui.map(l => l.id).join(',')}">Arquivar todos</button>` : ''}
       <div class="cartoes">${aqui.map(l => cartaoPipeline(l, k)).join('') || '<p class="suave pequeno vazio-col">Solte um lead aqui</p>'}</div></section>`;
   }).join('')}</div>`;
 }
@@ -1833,7 +1850,7 @@ function telaLeads() {
   <div class="campos" style="margin-bottom:12px">
     <label>Buscar nos meus leads<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label>
     ${visao === 'lista' ? `<label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>` : ''}
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']], filtro.situacao)}</select></label>` : ''}
   </div>${chipsNicho()}<div id="linhas" class="${visao === 'lista' ? 'rolar painel' : ''}">${conteudoLeads()}</div>`;
 }
 
@@ -1911,6 +1928,7 @@ function textoEvento(e) {
     case 'sequencia': return 'Sequência iniciada: ' + (E.config.sequencias.find(s => s.id === e.valor)?.nome || e.valor);
     case 'agenda': return `${e.valor === 'primeiro_contato' ? '1º contato marcado para' : 'Toques reprogramados a partir de'} ${dia(e.nota)}`;
     case 'etapa': return 'Movido para ' + (E.etapas[e.valor] || e.valor);
+    case 'arquivo': return e.valor === 'arquivado' ? 'Arquivado' : 'Tirado do arquivo';
     case 'validade': return 'Contato ' + { valido: 'válido', invalido: 'inválido', nao_conferido: 'não conferido' }[e.valor];
     default: return e.tipo;
   }
@@ -1928,6 +1946,7 @@ function ficha(l) {
   <div class="linha" style="margin-top:12px">
     <span class="etiqueta bom">${E.etapas[l.etapa]}</span><span class="etiqueta">${SITUACOES[l.situacao]}</span>
     ${l.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : l.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}
+    ${l.arquivado ? `<span class="etiqueta">Arquivado em ${dia(l.arquivado)}</span>` : ''}
     ${l.situacao === 'fechado' ? `<button class="etiqueta bom" data-a="venda" data-lead="${l.id}">${l.venda ? `Cliente: ${reais0(l.venda.mensal)}/mês${l.venda.implantacao ? ` + ${reais0(l.venda.implantacao)}` : ''} · editar` : 'Cliente: informar valor'}</button>` : ''}
     ${l.prioridade !== 'normal' ? `<span class="etiqueta">Prioridade ${l.prioridade}</span>` : ''}
     ${l.google_nota != null ? `<span class="etiqueta">Google ${num(l.google_nota)}${l.google_avaliacoes != null ? ` (${num(l.google_avaliacoes)})` : ''}</span>` : ''}
@@ -1945,6 +1964,7 @@ function ficha(l) {
     <div class="linha"><span class="suave">O contato funciona?</span>
       ${[[true, 'Válido'], [false, 'Inválido']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}
       ${l.pode_desfazer ? `<button class="texto" data-a="desfazer" data-lead="${l.id}">Desfazer: ${esc(l.pode_desfazer.toLowerCase())}</button>` : ''}
+      ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ['perdido', 'sem_interesse'].includes(l.situacao) ? `<button data-a="arquivar" data-lead="${l.id}">Arquivar</button>` : ''}
     </div>
   </section>
   <section class="pilha"><div class="linha entre"><h2>Toques</h2>${pend.length ? `<button class="forte" data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
@@ -2323,6 +2343,9 @@ const ACOES = {
   },
   visao: d => { visao = d.v; guardado.gravar('visao', d.v); $('#tela').innerHTML = ''; desenhar(); },
   venda: d => abrirVenda(d.lead),
+  arquivar: d => agir('arquivar', { lead: d.lead, valor: true }),
+  desarquivar: d => agir('arquivar', { lead: d.lead, valor: false }),
+  arquivartodos: async (d, b) => { if (confirmarDuasVezes(b, 'Arquivar todos? Clique de novo')) await agir('arquivar_varios', { leads: d.v.split(',') }); },
   nicho: d => { filtro.nicho = d.v; $('#linhas').innerHTML = conteudoLeads(); $$('[data-a=nicho]').forEach(b => b.setAttribute('aria-pressed', semAcento(b.dataset.v) === semAcento(d.v))); },
   ficha: d => { fichaId = d.lead; $('#ficha').innerHTML = ''; desenhar(); },
   fechar: () => $('#ficha').close(),
