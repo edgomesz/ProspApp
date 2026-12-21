@@ -1415,7 +1415,7 @@ Como funciona:
 4. Não faça outras perguntas.`;
 }
 const PROMPTS = { lead: () => PROMPT_LEAD, avaliar: promptAvaliar };
-const textoPrompt = k => guardado.ler('prompt_' + k) || PROMPTS[k](); // o que você editou fica salvo neste navegador
+const textoPrompt = k => PROMPTS[k]();
 
 /* ---------- Claude: direto, com a chave, ou por copiar e colar ---------- */
 const MODELO = 'claude-opus-5-5';
@@ -1933,16 +1933,11 @@ const telaCadencia = () => `<div class="cab"><div><h1>Cadência</h1><p>Os toques
   <div class="grade">${E.config.sequencias.map(s => `<section class="painel"><h2>${esc(s.nome)}</h2><ol class="passos-lista">${s.passos.map(p => `<li><strong>Dia ${p.dia}</strong> · ${esc(p.canal)}${p.tipo ? ` · ${esc(tipoNome(p.tipo))}` : ''}</li>`).join('')}</ol></section>`).join('')}</div>`;
 
 /* ---------- ferramentas ---------- */
-function cartaoPrompt(k, titulo, texto) {
-  const editado = !!guardado.ler('prompt_' + k);
-  return `<section class="painel pilha"><h2>${titulo}</h2>${texto}
-    <label>Prompt${editado ? ' (editado por você)' : ''}<textarea id="pr-${k}" data-prompt="${k}" rows="12">${esc(textoPrompt(k))}</textarea></label>
-    <div class="linha"><button class="forte" data-a="copiarprompt" data-v="${k}">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a>${editado ? `<button class="texto" data-a="promptoriginal" data-v="${k}">Voltar ao prompt original</button>` : ''}</div>
-    <p class="suave pequeno">Pode mudar o texto à vontade: o que você editar fica salvo neste navegador.</p></section>`;
-}
+const cartaoPrompt = (k, titulo, texto) => `<section class="painel pilha"><h2>${titulo}</h2>${texto}
+  <div class="linha"><button class="forte" data-a="copiarprompt" data-v="${k}">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a></div></section>`;
 const telaFerramentas = () => `<div class="cab"><div><h1>Ferramentas</h1><p>Prompts prontos para colar numa conversa nova do Claude.</p></div></div>
   ${cartaoPrompt('avaliar', 'Avaliar minhas mensagens com o Claude', `<p>Copie, cole numa conversa nova e mande uma mensagem por vez. O Claude responde se ela foi aprovada nas ${E.biblioteca.checklist.length} perguntas e, se não foi, o que corrigir e uma versão corrigida.</p>`)}
-  ${cartaoPrompt('lead', 'Cadastrar leads falando', '<p>O mesmo prompt do botão “Copiar prompt” em Leads › Novo lead. O Claude gera um arquivo por lead para você importar.</p>')}`;
+  ${cartaoPrompt('lead', 'Cadastrar leads falando', '<p>Copie, cole numa conversa nova e fale um lead por vez. O Claude gera um arquivo por lead para você importar em Leads › Novo lead.</p>')}`;
 
 /* ---------- ajustes ---------- */
 function formTipo(t) {
@@ -2225,8 +2220,7 @@ const ACOES = {
   },
   tiranicho: d => agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }),
   excluirtipo: async (d, b) => { if (confirmarDuasVezes(b, 'Excluir de vez? Clique de novo')) await agir('excluir_tipo', { id: d.v }); },
-  copiarprompt: d => copiar($('#pr-' + d.v)?.value || textoPrompt(d.v)),
-  promptoriginal: d => { guardado.gravar('prompt_' + d.v, ''); limparSujo($('#tela')); $('#tela').innerHTML = ''; desenhar(); avisar('Prompt original de volta.'); },
+  copiarprompt: d => copiar(textoPrompt(d.v)),
   baixar: async () => {
     baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, JSON.stringify(await pedir('exportar')));
     guardado.gravar('backup', N.hoje());
@@ -2289,7 +2283,6 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
-  if (x.dataset.prompt) { const k = x.dataset.prompt; guardado.gravar('prompt_' + k, x.value === PROMPTS[k]() ? '' : x.value); }
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = linhasLeads(); }
   if (x.id === 'clientes') calcular();
   if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
