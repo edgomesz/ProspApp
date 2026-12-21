@@ -148,6 +148,7 @@ details > .pilha { margin-top: 12px; }
 @keyframes ouvindo { 50% { box-shadow: 0 0 0 7px rgba(180, 35, 24, .22); } }
 @media (prefers-reduced-motion: reduce) { #falar.gravando { animation: none; } }
 #claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 24px; }
+#pergunta { width: min(460px, 94vw); border-radius: var(--raio); padding: 24px; }
 input[type=file] { padding: 7px; }
 [hidden] { display: none !important; }
 .versao { white-space: pre-wrap; background: var(--bolha); border-radius: 12px; padding: 14px 16px; margin: 6px 0 10px; }
@@ -205,6 +206,7 @@ details.painel > summary { font-size: 15px; }
 <dialog id="ficha" aria-label="Ficha do lead"></dialog>
 <dialog id="reuniao" aria-label="Agendar reunião"></dialog>
 <dialog id="claude" aria-label="Pedir ao Claude"></dialog>
+<dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <script id="nucleo">
 'use strict';
@@ -934,7 +936,7 @@ function dicas(b, l) {
     const vazias = fila.filter(t => !t.mensagem).map(t => t.numero);
     if (vazias.length) dica(`Falta escrever o toque ${vazias.join(', ')}${l.mensagens_ate ? ` (até ${br(l.mensagens_ate)})` : ''}.`, 'claude_toques', 'Escrever com o Claude');
     if (!l.gancho) dica('Falta o gancho da abordagem.');
-    if (fila.some(t => !t.data)) dica('Defina a data do 1º contato para montar a agenda.');
+    if (fila.some(t => t.mensagem) && fila.some(t => !t.data)) dica('Mensagens prontas: defina a data de envio para montar a agenda.');
     if (l.valido === null) dica('Confira se o contato funciona e marque como válido ou inválido.');
     return r;
   }
@@ -1547,7 +1549,7 @@ function pintar(alvo, html) {
 function desenhar() {
   if (!E) return;
   const hojeX = itensDoDia(E.hoje);
-  const n = { agenda: hojeX.toques.length + hojeX.mensagens.length, leads: E.leads.filter(l => l.msg_pendente || l.sem_data).length };
+  const n = { agenda: hojeX.toques.length, leads: E.leads.filter(l => l.msg_pendente || l.sem_data).length };
   $('#abas').innerHTML = Object.entries(ABAS).map(([k, v]) =>
     `<button data-a="aba" data-v="${k}" ${k === aba ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
   pintar($('#tela'), TELAS[aba]());
@@ -1616,7 +1618,6 @@ function itensDoDia(iso) { // o que já passou e ficou pendente aparece em hoje
     for (const t of l.toques) if (t.status === 'pendente' && cabe(t.data)) r.toques.push({ l, t });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === iso) r.reunioes.push(l);
     if (l.lembrete && cabe(l.lembrete.data)) r.lembretes.push(l);
-    if (l.msg_pendente && cabe(l.mensagens_ate)) r.mensagens.push(l);
   }
   r.total = r.toques.length + r.reunioes.length + r.lembretes.length + r.mensagens.length;
   return r;
@@ -1648,16 +1649,10 @@ function calendario() {
     <h3 class="dia-titulo">${sel === E.hoje ? 'Hoje' : esc(diaLongo(sel))}</h3>${listaDia(sel)}
   </div>`;
 }
-function prazoMsg(l) {
-  if (!l.mensagens_ate) return ['Definir data', 'ouro'];
-  if (l.mensagens_ate < E.hoje) return [`Atrasado desde ${dia(l.mensagens_ate)}`, 'ruim'];
-  if (l.mensagens_ate === E.hoje) return ['Para hoje', 'ouro'];
-  return [`Até ${dia(l.mensagens_ate)}`, ''];
-}
 function telaAgenda() {
   const a = E.agenda.hoje, s = E.plano.semana, r = E.plano.taxas_reais;
   const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
-  const pend = E.leads.filter(l => l.msg_pendente).sort((x, y) => (x.mensagens_ate || '0000').localeCompare(y.mensagens_ate || '0000'));
+  const pend = E.leads.filter(l => l.msg_pendente);
   const semData = E.leads.filter(l => l.sem_data && !l.msg_pendente);
   const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao && d.acao !== 'claude_toques')).slice(0, 8);
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
@@ -1666,11 +1661,11 @@ function telaAgenda() {
   return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo">+ Novo lead</button></div>${avisoBackup()}
   <section class="grade">${cartao(a.toques.length, 'toques para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
   ${pend.length || semData.length ? `<section class="painel destaque pilha"><h2>Esperando você</h2>
-    ${pend.length ? `<h3>${pend.length === 1 ? '1 lead com mensagens para fazer' : `${pend.length} leads com mensagens para fazer`}</h3>
-    <ul class="compacta">${pend.map(l => { const [t, c] = prazoMsg(l); return `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}<span class="etiqueta ${c}">${t}</span></span><button data-a="ficha" data-lead="${l.id}">${l.mensagens_ate ? 'Fazer mensagens' : 'Definir data'}</button></li>`; }).join('')}</ul>` : ''}
-    ${semData.length ? `<h3>${semData.length === 1 ? '1 lead com mensagens prontas e sem data de envio' : `${semData.length} leads com mensagens prontas e sem data de envio`}</h3>
-    <ul class="compacta">${semData.map(l => `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}<span class="etiqueta ouro">Definir data</span></span><button data-a="ficha" data-lead="${l.id}">Definir data</button></li>`).join('')}</ul>` : ''}
-    <p class="suave pequeno">“Definir data”: abra a ficha e marque até quando fazer as mensagens e a data do 1º contato. Com data, o lead também aparece no calendário.</p></section>` : ''}
+    ${pend.length ? `<h3>${pend.length === 1 ? '1 lead com mensagens para escrever' : `${pend.length} leads com mensagens para escrever`}</h3>
+    <ul class="compacta">${pend.map(l => `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}</span><button data-a="ficha" data-lead="${l.id}">Escrever mensagens</button></li>`).join('')}</ul>` : ''}
+    ${semData.length ? `<h3>${semData.length === 1 ? '1 lead com mensagens prontas e sem data' : `${semData.length} leads com mensagens prontas e sem data`}</h3>
+    <ul class="compacta">${semData.map(l => `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}</span><button data-a="ficha" data-lead="${l.id}">Definir data</button></li>`).join('')}</ul>` : ''}
+    <p class="suave pequeno">Primeiro escreva as mensagens na ficha do lead. Depois defina a data de envio: aí o lead entra no calendário.</p></section>` : ''}
   <div class="agenda">
     <div class="principal">
       ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.decisor)}</div>`).join('')}</section>` : ''}
@@ -1705,7 +1700,7 @@ const blocoNovo = () => `<section class="painel pilha novo">
   : `<div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,application/json" multiple hidden></div>`}
   <form class="pilha" data-f="novo">${camposLead({}, 'n', true)}
     <div class="campos"><label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label></div>
-    <p class="suave pequeno">Datas, gancho e o resto você define depois, na ficha do lead. Até lá, ele aparece na Agenda como “Definir data”.</p>
+    <p class="suave pequeno">Mensagens, datas e o resto você faz depois, na ficha do lead. Até lá, ele aparece na Agenda em “Esperando você”.</p>
     <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
   </form></section>`;
 
@@ -1727,7 +1722,7 @@ function linhasLeads() {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div></td>
-      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? `<span class="etiqueta ${prazoMsg(x)[1] || 'ouro'}">Mensagens pendentes</span>` : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
+      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
@@ -1744,7 +1739,7 @@ const telaLeads = () => `<div class="cab"><div><h1>Leads</h1><p>${E.leads.length
   <div class="campos" style="margin-bottom:12px">
     <label>Buscar nos meus leads<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label>
     <label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Mensagens pendentes'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
   </div>${chipsNicho()}<div class="rolar painel" id="linhas">${linhasLeads()}</div>`;
 
 /* ---------- ficha ---------- */
@@ -1777,7 +1772,7 @@ function toqueFicha(l, t) {
     <div class="campos">
       <label>Tipo<select id="tt-${k}" data-toque="tipo" ${attr}>${opTipos(t.tipo)}</select></label>
       <label>Canal<select id="tc-${k}" data-toque="canal" ${attr}>${opCanais(t.canal)}</select></label>
-      <label>Data<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
+      ${t.mensagem ? `<label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>` : '<p class="suave pequeno">A data vem depois da mensagem.</p>'}
     </div>
     <label>Mensagem<textarea id="tm-${k}" rows="4" data-toque="mensagem" ${attr}>${esc(t.mensagem)}</textarea></label>
     ${reprovas.length ? `<p class="pequeno">Corrigir: ${reprovas.map(r => `${r.n}. ${esc(r.obs || E.biblioteca.checklist[r.n - 1]?.pergunta)}`).join(' ')}</p>` : ''}
@@ -1811,7 +1806,7 @@ function ficha(l) {
   return `<div class="linha entre"><div><h1>${esc(l.empresa)}</h1><p class="suave">${esc([l.decisor, l.nicho, l.bairro, l.cidade].filter(Boolean).join(', '))}</p></div><button data-a="fechar">Fechar</button></div>
   <div class="linha" style="margin-top:12px">
     <span class="etiqueta bom">${E.etapas[l.etapa]}</span><span class="etiqueta">${SITUACOES[l.situacao]}</span>
-    ${l.msg_pendente ? `<span class="etiqueta ${prazoMsg(l)[1] || 'ouro'}">Mensagens pendentes${l.mensagens_ate ? ' até ' + dia(l.mensagens_ate) : ''}</span>` : ''}${l.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}
+    ${l.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : l.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}
     ${l.prioridade !== 'normal' ? `<span class="etiqueta">Prioridade ${l.prioridade}</span>` : ''}
     ${l.google_nota != null ? `<span class="etiqueta">Google ${num(l.google_nota)}${l.google_avaliacoes != null ? ` (${num(l.google_avaliacoes)})` : ''}</span>` : ''}
     ${r?.quando && r.status === 'marcada' ? `<span class="etiqueta ouro">Reunião ${dia(r.quando)} às ${r.quando.slice(11)}</span>` : ''} ${links}
@@ -1831,11 +1826,9 @@ function ficha(l) {
     </div>
   </section>
   <section class="pilha"><div class="linha entre"><h2>Toques</h2>${pend.length ? `<button class="forte" data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
-    ${l.msg_pendente ? `<div class="linha" style="align-items:end">
-      <label>Fazer as mensagens até<input type="date" id="prazo-msg" value="${l.mensagens_ate || ''}"></label>
-      <button data-a="prazo" data-lead="${l.id}">Salvar data</button>${l.mensagens_ate ? `<button class="texto" data-a="semprazo" data-lead="${l.id}">Tirar a data</button>` : ''}</div>` : ''}
-    ${pend.length ? `<div class="linha" style="align-items:end">
-      <label>${jaEnviou ? 'Reprogramar a partir de' : 'Data do 1º contato'}<input type="date" id="inicio" value="${pend[0].data || E.hoje}"></label>
+    ${pend.length && !pend.some(t => t.mensagem) ? '<p class="suave">Escreva as mensagens primeiro. Depois você define a data de envio.</p>' : ''}
+    ${pend.some(t => t.mensagem) ? `<div class="linha" style="align-items:end">
+      <label>${jaEnviou ? 'Reprogramar a partir de' : 'Data do 1º envio'}<input type="date" id="inicio" value="${pend[0].data || E.hoje}"></label>
       <button data-a="inicio" data-lead="${l.id}" data-v="${jaEnviou ? 'reprogramar' : 'primeiro_contato'}">Calcular datas</button>
       ${pend.some(t => t.mensagem && !t.agendado) ? `<button data-a="agendado" data-lead="${l.id}" data-n="todos" data-v="1">Já agendei todos no app</button>` : ''}</div>` : ''}
     ${l.toques.map(t => toqueFicha(l, t)).join('')}
@@ -1979,6 +1972,34 @@ const telaAjustes = () => {
 
 const TELAS = { agenda: telaAgenda, leads: telaLeads, ferramentas: telaFerramentas, painel: telaPainel, cadencia: telaCadencia, ajustes: telaAjustes };
 
+/* ---------- nicho: evita criar um parecido com um que já existe ---------- */
+const FRACAS = new Set(['e', 'de', 'da', 'do', 'das', 'dos', 'em', 'para', 'com']);
+const raizes = n => semAcento(n).split(/[^a-z0-9]+/).filter(p => p.length > 2 && !FRACAS.has(p)).map(p => p.slice(0, 6)); // arquitetura ~ arquiteto
+function perguntar(html) {
+  return new Promise(ok => {
+    const d = $('#pergunta');
+    d.innerHTML = html;
+    d.onclick = e => { const b = e.target.closest('[data-escolha]'); if (b) { d.dataset.escolha = b.dataset.escolha; d.close(); } };
+    d.onclose = () => { const v = d.dataset.escolha ?? null; delete d.dataset.escolha; ok(v); };
+    ($('#ficha[open]') || document.body).append(d);
+    d.showModal();
+  });
+}
+async function ajustarNicho(nicho) { // devolve o nome a usar, ou null se cancelou
+  nicho = String(nicho ?? '').trim();
+  if (!nicho) return '';
+  const igual = E.nichos.find(n => semAcento(n) === semAcento(nicho));
+  if (igual) return igual;
+  const r = raizes(nicho), parecidos = E.nichos.filter(n => raizes(n).some(p => r.includes(p)));
+  if (!parecidos.length) return nicho;
+  const um = parecidos.length === 1;
+  const escolha = await perguntar(`<div class="pilha"><h2>Já existe um nicho parecido</h2>
+    <p>Você já tem ${um ? 'o nicho' : 'os nichos'} ${parecidos.map(n => `<strong>${esc(n)}</strong>`).join(', ')}. Quer colocar este lead ${um ? 'nele' : 'em um deles'} em vez de criar <strong>${esc(nicho)}</strong>?</p>
+    <div class="linha">${parecidos.map((n, i) => `<button class="${i ? '' : 'forte'}" data-escolha="${esc(n)}">Usar “${esc(n)}”</button>`).join('')}<button data-escolha="${esc(nicho)}">Criar “${esc(nicho)}”</button></div></div>`);
+  if (escolha && !E.nichos.includes(escolha)) E.nichos.push(escolha); // o próximo da mesma importação já encontra este
+  return escolha;
+}
+
 /* ---------- ações ---------- */
 async function copiar(texto) {
   let ok = true;
@@ -2113,6 +2134,10 @@ function receberLeads(textos) { // um arquivo por lead; vários arquivos viram u
 async function salvarNovo(forcar) {
   pararDeFalar();
   const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
+  const nicho = await ajustarNicho(campos.nicho);
+  if (nicho === null) return;
+  campos.nicho = nicho;
+  if ($('#n-nicho')) $('#n-nicho').value = nicho;
   campos.valido = { '': null, 1: true, 0: false }[campos.valido];
   campos.texto_original = textoOriginal;
   try {
@@ -2183,8 +2208,6 @@ const ACOES = {
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
   dica: d => { const x = lead(d.lead).dicas[+d.v]; if (x.acao === 'claude_toques') pedirClaude({ tipo: 'toques', lead: d.lead }); else agir(x.acao, { lead: d.lead, ...x.params }); },
   inicio: d => { const data = $('#inicio').value; limparSujo($('#inicio')); agir(d.v, { lead: d.lead, data }); },
-  prazo: d => { const v = $('#prazo-msg').value; if (!v) return avisar('Escolha a data primeiro.', true); limparSujo($('#prazo-msg')); agir('editar_lead', { lead: d.lead, campos: { mensagens_ate: v } }); },
-  semprazo: d => { limparSujo($('#prazo-msg')); agir('editar_lead', { lead: d.lead, campos: { mensagens_ate: '' } }); },
   maistoque: d => agir('adicionar_toque', { lead: d.lead, tipo: $('#nt-tipo').value, canal: $('#nt-canal').value, dia: $('#nt-dia').value }, $('#mais-toque')),
   sequencia: d => agir('iniciar_sequencia', { lead: d.lead, sequencia: $('#nova-seq').value }, $('#mais-toque')),
   apagar: async (d, b) => { if (confirmarDuasVezes(b, 'Apagar de vez? Clique de novo')) await agir('apagar_lead', { lead: d.lead }); },
@@ -2192,7 +2215,13 @@ const ACOES = {
   arquivoleads: () => $('#im-arquivo').click(),
   importarnao: () => { importar = null; desenhar(); },
   importarsim: async () => {
-    const r = await agir('importar_leads', { leads: importar });
+    const leads = [];
+    for (const l of importar) {
+      const nicho = await ajustarNicho(l.nicho);
+      if (nicho === null) return; // cancelou: nada é cadastrado
+      leads.push({ ...l, nicho });
+    }
+    const r = await agir('importar_leads', { leads });
     if (r) irPara('leads');
   },
   forcar: () => salvarNovo(true),
@@ -2239,7 +2268,11 @@ const FORMS = {
     avisar('Chave guardada neste navegador.');
   },
   novo: () => salvarNovo(false),
-  editar: f => agir('editar_lead', { lead: f.dataset.lead, campos: Object.fromEntries(new FormData(f)) }, f),
+  editar: async f => {
+    const campos = Object.fromEntries(new FormData(f)), nicho = await ajustarNicho(campos.nicho);
+    if (nicho === null) return;
+    agir('editar_lead', { lead: f.dataset.lead, campos: { ...campos, nicho } }, f);
+  },
   reuniao: f => { const q = new FormData(f).get('quando'); $('#reuniao').close(); feedback(reuniaoDe, 'agendou', q); },
   metas: f => {
     const c = { metas: {}, taxas: {} };
@@ -2293,8 +2326,9 @@ document.addEventListener('change', async e => {
   try {
     const valor = x.value, r = await pedir('salvar_mensagens', corpo);
     if (x.value === valor) delete x.dataset.sujo;
-    const t = lead(x.dataset.lead).toques.find(y => y.numero === +x.dataset.n);
+    const t = lead(x.dataset.lead).toques.find(y => y.numero === +x.dataset.n), primeira = !t.mensagem && valor.trim();
     Object.assign(t, { mensagem: valor.trim(), avaliacao: null, agendado: false });
+    if (primeira) await carregar(); // com mensagem, aparece o campo de data
     const selo = document.getElementById(`selo-${x.dataset.lead}-${x.dataset.n}`);
     if (selo) selo.innerHTML = seloToque(t);
     avisar('Mensagem salva.');
@@ -2307,7 +2341,7 @@ $('#ficha').addEventListener('close', () => {
   $('#ficha').innerHTML = '';
   carregar(); // a ficha pode ter mudado o que a agenda mostra
 });
-for (const d of ['#reuniao', '#claude']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
+for (const d of ['#reuniao', '#claude', '#pergunta']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
 
 /* percebe mudanças feitas em outra aba e a virada do dia */
 setInterval(async () => {
