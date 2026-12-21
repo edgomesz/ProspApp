@@ -5,6 +5,7 @@
 <!-- A página só pode falar com a API do Claude. Nenhum outro envio é permitido. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try { if (localStorage.getItem('prospeccao.tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch { /* sem armazenamento */ }</script>
 <title>Prospect App</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317694c'/%3E%3Cpath d='M8 23V9h15v3H12v3h9v3h-9v2h11v3z' fill='%23ffffff'/%3E%3C/svg%3E">
 <style>
@@ -233,12 +234,72 @@ a.botao.insta { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
 .cartao.marcado { box-shadow: 0 0 0 2px var(--verde); }
 input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; border-radius: 4px; flex: none; accent-color: var(--verde); box-shadow: none; }
 .coluna select.mover { margin: 0 0 8px; }
+
+.pipeline { cursor: grab; }
+.pipeline.movendo { cursor: grabbing; user-select: none; }
+.pipeline .cartao { cursor: grab; }
+.chave { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 4px; font-size: 13px; color: var(--suave); }
+.chave:hover { background: none; border: 0; color: var(--texto); }
+.chave .trilha { width: 42px; height: 24px; border-radius: 99px; background: var(--borda); position: relative; flex: none; }
+.chave .trilha i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.chave[aria-checked=true] .trilha { background: var(--verde); }
+.chave[aria-checked=true] .trilha i { left: 21px; background: #17130a; }
+@media (prefers-reduced-motion: no-preference) { .chave .trilha, .chave .trilha i { transition: left .15s, background .15s; } }
+
+/* ---------- tema escuro: preto e dourado ---------- */
+[data-tema=escuro] {
+  color-scheme: dark;
+  --fundo: #0d0d0f; --painel: #18181b; --painel2: #222226; --linha: #2c2c31; --campo: #111113; --borda: #3b3b42;
+  --texto: #f4eddd; --suave: #b3ab9b; --verde: #c9a45c; --verde2: #e2c587; --verde-claro: #2a2417; --bolha: #221e16;
+  --bom: #8fc79a; --ruim: #eb9486;
+  --sombra: 0 1px 2px rgba(0, 0, 0, .45), 0 6px 20px rgba(0, 0, 0, .35);
+}
+[data-tema=escuro] body { background: linear-gradient(165deg, #1c1c20 0%, #111113 40%, #09090a 100%) fixed; }
+[data-tema=escuro] .topo { background: #111113; }
+[data-tema=escuro] .painel { border-color: #26262b; }
+[data-tema=escuro] button, [data-tema=escuro] .botao { background: var(--painel2); }
+[data-tema=escuro] button:hover, [data-tema=escuro] .botao:hover { color: var(--verde2); }
+[data-tema=escuro] button.forte { background: var(--verde); border-color: var(--verde); color: #17130a; }
+[data-tema=escuro] button.forte:hover { background: var(--verde2); border-color: var(--verde2); color: #17130a; }
+[data-tema=escuro] button.texto, [data-tema=escuro] button.nome, [data-tema=escuro] .camada-corpo, [data-tema=escuro] .cal button.dia, [data-tema=escuro] .chave { background: none; }
+[data-tema=escuro] nav button { background: none; }
+[data-tema=escuro] nav button[aria-current=page] { background: var(--verde-claro); color: var(--verde2); }
+[data-tema=escuro] nav b, [data-tema=escuro] .camada .num { color: #17130a; }
+[data-tema=escuro] input::placeholder, [data-tema=escuro] textarea::placeholder { color: #8f8879; }
+[data-tema=escuro] .etiqueta.ouro { color: #e2c587; background: #2e2717; }
+[data-tema=escuro] .etiqueta.ruim { color: #eb9486; background: #3a1f1b; }
+[data-tema=escuro] .etiqueta.bom, [data-tema=escuro] button.etiqueta.bom { color: #8fc79a; background: #1c2a20; }
+[data-tema=escuro] dialog::backdrop { background: rgb(0 0 0 / .6); }
+[data-tema=escuro] #ficha { box-shadow: -12px 0 40px rgba(0, 0, 0, .5); border-color: var(--linha); }
+[data-tema=escuro] #avisos div { background: #232327; color: var(--texto); border: 1px solid var(--verde); }
+[data-tema=escuro] #avisos .erro { background: #3a1f1b; border-color: var(--ruim); }
+[data-tema=escuro] #espera:not(:empty), [data-tema=escuro] .pensando #ficha .aviso-espera { background: #2e2717; color: #e2c587; }
+[data-tema=escuro] .chip { background: var(--painel2); }
+[data-tema=escuro] .cal button.dia.fora { color: #6f6a60; }
+[data-tema=escuro] .cal button.dia:hover { background: var(--painel2); }
+[data-tema=escuro] .cal button.dia[aria-pressed=true] { background: var(--verde); color: #17130a; }
+[data-tema=escuro] .cal button.dia i { background: #2e2717; color: #e2c587; }
+[data-tema=escuro] .painel.destaque { background: #1d1912; border-color: #4a3d22; }
+[data-tema=escuro] .coluna { background: #141416; }
+[data-tema=escuro] .coluna[data-coluna=fechado] { background: #142018; }
+[data-tema=escuro] .coluna[data-coluna=perdido] { background: #1e1616; }
+[data-tema=escuro] .coluna.alvo { background: var(--verde-claro); }
+[data-tema=escuro] .coluna .soma { color: #8fc79a; }
+[data-tema=escuro] .cartao { background: #222226; }
+[data-tema=escuro] .camada { background: var(--painel); border-color: #26262b; }
+[data-tema=escuro] .camada-corpo:hover { background: var(--painel2); }
+[data-tema=escuro] .massa { background: #2a2417; color: var(--texto); }
+[data-tema=escuro] .massa .texto, [data-tema=escuro] .regra-col { color: #e2c587; }
+[data-tema=escuro] .trilho, [data-tema=escuro] .trilho.fino { background: #2c2c31; }
+.passo.regra { grid-template-columns: minmax(140px, 1fr) minmax(160px, 1.4fr) 120px auto; }
+@media (max-width: 620px) { .passo.regra { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
 <body>
 <header class="topo">
   <div class="marca"><strong>Prospect App</strong></div>
   <nav id="abas" aria-label="Seções"></nav>
+  <button id="tema" class="chave" data-a="tema" role="switch" aria-checked="false" aria-label="Tema escuro"><span>Claro</span><span class="trilha" aria-hidden="true"><i></i></span><span>Escuro</span></button>
 </header>
 <div id="espera" role="status"></div>
 <div id="faixa-baixar" hidden=""><span>Este é o arquivo para subir no GitHub.</span><button class="forte" data-a="baixarapp">Baixar index.html</button></div>
@@ -1491,7 +1552,7 @@ return {
 <script id="tela-js">
 'use strict';
 // cópia da página antes de desenhar qualquer coisa: é o próprio arquivo, sem nenhum dado
-const ARQUIVO = '<!DOCTYPE html>\n' + document.documentElement.outerHTML + '\n';
+const ARQUIVO = '<!DOCTYPE html>\n' + document.documentElement.outerHTML.replace(/^<html([^>]*?) data-tema="[^"]*"/, '<html$1') + '\n';
 if (!location.hostname.endsWith('.github.io')) document.getElementById('faixa-baixar').hidden = false;
 /* TELA: desenho, cliques, gravação no navegador e conexão com o Claude. */
 
@@ -1776,7 +1837,7 @@ function pintar(alvo, html) {
   const abertos = $$('details[open][id]', alvo).map(e => e.id);
   const foco = alvo.contains(document.activeElement) ? document.activeElement : null;
   const pos = foco && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
-  const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos);
+  const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos), lado = $('.pipeline', alvo)?.scrollLeft;
   if (dentro) document.body.append(avisos);
   alvo.innerHTML = html;
   if (dentro && alvo.open) alvo.append(avisos);
@@ -1791,6 +1852,7 @@ function pintar(alvo, html) {
     if (pos && pos[0] != null) try { novo.setSelectionRange(...pos); } catch { /* tipo sem seleção */ }
   }
   alvo.scrollTop = rolagem;
+  if (lado) { const q = $('.pipeline', alvo); if (q) q.scrollLeft = lado; }
 }
 function desenhar() {
   if (!E) return;
@@ -2615,6 +2677,7 @@ const ACOES = {
   limparsel: () => { sel.clear(); desenhar(); },
   arquivarsel: async (d, b) => { if (confirmarDuasVezes(b, `Arquivar ${sel.size}? Clique de novo`)) { const ids = [...sel]; sel.clear(); await agir('arquivar_varios', { leads: ids }); } },
   exportar: d => exportarLeads(d.v),
+  tema: () => { const escuro = document.documentElement.dataset.tema !== 'escuro'; guardado.gravar('tema', escuro ? 'escuro' : ''); aplicarTema(); },
   venda: d => abrirVenda(d.lead),
   arquivar: d => agir('arquivar', { lead: d.lead, valor: true }),
   desarquivar: d => agir('arquivar', { lead: d.lead, valor: false }),
@@ -2853,6 +2916,35 @@ setInterval(async () => {
     rodarAutomacao();
   } catch { /* tenta de novo na próxima volta */ }
 }, 3000);
+function aplicarTema() {
+  const escuro = guardado.ler('tema') === 'escuro';
+  if (escuro) document.documentElement.dataset.tema = 'escuro'; else delete document.documentElement.dataset.tema;
+  $('#tema').setAttribute('aria-checked', escuro);
+}
+aplicarTema();
+
+/* pipeline: arrastar o fundo com o mouse e rolar com a rodinha para os lados */
+let pan = null;
+document.addEventListener('pointerdown', e => {
+  const q = e.target.closest?.('.pipeline');
+  if (!q || e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('.cartao, button, select, input, a, label')) return;
+  e.preventDefault();
+  pan = { q, x: e.clientX, inicio: q.scrollLeft };
+  q.classList.add('movendo');
+});
+document.addEventListener('pointermove', e => { if (pan) pan.q.scrollLeft = pan.inicio - (e.clientX - pan.x); });
+const soltarPan = () => { if (pan) { pan.q.classList.remove('movendo'); pan = null; } };
+document.addEventListener('pointerup', soltarPan);
+document.addEventListener('pointercancel', soltarPan);
+document.addEventListener('wheel', e => {
+  const q = e.target.closest?.('.pipeline');
+  if (!q || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+  const max = q.scrollWidth - q.clientWidth;
+  if (max <= 0 || (e.deltaY < 0 && q.scrollLeft <= 0) || (e.deltaY > 0 && q.scrollLeft >= max - 1)) return; // nas pontas, a página rola normal
+  e.preventDefault();
+  q.scrollLeft += e.deltaY;
+}, { passive: false });
+
 let ultimaAutomacao = '';
 async function rodarAutomacao() {
   if (ultimaAutomacao === N.hoje()) return;
