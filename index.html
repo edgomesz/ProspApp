@@ -133,6 +133,8 @@ details > :not(summary) { margin-top: 12px; }
   button, .botao { transition: border-color .15s, background .15s; }
 }
 
+#falar { align-self: flex-start; font-size: 1.05em; padding: 11px 20px; }
+#falar.gravando { background: #8c2f2f; border-color: #c96a6a; color: #fff; }
 #claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 22px; }
 input[type=file] { padding: 6px; }
 .versao { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; margin: 6px 0 10px; }
@@ -1459,8 +1461,10 @@ function camposLead(l, pre) {
     <label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>
     <label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label></div>`;
 }
-const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Dite com Win+H ou cole o que tiver. Depois confira os campos.</p></div></div>
+const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Fale, escreva ou cole o que tiver. Depois confira os campos.</p></div></div>
   <div class="painel pilha">
+    <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar">${ouvindo ? 'Parar de falar' : '🎤 Falar'}</button>
+    <p class="suave pequeno">Faça uma pausa curta entre uma informação e outra. Quem transcreve é o navegador: no Chrome, o áudio vai para o Google.</p>
     <label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
     <div class="linha"><button class="forte" data-a="claudelead">Organizar com o Claude</button><button data-a="organizar">Organizar sem IA</button></div>
   </div>
@@ -1761,11 +1765,64 @@ async function copiar(texto) {
   return ok;
 }
 function irPara(a) {
+  pararDeFalar();
   aba = a; repetido = false; restaurar = null; editandoSeq = false; avaliacao = null;
   history.replaceState(null, '', '#' + a);
   $('#tela').innerHTML = '';
   desenhar();
   scrollTo(0, 0);
+}
+/* ---------- falar: transcrição feita pelo próprio navegador ---------- */
+let ouvindo = null;
+function pararDeFalar() {
+  const r = ouvindo;
+  ouvindo = null;
+  r?.stop();
+  const b = $('#falar');
+  if (b) { b.textContent = '🎤 Falar'; b.classList.remove('gravando'); }
+}
+const limparFala = t => t.trim().replace(/\s*\bv[ií]rgula(?=\s|$)/gi, ',').replace(/(^|\s)arroba\s+/gi, '$1@');
+function falar() {
+  if (ouvindo) return pararDeFalar();
+  const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Voz) return avisar('Este navegador não transcreve voz. Abra o site no Chrome ou use Win+H no campo.', true);
+  const r = new Voz();
+  let provisorio = ''; // trecho ainda em transcrição, que o navegador pode corrigir
+  r.lang = 'pt-BR';
+  r.interimResults = true;
+  r.continuous = !/Android/i.test(navigator.userAgent); // no Android o modo contínuo repete palavras
+  const escrever = (certo, incerto) => {
+    const c = $('#livre');
+    if (!c) return pararDeFalar();
+    let v = c.value;
+    if (provisorio && v.endsWith(provisorio)) v = v.slice(0, -provisorio.length);
+    for (const x of certo) v = v.trim() ? v.replace(/[\s,]+$/, '') + ', ' + x : x; // cada pausa vira uma vírgula
+    provisorio = incerto ? (v.trim() ? (/,\s*$/.test(v) ? ' ' : ', ') : '') + incerto : '';
+    c.value = v + provisorio;
+    c.dataset.sujo = 1;
+    c.scrollTop = c.scrollHeight;
+  };
+  r.onresult = e => {
+    if (ouvindo !== r) return;
+    const partes = [...e.results].slice(e.resultIndex);
+    escrever(partes.filter(x => x.isFinal).map(x => limparFala(x[0].transcript)).filter(Boolean), limparFala(partes.filter(x => !x.isFinal).map(x => x[0].transcript).join('')));
+  };
+  r.onerror = e => {
+    if (ouvindo !== r || e.error === 'no-speech' || e.error === 'aborted') return;
+    pararDeFalar();
+    avisar({ 'not-allowed': 'O microfone está bloqueado. Clique no ícone ao lado do endereço do site e permita o microfone.',
+      'audio-capture': 'Não encontrei nenhum microfone.', network: 'A transcrição precisa de internet. Confira a conexão.' }[e.error] || 'Não consegui ouvir. Tente de novo.', true);
+  };
+  r.onend = () => { // o navegador para sozinho no silêncio; continua até você clicar em parar
+    if (ouvindo !== r) return;
+    provisorio = '';
+    if ($('#livre')) try { r.start(); return; } catch { /* encerra abaixo */ }
+    pararDeFalar();
+  };
+  try { r.start(); } catch { return avisar('Não consegui ligar o microfone. Tente de novo.', true); }
+  ouvindo = r;
+  $('#falar').textContent = 'Parar de falar';
+  $('#falar').classList.add('gravando');
 }
 function preencherLead(r) {
   for (const [k, v] of Object.entries(r)) {
@@ -1788,6 +1845,7 @@ async function lerParaRestaurar(texto) {
   desenhar();
 }
 async function salvarNovo(forcar) {
+  pararDeFalar();
   const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
   campos.valido = { '': null, 1: true, 0: false }[campos.valido];
   campos.texto_original = $('#livre').value;
@@ -1847,7 +1905,9 @@ const ACOES = {
     if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = 'Apagar de vez? Clique de novo'; return; }
     await agir('apagar_lead', { lead: d.lead });
   },
+  falar,
   organizar: async () => {
+    pararDeFalar();
     const texto = $('#livre').value.trim();
     if (!texto) return avisar('Escreva ou dite alguma coisa primeiro.', true);
     try {
@@ -1859,6 +1919,7 @@ const ACOES = {
   periodo: d => { verFunil.tipo = d.v; verFunil.indice = 0; desenhar(); },
   taxasreais: () => agir('usar_taxas_reais', {}),
   claudelead: () => {
+    pararDeFalar();
     const texto = $('#livre').value.trim();
     if (texto) pedirClaude({ tipo: 'lead', texto }); else avisar('Escreva ou dite alguma coisa primeiro.', true);
   },
