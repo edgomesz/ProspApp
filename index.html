@@ -1385,9 +1385,9 @@ Campos do lead:
 
 Como funciona:
 1. Agora responda só "Pode falar." e espere.
-2. Quando eu falar um lead, gere um arquivo para baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
+2. Quando eu falar um lead, crie um arquivo para eu baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
 {"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": "", "whatsapp": "", "instagram": "", "site": "", "google_nota": null, "contexto": "", "texto_original": ""}
-Se não conseguir gerar o arquivo, escreva o mesmo JSON num único bloco de código.
+Entregue sempre como arquivo para baixar. Nunca escreva o JSON na conversa, nem em bloco de código.
 3. Depois do arquivo, diga em uma linha o que ficou faltando ou duvidoso e pergunte: "Quer mandar mais um ou posso encerrar?"
 4. Se eu mandar mais um, faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, gere um arquivo para cada.
 5. Não faça outras perguntas.`;
@@ -1680,7 +1680,9 @@ const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replac
 function camposLead(l, pre, simples = false) {
   return `<datalist id="nichos-${pre}">${E.nichos.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="campos">
     ${CAMPOS.filter(([c]) => !simples || NO_CADASTRO.includes(c)).map(([c, r]) => `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c === 'nicho' ? `list="nichos-${pre}"` : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
-    <label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>
+    ${simples ? `<div class="largo campo-voz"><label>Contexto<textarea id="${pre}-contexto" name="contexto" rows="4">${esc(l.contexto)}</textarea></label>
+      <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar o contexto'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar o contexto'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>`
+      : `<label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>`}
     ${simples ? '' : `<label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label>`}</div>`;
 }
 let importar = null; // vários leads esperando confirmação
@@ -1688,19 +1690,7 @@ const blocoNovo = () => `<section class="painel pilha novo">
   <div class="linha entre"><h2>Novo lead</h2><button class="texto" data-a="fecharnovo">Fechar</button></div>
   ${importar ? `<p>${importar.length} leads nos arquivos:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
     <div class="linha"><button class="forte" data-a="importarsim">Cadastrar os ${importar.length} leads</button><button data-a="importarnao">Cancelar</button></div>`
-  : `<ol class="passos-lista suave">
-      <li>Copie o prompt e cole numa conversa nova do Claude.</li>
-      <li>Fale o lead. O Claude gera um arquivo só com ele.</li>
-      <li>Baixe o arquivo e importe aqui. Dá para escolher vários de uma vez.</li>
-    </ol>
-    <div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,.txt,application/json" multiple hidden></div>
-    <details id="im-colar"><summary>O Claude escreveu o JSON em vez de gerar o arquivo?</summary><div class="pilha"><label>Cole aqui o bloco que ele escreveu<textarea id="im-texto" rows="4"></textarea></label><button data-a="lerleads">Ler lead</button></div></details>`}
-  <details id="semia"><summary>Falar ou escrever aqui mesmo, sem o Claude</summary><div class="pilha">
-    <div class="campo-voz"><label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, nota 4.8, posta pouco, não anuncia"></textarea></label>
-      <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
-    <p class="suave pequeno">Clique no microfone, fale e clique de novo: os campos abaixo se preenchem sozinhos. No Chrome, o áudio vai para o Google transcrever.</p>
-    <button class="forte" data-a="organizar">Preencher os campos</button>
-  </div></details>
+  : `<div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,application/json" multiple hidden></div>`}
   <form class="pilha" data-f="novo">${camposLead({}, 'n', true)}
     <div class="campos"><label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label></div>
     <p class="suave pequeno">Datas, gancho e o resto você define depois, na ficha do lead. Até lá, ele aparece na Agenda como “Definir data”.</p>
@@ -1934,7 +1924,7 @@ const telaCadencia = () => `<div class="cab"><div><h1>Cadência</h1><p>Os toques
 
 /* ---------- ferramentas ---------- */
 const cartaoPrompt = (k, titulo, texto) => `<section class="painel pilha"><h2>${titulo}</h2>${texto}
-  <div class="linha"><button class="forte" data-a="copiarprompt" data-v="${k}">Copiar prompt</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a></div></section>`;
+  <div class="linha"><button class="forte" data-a="copiarprompt" data-v="${k}">Copiar prompt</button></div></section>`;
 const telaFerramentas = () => `<div class="cab"><div><h1>Ferramentas</h1><p>Prompts prontos para colar numa conversa nova do Claude.</p></div></div>
   ${cartaoPrompt('avaliar', 'Avaliar minhas mensagens com o Claude', `<p>Copie, cole numa conversa nova e mande uma mensagem por vez. O Claude responde se ela foi aprovada nas ${E.biblioteca.checklist.length} perguntas e, se não foi, o que corrigir e uma versão corrigida.</p>`)}
   ${cartaoPrompt('lead', 'Cadastrar leads falando', '<p>Copie, cole numa conversa nova e fale um lead por vez. O Claude gera um arquivo por lead para você importar em Leads › Novo lead.</p>')}`;
@@ -2027,7 +2017,7 @@ function pararDeFalar() {
 const limparFala = t => t.trim().replace(/\s*\bv[ií]rgula(?=\s|$)/gi, ',').replace(/(^|\s)arroba\s+(.+?)(?=,|$|\s(?:telefone|whatsapp|zap|site|nota|don[oa]|bairro|cidade|posta|não|e)(?=\s))/gi,
   (_, a, nome) => a + '@' + nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+ponto\s+/g, '.').replace(/\s+(?:underline|underscore)\s+/g, '_').replace(/\s+/g, ''));
 function falar() {
-  if (ouvindo) { pararDeFalar(); if ($('#livre').value.trim()) ACOES.organizar(); return; }
+  if (ouvindo) return pararDeFalar();
   const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Voz) return avisar('Este navegador não transcreve voz. Abra o site no Chrome ou use Win+H no campo.', true);
   const r = new Voz();
@@ -2036,12 +2026,12 @@ function falar() {
   r.interimResults = true;
   r.continuous = !/Android/i.test(navigator.userAgent); // no Android o modo contínuo repete palavras
   const escrever = (certo, incerto) => {
-    const c = $('#livre');
+    const c = $('#n-contexto');
     if (!c) return pararDeFalar();
     let v = c.value;
     if (provisorio && v.endsWith(provisorio)) v = v.slice(0, -provisorio.length);
-    for (const x of certo) v = v.trim() ? v.replace(/[\s,]+$/, '') + ', ' + x : x; // cada pausa vira uma vírgula
-    provisorio = incerto ? (v.trim() ? (/,\s*$/.test(v) ? ' ' : ', ') : '') + incerto : '';
+    for (const x of certo) v = v.trim() ? v.replace(/[\s,.]+$/, '') + '. ' + x[0].toUpperCase() + x.slice(1) : x[0].toUpperCase() + x.slice(1); // cada pausa vira uma frase
+    provisorio = incerto ? (v.trim() ? (/\.\s*$/.test(v) ? ' ' : '. ') : '') + incerto : '';
     c.value = v + provisorio;
     c.dataset.sujo = 1;
     c.scrollTop = c.scrollHeight;
@@ -2060,7 +2050,7 @@ function falar() {
   r.onend = () => { // o navegador para sozinho no silêncio; continua até você clicar em parar
     if (ouvindo !== r) return;
     provisorio = '';
-    if ($('#livre')) try { r.start(); return; } catch { /* encerra abaixo */ }
+    if ($('#n-contexto')) try { r.start(); return; } catch { /* encerra abaixo */ }
     pararDeFalar();
   };
   try { r.start(); } catch { return avisar('Não consegui ligar o microfone. Tente de novo.', true); }
@@ -2097,7 +2087,7 @@ function receberLeads(textos) { // um arquivo por lead; vários arquivos viram u
   }
   if (!leads.length) return false;
   if (leads.length > 1) { importar = leads; desenhar(); return true; }
-  $$('[id^=n-], #livre', $('#tela')).forEach(e => { e.value = ''; delete e.dataset.sujo; }); // lead novo começa do zero
+  $$('[id^=n-]', $('#tela')).forEach(e => { e.value = ''; delete e.dataset.sujo; }); // lead novo começa do zero
   preenchido = {};
   repetido = false;
   textoOriginal = leads[0].texto_original || '';
@@ -2112,7 +2102,7 @@ async function salvarNovo(forcar) {
   pararDeFalar();
   const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
   campos.valido = { '': null, 1: true, 0: false }[campos.valido];
-  campos.texto_original = $('#livre')?.value.trim() || textoOriginal;
+  campos.texto_original = textoOriginal;
   try {
     const r = await pedir('novo_lead', { campos, forcar });
     $('#tela').innerHTML = '';
@@ -2187,30 +2177,15 @@ const ACOES = {
   sequencia: d => agir('iniciar_sequencia', { lead: d.lead, sequencia: $('#nova-seq').value }, $('#mais-toque')),
   apagar: async (d, b) => { if (confirmarDuasVezes(b, 'Apagar de vez? Clique de novo')) await agir('apagar_lead', { lead: d.lead }); },
   falar,
-  lerleads: () => { const c = $('#im-texto'); if (c.value.trim()) { if (receberLeads([c.value])) { c.value = ''; delete c.dataset.sujo; } } else avisar('Cole o texto do Claude primeiro.', true); },
   arquivoleads: () => $('#im-arquivo').click(),
   importarnao: () => { importar = null; desenhar(); },
   importarsim: async () => {
     const r = await agir('importar_leads', { leads: importar });
     if (r) irPara('leads');
   },
-  organizar: async () => {
-    pararDeFalar();
-    const texto = $('#livre').value.trim();
-    if (!texto) return avisar('Escreva ou dite alguma coisa primeiro.', true);
-    try {
-      preencherLead(await pedir('interpretar', { texto }));
-      avisar('Campos preenchidos. Confira antes de salvar.');
-    } catch (e) { avisar(e.message, true); }
-  },
   forcar: () => salvarNovo(true),
   periodo: d => { verFunil.tipo = d.v; verFunil.indice = 0; desenhar(); },
   taxasreais: () => agir('usar_taxas_reais', {}),
-  claudelead: () => {
-    pararDeFalar();
-    const texto = $('#livre').value.trim();
-    if (texto) pedirClaude({ tipo: 'lead', texto }); else avisar('Escreva ou dite alguma coisa primeiro.', true);
-  },
   claudetoques: d => pedirClaude({ tipo: 'toques', lead: d.lead }),
   copiarpedido: () => copiar($('#claude').dataset.pedido),
   fecharclaude: () => $('#claude').close(),
