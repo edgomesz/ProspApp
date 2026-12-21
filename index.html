@@ -1,12 +1,11 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
-<head>
+<html lang="pt-BR"><head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <!-- A página só pode falar com a API do Claude. Nenhum outro envio é permitido. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.anthropic.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prospecção | Eduardo Gomes</title>
+<title>Prospect App</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317171a'/%3E%3Cpath d='M8 23V9h15v3H12v3h9v3h-9v2h11v3z' fill='%23c9a45c'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -137,6 +136,7 @@ details > :not(summary) { margin-top: 12px; }
 #claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 22px; }
 input[type=file] { padding: 6px; }
 .versao { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; margin: 6px 0 10px; }
+#faixa-baixar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 14px 28px; background: #3a301c; }
 #espera:not(:empty) { position: sticky; top: 0; z-index: 6; padding: 9px 28px; background: #3a301c; color: var(--ouro2); }
 .pensando [data-a^=claude] { opacity: .5; cursor: progress; }
 #ficha .aviso-espera { display: none; }
@@ -145,10 +145,11 @@ input[type=file] { padding: 6px; }
 </head>
 <body>
 <header class="topo">
-  <div class="marca"><strong>Eduardo Gomes</strong><span>Especialista em Aquisição</span></div>
+  <div class="marca"><strong>Prospect App</strong></div>
   <nav id="abas" aria-label="Seções"></nav>
 </header>
 <div id="espera" role="status"></div>
+<div id="faixa-baixar" hidden=""><span>Este é o arquivo para subir no GitHub.</span><button class="forte" data-a="baixarapp">Baixar index.html</button></div>
 <main id="tela" tabindex="-1"><p class="vazio">Carregando…</p></main>
 <dialog id="ficha" aria-label="Ficha do lead"></dialog>
 <dialog id="reuniao" aria-label="Agendar reunião"></dialog>
@@ -161,9 +162,7 @@ const N = (() => {
 const CONFIG_PADRAO = {
  "versao": 1,
  "perfil": {
-  "nome": "Eduardo Gomes",
-  "marca": "@edgomes",
-  "assinatura": "Especialista em Aquisição"
+  "nome": ""
  },
  "metas": {
   "leads_semana": 50,
@@ -320,7 +319,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Abrir a conversa com um fato útil sobre o mercado dele e mostrar que eu fiz a lição de casa.",
    "como": "Um único dado, conferido e com fonte, ligado à realidade do lead. Pode ser um fato do próprio negócio, como nota e avaliações no Google. Nunca inventar número. Dizer nome e o que faço. Fechar com pergunta sobre como chegam os clientes dele.",
    "exemplos": [
-    "Oi, {decisor}! Aqui é o Eduardo Gomes, cuido de anúncios para negócios locais. A {empresa} tem nota {nota} com {avaliações} avaliações no Google. Muita gente que procura {serviço} em {bairro} ainda não vê isso, porque os anúncios aparecem primeiro. Hoje seus clientes novos chegam mais por indicação ou pelo Google?"
+    "Oi, {decisor}! Aqui é o {meu nome}, cuido de anúncios para negócios locais. A {empresa} tem nota {nota} com {avaliações} avaliações no Google. Muita gente que procura {serviço} em {bairro} ainda não vê isso, porque os anúncios aparecem primeiro. Hoje seus clientes novos chegam mais por indicação ou pelo Google?"
    ]
   },
   {
@@ -329,7 +328,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Mostrar em um número o que um investimento em anúncios poderia trazer para ele.",
    "como": "Curta: só o número principal e a oferta de mandar o resto. Sempre dizer que é estimativa e qual verba foi usada. O número precisa vir de uma conta feita de verdade.",
    "exemplos": [
-    "Oi, {decisor}, aqui é o Eduardo Gomes, trabalho com anúncios no Google e no Instagram. Fiz uma simulação para a {empresa}: com R$ {verba} por mês, a estimativa é de {faixa} contatos no WhatsApp. Se quiser, te mando a conta completa. Quantos clientes novos vocês conseguem atender por mês hoje?"
+    "Oi, {decisor}, aqui é o {meu nome}, trabalho com anúncios no Google e no Instagram. Fiz uma simulação para a {empresa}: com R$ {verba} por mês, a estimativa é de {faixa} contatos no WhatsApp. Se quiser, te mando a conta completa. Quantos clientes novos vocês conseguem atender por mês hoje?"
    ]
   },
   {
@@ -338,7 +337,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Provar que olhei o negócio dele e apontar uma oportunidade específica.",
    "como": "Uma observação real e respeitosa sobre o Instagram, o site ou o Google dele, e o que dá para aproveitar. Nada de crítica nem lista de defeitos.",
    "exemplos": [
-    "Oi, {decisor}, é o Eduardo Gomes, dos anúncios para negócios locais. No Instagram da {empresa}, {observação real}. Isso costuma render um bom anúncio, porque responde a dúvida de quem ainda está escolhendo. Esse é um dos serviços que você mais quer vender hoje?"
+    "Oi, {decisor}, é o {meu nome}, dos anúncios para negócios locais. No Instagram da {empresa}, {observação real}. Isso costuma render um bom anúncio, porque responde a dúvida de quem ainda está escolhendo. Esse é um dos serviços que você mais quer vender hoje?"
    ]
   },
   {
@@ -347,7 +346,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Levar do problema que ele já sente para a situação que ele quer.",
    "como": "Uma dor comum do nicho, em linguagem dele, e logo depois o cenário desejado. Sem promessa de resultado e sem drama.",
    "exemplos": [
-    "{decisor}, Eduardo Gomes aqui, cuido de anúncios para negócios locais. Quem depende só de indicação costuma ter semana cheia e semana vazia. Com anúncio na sua região, fica mais fácil saber de onde vem o próximo cliente. Como está a agenda da {empresa} para as próximas semanas?"
+    "{decisor}, {meu nome} aqui, cuido de anúncios para negócios locais. Quem depende só de indicação costuma ter semana cheia e semana vazia. Com anúncio na sua região, fica mais fácil saber de onde vem o próximo cliente. Como está a agenda da {empresa} para as próximas semanas?"
    ]
   },
   {
@@ -356,7 +355,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Encerrar com respeito, tirar a pressão e deixar a porta aberta.",
    "como": "Reconhecer que pode não ser o momento, deixar algo útil e dar uma escolha fácil. Sem culpa e sem cobrança.",
    "exemplos": [
-    "{decisor}, é o Eduardo Gomes, dos anúncios. Talvez não seja o momento, e tudo bem: não vou insistir. A simulação que fiz para a {empresa} fica à disposição, sem compromisso. Trazer mais clientes está nos planos de vocês para os próximos meses ou posso encerrar por aqui?"
+    "{decisor}, é o {meu nome}, dos anúncios. Talvez não seja o momento, e tudo bem: não vou insistir. A simulação que fiz para a {empresa} fica à disposição, sem compromisso. Trazer mais clientes está nos planos de vocês para os próximos meses ou posso encerrar por aqui?"
    ]
   },
   {
@@ -365,7 +364,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Retomar uma conversa que começou e parou.",
    "como": "Retomar o último assunto de verdade, trazer uma coisa nova e fazer uma pergunta fácil. Não usar 'só passando para saber'.",
    "exemplos": [
-    "Oi, {decisor}, Eduardo Gomes, dos anúncios. Quando conversamos, você comentou sobre {assunto}. Pensei em um jeito simples de testar isso com verba pequena, só em {bairro}. Isso ainda é prioridade para a {empresa} neste mês?"
+    "Oi, {decisor}, {meu nome}, dos anúncios. Quando conversamos, você comentou sobre {assunto}. Pensei em um jeito simples de testar isso com verba pequena, só em {bairro}. Isso ainda é prioridade para a {empresa} neste mês?"
    ]
   },
   {
@@ -374,7 +373,7 @@ const BIBLIOTECA_PADRAO = {
    "objetivo": "Remarcar sem constranger quem faltou.",
    "como": "Assumir que houve imprevisto, lembrar o que ele ganha com a conversa e dar duas opções de horário.",
    "exemplos": [
-    "Oi, {decisor}, é o Eduardo Gomes. Imagino que a rotina apertou hoje. Deixei pronta a análise de anúncios da {empresa} e consigo te mostrar em 20 minutos. Qual horário atrapalha menos o movimento aí: {opção 1} ou {opção 2}?"
+    "Oi, {decisor}, é o {meu nome}. Imagino que a rotina apertou hoje. Deixei pronta a análise de anúncios da {empresa} e consigo te mostrar em 20 minutos. Qual horário atrapalha menos o movimento aí: {opção 1} ou {opção 2}?"
    ]
   }
  ]
@@ -554,7 +553,7 @@ function sugerirGancho(l) {
 const JARGOES = /\b(leads?|roas|roi|ctr|cpc|cpm|cpa|cac|ltv|funil|pixel|remarketing|kpis?|inbound|outbound|performance)\b/g;
 function checar(texto, cfg) { // parte objetiva do checklist; ok null = exige julgamento
   const t = String(texto ?? '').trim(), s = simplificar(t), palavras = t ? t.split(/\s+/).length : 0, limite = cfg.regras.limite_palavras;
-  const temNome = s.split(' ').includes(simplificar(cfg.perfil.nome).split(' ')[0]);
+  const meuNome = simplificar(cfg.perfil.nome).split(' ')[0], temNome = !!meuNome && s.split(' ').includes(meuNome);
   const faz = /\b(anuncios?|trafego|google ads|meta ads)\b/.test(s);
   const jargao = [...new Set(s.match(JARGOES) || [])], lacuna = /[{[][^}\]]+[}\]]/.exec(t);
   const obs2 = [jargao.length && 'Jargão: ' + jargao.join(', '), lacuna && 'Falta preencher ' + lacuna[0]].filter(Boolean).join('. ');
@@ -565,7 +564,7 @@ function checar(texto, cfg) { // parte objetiva do checklist; ok null = exige ju
       { n: 1, ok: faz, obs: faz ? '' : 'Não diz que você trabalha com anúncios.' },
       { n: 2, ok: obs2 ? false : null, obs: obs2 },
       { n: 3, ok: null, obs: '' },
-      { n: 4, ok: temNome, obs: temNome ? '' : 'Seu nome não aparece.' },
+      { n: 4, ok: temNome, obs: temNome ? '' : meuNome ? 'Seu nome não aparece.' : 'Coloque seu nome em Ajustes.' },
       { n: 5, ok: palavras > 0 && palavras <= limite, obs: `${palavras} palavras (limite: ${limite}).` },
       { n: 6, ok: null, obs: '' },
       { n: 7, ok: pergunta ? null : false, obs: pergunta ? 'Termina com pergunta. Confira se é sobre o negócio dele.' : 'Não termina com pergunta.' },
@@ -1012,6 +1011,11 @@ function salvarMetas(b, p) {
   if (b.config.taxas.reuniao > b.config.taxas.qualificacao) throw new Erro('Qualificados precisa ser igual ou maior que reuniões, porque vem antes no funil.');
   return 'Plano salvo.';
 }
+function salvarPerfil(b, nome) {
+  b.config.perfil.nome = String(nome ?? '').trim();
+  if (!b.config.perfil.nome) throw new Erro('Digite seu nome.');
+  return 'Nome salvo neste navegador.';
+}
 function salvarFeriados(b, lista) {
   b.config.feriados_extras = [...new Set(lista.map(x => lerData(x, 'data do feriado')))].sort();
   return 'Feriados salvos. Valem para as próximas datas calculadas.';
@@ -1086,7 +1090,11 @@ function montarEstado(b, versao) {
 const TEXTO = { type: 'string' };
 const objeto = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 const AVALIACAO = { type: 'array', items: objeto({ n: { type: 'integer' }, ok: { type: 'boolean' }, obs: TEXTO }) };
-const regrasMensagem = b => `Você ajuda ${b.config.perfil.nome} (${b.config.perfil.marca}, ${b.config.perfil.assinatura}), que cuida de anúncios no Google e no Instagram para negócios locais, a prospectar por WhatsApp e Instagram. Escreva em português do Brasil.
+function exigirNome(b) {
+  if (!b.config.perfil.nome) throw new Erro('Antes, coloque seu nome em Ajustes. Ele vai nas mensagens.');
+  return b.config.perfil.nome;
+}
+const regrasMensagem = b => `Você ajuda ${exigirNome(b)}, que cuida de anúncios no Google e no Instagram para negócios locais, a prospectar por WhatsApp e Instagram. Escreva em português do Brasil.
 
 Regras das mensagens:
 - Curtas e diretas, com no máximo ${b.config.regras.limite_palavras} palavras.
@@ -1111,7 +1119,7 @@ const PEDIDOS = {
     if (!fila.length) throw new Erro('Este lead não tem toques pendentes.');
     const usadas = b.dados.leads.filter(x => x.id !== l.id).flatMap(x => x.toques).filter(t => t.mensagem).slice(-8).map(t => t.mensagem.split(/\s+/).slice(0, 14).join(' '));
     return {
-      sistema: regrasMensagem(b) + `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1)}`,
+      sistema: regrasMensagem(b) + `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome)}`,
       pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. No toque do tipo dado_nicho você pode trocar para simulacao; nos outros, mantenha o tipo.
 
 Dados do lead:\n${JSON.stringify(fichaLead(l), null, 1)}
@@ -1142,13 +1150,16 @@ function lerResposta(texto) {
 return {
   hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarFeriados,
+  marcarValido, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarTipo, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
 <script id="tela-js">
 'use strict';
+// cópia da página antes de desenhar qualquer coisa: é o próprio arquivo, sem nenhum dado
+const ARQUIVO = '<!DOCTYPE html>\n' + document.documentElement.outerHTML + '\n';
+if (!location.hostname.endsWith('.github.io')) document.getElementById('faixa-baixar').hidden = false;
 /* TELA: desenho, cliques, gravação no navegador e conexão com o Claude. */
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -1225,6 +1236,7 @@ const GRAVACOES = {
   concluir_lembrete: (b, p) => N.concluirLembrete(b, p.lead),
   salvar_metas: (b, p) => N.salvarMetas(b, p),
   usar_taxas_reais: b => N.usarTaxasReais(b),
+  salvar_perfil: (b, p) => N.salvarPerfil(b, p.nome),
   salvar_feriados: (b, p) => N.salvarFeriados(b, p.feriados),
   salvar_sequencia: (b, p) => N.salvarSequencia(b, p.sequencia),
   salvar_tipo: (b, p) => N.salvarTipo(b, p.tipo),
@@ -1711,7 +1723,8 @@ const telaCadencia = () => `<div class="cab"><div><h1>Cadência</h1><p>Mudanças
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
-  return `<div class="cab"><div><h1>Ajustes</h1><p>Backup dos seus dados e conexão com o Claude.</p></div></div>
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Seu nome, backup dos dados e conexão com o Claude.</p></div></div>
+  <section class="painel"><form data-f="perfil" class="pilha"><label>Seu nome nas mensagens<input id="meu-nome" value="${esc(E.config.perfil.nome)}" autocomplete="off" required></label><p class="suave">Fica só neste navegador e no seu backup. Quem abrir o site não vê.</p><div class="linha"><button class="forte">Salvar nome</button></div></form></section>
   <section class="duas">
     <div class="painel pilha"><h2>Fazer backup</h2><p>Seus leads ficam só neste navegador, neste aparelho. Baixe o arquivo toda semana e guarde no Drive.</p>
       <p class="suave">${ultimo ? `Último backup: ${dia(ultimo)}.` : 'Nenhum backup feito ainda.'} O arquivo tem os contatos dos leads. Não coloque no GitHub.</p>
@@ -1760,8 +1773,8 @@ function preencherLead(r) {
     if (e && v != null && v !== '') { e.value = valorCampo(k, v); e.dataset.sujo = 1; }
   }
 }
-function baixarArquivo(nome, texto) {
-  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([texto], { type: 'application/json' }));
+function baixarArquivo(nome, texto, tipo = 'application/json') {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([texto], { type: tipo }));
   a.href = url;
   a.download = nome;
   document.body.append(a);
@@ -1867,6 +1880,7 @@ const ACOES = {
     desenhar();
     avisar('Backup baixado. Se o arquivo não apareceu em Downloads, use “Copiar meus dados” em Ajustes.');
   },
+  baixarapp: () => baixarArquivo('index.html', ARQUIVO, 'text/html'),
   copiardados: async () => {
     if (await copiar(JSON.stringify(await pedir('exportar')))) { guardado.gravar('backup', N.hoje()); desenhar(); avisar('Agora cole em um arquivo de texto no Drive.'); }
   },
@@ -1887,6 +1901,7 @@ const ACOES = {
   tirarpasso: (d, b) => { b.closest('.passo').remove(); editandoSeq = true; },
 };
 const FORMS = {
+  perfil: f => agir('salvar_perfil', { nome: $('#meu-nome').value }, f),
   chave: () => {
     const v = $('#chave').value.trim();
     if (!v.startsWith('sk-ant-')) return avisar('A chave começa com sk-ant-. Confira se copiou inteira.', true);
@@ -1992,6 +2007,4 @@ setInterval(async () => {
 }, 3000);
 carregar().catch(e => { $('#tela').innerHTML = vazio(esc(e.message)); });
 navigator.storage?.persist?.(); // pede ao navegador para não apagar os dados sozinho
-</script>
-</body>
-</html>
+</script></body></html>
