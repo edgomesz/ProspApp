@@ -783,17 +783,17 @@ function criarToques(b, l, seqId) {
 }
 function acharToque(l, numero) {
   const t = l.toques.find(x => x.numero === Number(numero));
-  if (!t) throw new Erro(`O lead ${l.empresa} não tem o toque ${numero}.`);
+  if (!t) throw new Erro(`O lead ${l.empresa} não tem a mensagem ${numero}.`);
   return t;
 }
 function desmarcarAgendados(l) {
   const m = pendentes(l).filter(t => t.agendado);
   m.forEach(t => { t.agendado = false; });
-  return m.length ? ` Atenção: os toques ${m.map(t => t.numero).join(', ')} já estavam agendados no aplicativo com a data antiga. Reagende lá.` : '';
+  return m.length ? ` Atenção: as mensagens ${m.map(t => t.numero).join(', ')} já estavam agendadas no aplicativo com a data antiga. Reagende lá.` : '';
 }
 function definirPrimeiroContato(b, id, data) {
   const l = acharLead(b, id);
-  if (l.toques.some(t => t.status === 'enviado' && t.sequencia === l.sequencia)) throw new Erro('O 1º envio deste fluxo já aconteceu. Use reprogramar para mover os próximos toques.');
+  if (l.toques.some(t => t.status === 'enviado' && t.sequencia === l.sequencia)) throw new Erro('O 1º envio deste fluxo já aconteceu. Use reprogramar para mover as próximas mensagens.');
   data = lerData(data);
   guardar(l, 'data do 1º contato');
   const aviso = desmarcarAgendados(l);
@@ -802,22 +802,21 @@ function definirPrimeiroContato(b, id, data) {
   return `1º contato de ${l.empresa} em ${br(l.primeiro_contato)}.` + aviso;
 }
 function reprogramar(b, id, data) { // o primeiro pendente cai na data; os outros mantêm o intervalo
-  const l = acharLead(b, id), fila = pendentes(l);
-  if (!fila.length) throw new Erro('Este lead não tem toques pendentes.');
+  const l = acharLead(b, id), doFluxo = pendentes(l).filter(t => t.sequencia === l.sequencia), fila = doFluxo.length ? doFluxo : pendentes(l);
+  if (!fila.length) throw new Erro('Este lead não tem mensagens pendentes.');
   const inicio = proximoUtil(lerData(data), b.config);
   guardar(l, 'reprogramação');
   const aviso = desmarcarAgendados(l);
   for (const t of fila) t.data = somarUteis(inicio, Math.max(0, t.dia - fila[0].dia), b.config);
   if (!l.toques.some(t => t.status === 'enviado')) l.primeiro_contato = inicio;
   evento(l, 'agenda', 'reprogramado', null, { nota: inicio });
-  return `Toques de ${l.empresa} a partir de ${br(inicio)}.` + aviso;
+  return `Mensagens de ${l.empresa} a partir de ${br(inicio)}.` + aviso;
 }
 function exigirValido(l) { if (l.valido === false) throw new Erro(`${l.empresa} está marcado como inválido. Corrija o contato e marque como válido.`); }
 function iniciarSequencia(b, id, seqId, data) {
   const l = acharLead(b, id), seq = acharSequencia(b, seqId);
   exigirValido(l);
   guardar(l, `sequência ${seq.nome}`);
-  parar(l, 'trocou de sequência');
   criarToques(b, l, seqId);
   const inicio = datar(b, l, data ? lerData(data) : hoje());
   l.primeiro_contato ||= inicio;
@@ -833,16 +832,16 @@ function adicionarToque(b, id, tipo, canal, dia) {
   dia = lerNumero(dia, 'Dia', 1, 365, true);
   const atuais = l.toques.filter(t => t.sequencia === l.sequencia && t.status !== 'cancelado');
   const ultimo = Math.max(0, ...atuais.map(t => t.dia));
-  if (dia <= ultimo) throw new Erro(`O novo toque precisa vir depois do D${ultimo}.`);
-  guardar(l, 'novo toque');
+  if (dia <= ultimo) throw new Erro(`A nova mensagem precisa vir depois do dia ${ultimo}.`);
+  guardar(l, 'nova mensagem');
   const t = novoToque(l.sequencia, maiorNumero(l) + 1, dia, tipo, canal), ref = atuais.at(-1);
   if (ref?.data) t.data = somarUteis(ref.data, dia - ref.dia, b.config);
   l.toques.push(t);
-  return `Toque ${t.numero} adicionado em ${l.empresa}.`;
+  return `Mensagem ${t.numero} adicionada em ${l.empresa}.`;
 }
 function validarAvaliacao(a, numero) {
   const ns = Array.isArray(a) ? a.map(x => x?.n).sort((x, y) => x - y) : [];
-  if (!igual(ns, [1, 2, 3, 4, 5, 6, 7, 8]) || a.some(x => typeof x.ok !== 'boolean')) throw new Erro(`O toque ${numero} precisa das 8 respostas do checklist.`);
+  if (!igual(ns, [1, 2, 3, 4, 5, 6, 7, 8]) || a.some(x => typeof x.ok !== 'boolean')) throw new Erro(`A mensagem ${numero} precisa das 8 respostas do checklist.`);
   return a.map(x => ({ n: x.n, ok: x.ok, obs: String(x.obs ?? '') })).sort((x, y) => x.n - y.n);
 }
 function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
@@ -851,7 +850,7 @@ function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
   guardar(l, 'mensagens');
   for (const item of lista) {
     const t = acharToque(l, item.numero), antes = [t.mensagem, t.canal, t.data];
-    if (t.status !== 'pendente') throw new Erro(`O toque ${t.numero} não está pendente e não pode ser alterado.`);
+    if (t.status !== 'pendente') throw new Erro(`A mensagem ${t.numero} já foi enviada e não pode ser alterada.`);
     if ('mensagem' in item) {
       const texto = String(item.mensagem ?? '').trim();
       if (item.avaliacao || (exigirAvaliacao && texto)) {
@@ -863,14 +862,14 @@ function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
       } else if (texto !== t.mensagem) t.avaliacao = null;
       t.mensagem = texto;
       const p = parecidas(b, texto, l.id)[0];
-      if (p) avisos.push(`Toque ${t.numero} está ${Math.round(p.grau * 100)}% igual ao toque ${p.toque} de ${p.empresa}. Varie o texto.`);
+      if (p) avisos.push(`A mensagem ${t.numero} está ${Math.round(p.grau * 100)}% igual à mensagem ${p.toque} de ${p.empresa}. Varie o texto.`);
     }
     if ('tipo' in item && (item.tipo === '' || b.biblioteca.tipos.some(x => x.id === item.tipo))) t.tipo = item.tipo;
     if (item.canal) { exigirCanal(b, item.canal); t.canal = item.canal; }
     if (item.data) t.data = lerData(item.data);
     if (t.agendado && !igual(antes, [t.mensagem, t.canal, t.data])) {
       t.agendado = false;
-      avisos.push(`O toque ${t.numero} já estava agendado no aplicativo. Atualize lá também.`);
+      avisos.push(`A mensagem ${t.numero} já estava agendada no aplicativo. Atualize lá também.`);
     }
   }
   const fila = pendentes(l);
@@ -886,21 +885,21 @@ function marcarEnviado(b, id, numero, data) {
   const l = acharLead(b, id);
   exigirValido(l);
   const t = acharToque(l, numero);
-  if (t.status !== 'pendente') throw new Erro(`O toque ${numero} está ${t.status}.`);
+  if (t.status !== 'pendente') throw new Erro(`A mensagem ${numero} já foi enviada.`);
   data = dataPassada(data);
-  guardar(l, `toque ${numero} enviado`);
+  guardar(l, `mensagem ${numero} enviada`);
   Object.assign(t, { status: 'enviado', enviado_em: data, agendado: false });
   l.valido ??= true;
   marcarEtapa(l, 'contatado', data);
   if (!l.primeiro_contato) { l.primeiro_contato = data; datar(b, l, data); }
   evento(l, 'toque_enviado', t.tipo, data, dadosToque(t));
-  return `Toque ${numero} de ${l.empresa} marcado como enviado.`;
+  return `Mensagem ${numero} de ${l.empresa} marcada como enviada.`;
 }
 function marcarAgendado(b, id, numero, valor = true) {
   const l = acharLead(b, id);
   const alvo = numero === 'todos' ? pendentes(l).filter(t => t.mensagem) : [acharToque(l, numero)];
   if (!alvo.length) throw new Erro('Não há mensagem pronta para agendar.');
-  if (valor && alvo[0].status !== 'pendente') throw new Erro(`O toque ${numero} está ${alvo[0].status}.`);
+  if (valor && alvo[0].status !== 'pendente') throw new Erro(`A mensagem ${numero} já foi enviada.`);
   l.desfazer = null;
   alvo.forEach(t => { t.agendado = !!valor; });
   return `${l.empresa}: agendamento atualizado.`;
@@ -914,12 +913,12 @@ function confirmarCancelamento(b, id) {
 function trocarCanal(b, id, canal) {
   const l = acharLead(b, id);
   exigirCanal(b, canal);
-  if (!pendentes(l).length) throw new Erro('Este lead não tem toques pendentes.');
+  if (!pendentes(l).length) throw new Erro('Este lead não tem mensagens pendentes.');
   guardar(l, 'troca de canal');
   const mudam = pendentes(l).filter(t => t.canal !== canal), agendados = mudam.filter(t => t.agendado).map(t => t.numero);
   mudam.forEach(t => Object.assign(t, { canal, agendado: false }));
   evento(l, 'canal', canal);
-  return `Próximos toques de ${l.empresa} por ${canal}.` + (agendados.length ? ` Cancele no aplicativo antigo os toques ${agendados.join(', ')}.` : '');
+  return `Próximas mensagens de ${l.empresa} por ${canal}.` + (agendados.length ? ` Cancele no aplicativo antigo as mensagens ${agendados.join(', ')}.` : '');
 }
 
 /* ---------- leads ---------- */
@@ -988,7 +987,7 @@ function registrarFeedback(b, id, tipo, nota, data, reuniao) {
   if (reuniao && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(reuniao)) throw new Erro('Confira o dia e a hora da reunião.');
   guardar(l, FEEDBACKS[tipo]);
   if (ETAPA_DO_FEEDBACK[tipo]) { l.valido = true; marcarEtapa(l, ETAPA_DO_FEEDBACK[tipo], data); } // se respondeu, o contato funciona
-  if (!['nao_respondeu', 'visualizou', 'sem_verba'].includes(tipo)) { parar(l, FEEDBACKS[tipo]); l.situacao = 'ativo'; l.lembrete = null; }
+  if (!['nao_respondeu', 'visualizou', 'sem_verba'].includes(tipo)) { l.situacao = 'ativo'; l.lembrete = null; } // as mensagens continuam: nada é cancelado
   if (tipo !== 'perdido' && tipo !== 'sem_interesse') l.arquivado = null; // respondeu depois: volta a aparecer
   if (tipo === 'sem_interesse' || tipo === 'perdido') l.situacao = tipo;
   else if (tipo === 'fechou') { l.situacao = 'fechado'; if (l.reuniao) l.reuniao.status = 'realizada'; }
@@ -1003,7 +1002,7 @@ function registrarFeedback(b, id, tipo, nota, data, reuniao) {
   evento(l, 'feedback', tipo, data, { nota: String(nota ?? '').trim(), reuniao, ...(ultimo ? dadosToque(ultimo) : {}) });
   const orfaos = agendadosOrfaos(l);
   return `${l.empresa}: ${FEEDBACKS[tipo].toLowerCase()}.` + (tipo === 'falar_depois' ? ` Lembrete para ${br(l.lembrete.data)}.` : '')
-    + (orfaos ? ` Cancele no aplicativo os toques já agendados: ${orfaos}.` : '');
+    + (orfaos ? ` Cancele no aplicativo as mensagens já agendadas: ${orfaos}.` : '');
 }
 function concluirLembrete(b, id) {
   const l = acharLead(b, id);
@@ -1067,7 +1066,7 @@ function dicas(b, l) {
   const r = [], cfg = b.config, fila = pendentes(l);
   const dica = (texto, acao, rotulo, params = {}) => r.push({ texto, acao, rotulo, params });
   const orfaos = agendadosOrfaos(l);
-  if (orfaos) dica(`Cancele no aplicativo os toques agendados: ${orfaos}. A sequência parou aqui, mas eles ainda vão sair.`, 'confirmar_cancelamento', 'Já cancelei');
+  if (orfaos) dica(`Cancele no aplicativo as mensagens agendadas: ${orfaos}.`, 'confirmar_cancelamento', 'Já cancelei');
   if (l.valido === false) { dica('Contato inválido. Procure outro número ou o Instagram antes de insistir.'); return r; }
   if (['fechado', 'perdido', 'sem_interesse'].includes(l.situacao)) return r;
 
@@ -1075,13 +1074,13 @@ function dicas(b, l) {
   const enviados = l.historico.slice(desde).filter(e => e.tipo === 'toque_enviado');
   const noWhats = enviados.filter(e => e.canal === 'WhatsApp').length;
   if (noWhats >= cfg.regras.toques_sem_resposta_canal && (!fila.length || fila.some(t => t.canal === 'WhatsApp'))) {
-    const outro = tem(l.instagram) ? 'Instagram' : 'Ligação', texto = `${noWhats} toques sem resposta no WhatsApp. Troque de canal: tente ${outro}.`;
+    const outro = tem(l.instagram) ? 'Instagram' : 'Ligação', texto = `${noWhats} mensagens sem resposta no WhatsApp. Troque de canal: tente ${outro}.`;
     if (fila.length) dica(texto, 'trocar_canal', `Passar para ${outro}`, { canal: outro }); else dica(texto);
   }
   if (!tem(l.whatsapp) && !tem(l.instagram)) dica('Falta um contato: cadastre WhatsApp ou Instagram.');
   else for (const [canal, campo, outro] of [['Instagram', 'instagram', 'WhatsApp'], ['WhatsApp', 'whatsapp', 'Instagram']]) {
     const nums = fila.filter(t => t.canal === canal).map(t => t.numero);
-    if (nums.length && !tem(l[campo])) dica(`Toque ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
+    if (nums.length && !tem(l[campo])) dica(`Mensagem ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
   }
   if (l.prioridade === 'baixa') dica('Baixa prioridade: parece sem verba. Cuide dos outros primeiro.');
   if (l.lembrete) { dica(`Falar de novo em ${br(l.lembrete.data)}.`); return r; }
@@ -1095,7 +1094,7 @@ function dicas(b, l) {
   }
   if (fila.length) {
     const vazias = fila.filter(t => !t.mensagem).map(t => t.numero);
-    if (vazias.length) dica(`Falta escrever o toque ${vazias.join(', ')}${l.mensagens_ate ? ` (até ${br(l.mensagens_ate)})` : ''}.`, 'claude_toques', 'Escrever com o Claude');
+    if (vazias.length) dica(`Falta escrever a mensagem ${vazias.join(', ')}${l.mensagens_ate ? ` (até ${br(l.mensagens_ate)})` : ''}.`, 'claude_toques', 'Escrever com o Claude');
     if (!l.gancho) dica('Falta o gancho da abordagem.');
     if (fila.some(t => t.mensagem) && fila.some(t => !t.data)) dica('Mensagens prontas: defina a data de envio para montar a agenda.');
     if (l.valido === null) dica('Confira se o contato funciona e marque como válido ou inválido.');
@@ -1105,7 +1104,7 @@ function dicas(b, l) {
     const datas = l.historico.filter(e => e.tipo === 'feedback' || e.tipo === 'toque_enviado').map(e => e.data).sort();
     const parado = datas.length ? uteisEntre(datas.at(-1), hoje(), cfg) : 0;
     if (parado >= cfg.regras.dias_esfriou && fluxoExiste('esfriou')) dica(`Conversa parada há ${parado} dias úteis. Retome com o fluxo de reaquecimento.`, 'mover_fluxo', 'Mover para o fluxo', { destino: 'esfriou' });
-  } else if (enviados.length && fimDoFluxo(acharFluxoOuPrimeiro(b, l.sequencia)).acao === 'nada') dica('Todos os toques saíram sem resposta. Mova para outro fluxo ou registre como perdido.');
+  } else if (enviados.length && fimDoFluxo(acharFluxoOuPrimeiro(b, l.sequencia)).acao === 'nada') dica('Todas as mensagens saíram sem resposta. Mova para outro fluxo ou registre como perdido.');
   return r;
 }
 
@@ -1207,14 +1206,15 @@ function migrar(b) { // dados de versões anteriores ganham os campos novos
     }
     b.config.fluxos_v = 1;
   }
-  for (const l of b.dados.leads) if (!fs.some(f => f.id === l.sequencia)) l.sequencia = fs[0].id;
+  for (const l of b.dados.leads) {
+    if (!fs.some(f => f.id === l.sequencia)) l.sequencia = fs[0].id;
+    for (const t of l.toques) if (t.status === 'cancelado') { t.status = 'pendente'; delete t.motivo; } // mensagens canceladas por versões antigas voltam
+  }
   return b;
 }
 const colunaDoLead = l => ['perdido', 'sem_interesse'].includes(l.situacao) ? 'perdido' : l.etapa;
 function entrarNoFluxo(b, l, destino, motivo) { // sem datas: primeiro as mensagens, depois a data
   const f = acharSequencia(b, destino);
-  parar(l, motivo || `foi para ${f.nome}`);
-  l.toques.forEach(t => { if (t.status === 'cancelado') t.agendado = false; });
   criarToques(b, l, destino);
   l.situacao = 'ativo';
   l.lembrete = null;
@@ -1278,11 +1278,11 @@ function salvarFluxo(b, f) {
     if (p.tipo) acharTipo(b, p.tipo);
     exigirCanal(b, p.canal);
     const dia = lerNumero(p.dia, 'Dia', 1, 365, true);
-    if (dia <= ultimo) throw new Erro('Os dias dos toques precisam estar em ordem crescente.');
+    if (dia <= ultimo) throw new Erro('Os dias das mensagens precisam estar em ordem crescente.');
     ultimo = dia;
     return { dia, tipo: p.tipo || '', canal: p.canal };
   });
-  if (!passos.length) throw new Erro('O fluxo precisa de pelo menos um toque.');
+  if (!passos.length) throw new Erro('O fluxo precisa de pelo menos uma mensagem.');
   const existe = id => b.config.sequencias.some(s => s.id === id);
   const fim = { acao: ['nada', 'arquivar', 'fluxo'].includes(f.fim?.acao) ? f.fim.acao : 'nada', dias: lerNumero(f.fim?.dias ?? 0, 'Dias de espera', 0, 365, true), destino: '' };
   if (fim.acao === 'fluxo') { if (!existe(f.fim.destino) || f.fim.destino === f.id) throw new Erro('Escolha para qual fluxo o lead vai no fim.'); fim.destino = f.fim.destino; }
@@ -1292,7 +1292,7 @@ function salvarFluxo(b, f) {
   });
   if (f.id) Object.assign(acharSequencia(b, f.id), { nome, passos, fim, regras });
   else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos, fim, regras });
-  return f.id ? `Fluxo "${nome}" salvo. Os toques novos valem para quem entrar daqui para frente.` : `Fluxo "${nome}" criado.`;
+  return f.id ? `Fluxo "${nome}" salvo. As mensagens novas valem para quem entrar daqui para frente.` : `Fluxo "${nome}" criado.`;
 }
 function ordenarFluxo(b, id, pos) {
   const fs = b.config.sequencias, f = acharSequencia(b, id), de = fs.indexOf(f);
@@ -1360,7 +1360,7 @@ function salvarSequencia(b, s) {
     ultimo = dia;
     return { dia, tipo: p.tipo, canal: p.canal };
   });
-  if (!passos.length) throw new Erro('A sequência precisa de pelo menos um toque.');
+  if (!passos.length) throw new Erro('A sequência precisa de pelo menos uma mensagem.');
   if (s.id) Object.assign(acharSequencia(b, s.id), { nome, passos });
   else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos });
   return 'Sequência salva. Vale para leads novos; os atuais não mudam.';
@@ -1471,7 +1471,7 @@ const PEDIDOS = {
   }),
   toques: (b, { lead }) => {
     const l = acharLead(b, lead), fila = pendentes(l);
-    if (!fila.length) throw new Erro('Este lead não tem toques pendentes.');
+    if (!fila.length) throw new Erro('Este lead não tem mensagens pendentes.');
     const usadas = b.dados.leads.filter(x => x.id !== l.id).flatMap(x => x.toques).filter(t => t.mensagem).slice(-8).map(t => t.mensagem.split(/\s+/).slice(0, 14).join(' '));
     return {
       sistema: regrasMensagem(b) + (b.biblioteca.tipos.length ? `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome)}` : ''),
@@ -1900,7 +1900,7 @@ function cartaoToque(t) {
         ${t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : ''}
       </div>
     </div>
-    <p class="suave">Toque ${t.numero} por <strong>${esc(t.canal)}</strong>${t.nome_tipo ? `: ${esc(t.nome_tipo)}` : ''}</p>
+    <p class="suave">Mensagem ${t.numero} por <strong>${esc(t.canal)}</strong>${t.nome_tipo ? `: ${esc(t.nome_tipo)}` : ''}</p>
     ${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : `<div class="linha"><span>Sem mensagem ainda.</span><button data-a="claudetoques" data-lead="${t.lead}">Escrever com o Claude</button></div>`}
     <div class="linha">
       ${t.mensagem ? `<button data-a="copiar" ${attr}>Copiar mensagem</button>` : ''}
@@ -1939,7 +1939,7 @@ function listaDia(iso) {
     ...x.reunioes.map(l => linhaItem(l, `Reunião às ${l.reuniao.quando.slice(11)}`, 'ouro')),
     ...x.mensagens.map(l => linhaItem(l, 'Fazer as mensagens', 'ruim')),
     ...x.lembretes.map(l => linhaItem(l, 'Falar de novo')),
-    ...x.toques.map(({ l, t }) => linhaItem(l, `Toque ${t.numero} · ${t.canal}${t.mensagem ? '' : ' · sem mensagem'}`, t.data < E.hoje ? 'ruim' : '')),
+    ...x.toques.map(({ l, t }) => linhaItem(l, `Mensagem ${t.numero} · ${t.canal}${t.mensagem ? '' : ' · sem mensagem'}`, t.data < E.hoje ? 'ruim' : '')),
   ].join('')}</ul>`;
 }
 function calendario() {
@@ -1968,7 +1968,7 @@ function telaAgenda() {
   const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
   return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo">+ Novo lead</button></div>${avisoBackup()}
-  <section class="grade">${cartao(a.toques.length, 'toques para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
+  <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
   ${pend.length || semData.length ? `<section class="painel destaque pilha"><h2>Esperando você</h2>
     ${pend.length ? `<h3>${pend.length === 1 ? '1 lead com mensagens para escrever' : `${pend.length} leads com mensagens para escrever`}</h3>
     <ul class="compacta">${pend.map(l => `<li><span class="linha"><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>${etiquetaNicho(l)}</span><button data-a="ficha" data-lead="${l.id}">Escrever mensagens</button></li>`).join('')}</ul>` : ''}
@@ -1979,7 +1979,7 @@ function telaAgenda() {
     <div class="principal">
       ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.decisor)}</div>`).join('')}</section>` : ''}
       ${a.lembretes.length ? `<section><h2>Falar de novo</h2>${a.lembretes.map(x => `<div class="painel linha entre"><span><button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.motivo)}</span><button data-a="lembrete" data-lead="${x.lead}">Concluir</button></div>`).join('')}</section>` : ''}
-      <section><h2>Toques de hoje</h2>${a.toques.map(cartaoToque).join('') || vazio(E.leads.length ? 'Nenhum toque para hoje.' : 'Nenhum lead ainda. Comece em Leads › Novo lead.')}</section>
+      <section><h2>Mensagens de hoje</h2>${a.toques.map(cartaoToque).join('') || vazio(E.leads.length ? 'Nenhuma mensagem para hoje.' : 'Nenhum lead ainda. Comece em Leads › Novo lead.')}</section>
       <section><h2>Próximos dias</h2>${proximos.length ? `<div class="painel">${proximos.map(d => `<h3 class="dia-titulo">${esc(diaLongo(d))}</h3>${listaDia(d)}`).join('')}</div>` : vazio('Nada marcado para os próximos 7 dias.')}</section>
       ${comAcao.length ? `<section><h2>Dicas</h2><div class="painel">${comAcao.map(l => htmlDicas(l, true)).join('')}</div></section>` : ''}
     </div>
@@ -2027,13 +2027,13 @@ function filtrados() {
 function linhasLeads() {
   const l = filtrados();
   if (!l.length) return vazio(E.leads.length ? 'Nenhum lead com esse filtro.' : 'Nenhum lead ainda. Clique em Novo lead.');
-  return `<table><thead><tr><th><span class="sr">Selecionar</span></th><th>Lead</th><th>Fluxo e etapa</th><th>Próximo toque</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
+  return `<table><thead><tr><th><span class="sr">Selecionar</span></th><th>Lead</th><th>Fluxo e etapa</th><th>Próxima mensagem</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td>${marca(x)}</td>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div>${linkInsta(x) ? `<div style="margin-top:8px">${linkInsta(x)}</div>` : ''}</td>
       <td><span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span><div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
-      <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
+      <td>${p ? `${dia(p.data)}<div class="suave pequeno">Mensagem ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
 }
@@ -2058,7 +2058,7 @@ function cartaoPipeline(l, col, geral) {
   else if (l.reuniao?.status === 'marcada' && l.reuniao.quando) info = `<span class="etiqueta ouro">Reunião ${dia(l.reuniao.quando)} às ${l.reuniao.quando.slice(11)}</span>`;
   else if (l.msg_pendente) info = '<span class="etiqueta ouro">Escrever mensagens</span>';
   else if (l.sem_data) info = '<span class="etiqueta ouro">Definir data</span>';
-  else if (prox) info = `<span class="suave">Toque ${prox.numero} em ${dia(prox.data)}</span>`;
+  else if (prox) info = `<span class="suave">Mensagem ${prox.numero} em ${dia(prox.data)}</span>`;
   if (l.situacao === 'adiado') info += ' <span class="etiqueta">Falar depois</span>';
   if (l.proximo_fluxo) info += ` <span class="etiqueta">Vai para ${esc(nomeFluxo(l.proximo_fluxo.destino))} em ${dia(l.proximo_fluxo.data)}</span>`;
   return `<article class="cartao${sel.has(l.id) ? ' marcado' : ''}" draggable="true" data-lead="${l.id}">
@@ -2162,13 +2162,13 @@ function toqueFicha(l, t) {
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`;
   if (t.status !== 'pendente') {
     const enviado = t.status === 'enviado';
-    return `<div class="painel toque"><div class="linha entre"><h3>Toque ${t.numero}${t.tipo ? `: ${esc(tipoNome(t.tipo))}` : ''}</h3>
+    return `<div class="painel toque"><div class="linha entre"><h3>Mensagem ${t.numero}${t.tipo ? `: ${esc(tipoNome(t.tipo))}` : ''}</h3>
       <span class="etiqueta ${enviado ? 'bom' : ''}">${enviado ? `Enviado em ${dia(t.enviado_em)} por ${esc(t.canal)}` : 'Cancelado'}</span></div>
       ${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : ''}</div>`;
   }
   const reprovas = (t.avaliacao?.respostas || []).filter(r => !r.ok);
   return `<div class="painel toque">
-    <div class="linha entre"><h3>Toque ${t.numero} (D${t.dia})</h3><div class="linha" id="selo-${k}">${seloToque(t)}</div></div>
+    <div class="linha entre"><h3>Mensagem ${t.numero} <span class="suave pequeno">dia ${t.dia}</span></h3><div class="linha" id="selo-${k}">${seloToque(t)}</div></div>
     <div class="campos">
       <label>Tipo<select id="tt-${k}" data-toque="tipo" ${attr}>${opTipos(t.tipo)}</select></label>
       <label>Canal<select id="tc-${k}" data-toque="canal" ${attr}>${opCanais(t.canal)}</select></label>
@@ -2185,11 +2185,11 @@ function textoEvento(e) {
     case 'mensagens': return 'Mensagens escritas';
     case 'edicao': return 'Dados editados';
     case 'lembrete': return 'Lembrete concluído';
-    case 'canal': return 'Próximos toques por ' + e.valor;
+    case 'canal': return 'Próximas mensagens por ' + e.valor;
     case 'feedback': return E.feedbacks[e.valor] + (e.reuniao ? ` para ${dia(e.reuniao)} às ${e.reuniao.slice(11)}` : '');
-    case 'toque_enviado': return `Toque ${e.toque} enviado por ${e.canal}${e.tipo_mensagem ? ': ' + tipoNome(e.tipo_mensagem) : ''}`;
+    case 'toque_enviado': return `Mensagem ${e.toque} enviada por ${e.canal}${e.tipo_mensagem ? ': ' + tipoNome(e.tipo_mensagem) : ''}`;
     case 'sequencia': return 'Sequência iniciada: ' + (E.config.sequencias.find(s => s.id === e.valor)?.nome || e.valor);
-    case 'agenda': return `${e.valor === 'primeiro_contato' ? '1º contato marcado para' : 'Toques reprogramados a partir de'} ${dia(e.nota)}`;
+    case 'agenda': return `${e.valor === 'primeiro_contato' ? '1º contato marcado para' : 'Mensagens reprogramadas a partir de'} ${dia(e.nota)}`;
     case 'etapa': return 'Movido para ' + (E.etapas[e.valor] || e.valor);
     case 'fluxo': return 'Entrou no fluxo ' + nomeFluxo(e.valor);
     case 'arquivo': return e.valor === 'arquivado' ? 'Arquivado' : 'Tirado do arquivo';
@@ -2231,19 +2231,19 @@ function ficha(l) {
       ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ['perdido', 'sem_interesse'].includes(l.situacao) ? `<button data-a="arquivar" data-lead="${l.id}">Arquivar</button>` : ''}
     </div>
   </section>
-  <section class="pilha"><div class="linha entre"><h2>Toques</h2>${pend.length ? `<button class="forte" data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
+  <section class="pilha"><div class="linha entre"><h2>Mensagens</h2>${pend.length ? `<button class="forte" data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
     ${pend.length && !pend.some(t => t.mensagem) ? '<p class="suave">Escreva as mensagens primeiro. Depois você define a data de envio.</p>' : ''}
     ${pend.some(t => t.mensagem) ? `<div class="linha" style="align-items:end">
       <label>${jaEnviou ? 'Reprogramar a partir de' : 'Data do 1º envio'}<input type="date" id="inicio" value="${pend[0].data || E.hoje}"></label>
       <button data-a="inicio" data-lead="${l.id}" data-v="${jaEnviou ? 'reprogramar' : 'primeiro_contato'}">Calcular datas</button>
       ${pend.some(t => t.mensagem && !t.agendado) ? `<button data-a="agendado" data-lead="${l.id}" data-n="todos" data-v="1">Já agendei todos no app</button>` : ''}</div>` : ''}
     ${l.toques.map(t => toqueFicha(l, t)).join('')}
-    <details id="mais-toque"><summary>Adicionar toque ou mudar de fluxo</summary>
+    <details id="mais-toque"><summary>Adicionar mensagem ou mudar de fluxo</summary>
       <div class="campos">
         <label>Tipo<select id="nt-tipo">${opTipos('')}</select></label>
         <label>Canal<select id="nt-canal">${opCanais('WhatsApp')}</select></label>
         <label>Dia útil<input id="nt-dia" type="number" min="1" value="${ultimoDia + 2}"></label>
-        <button data-a="maistoque" data-lead="${l.id}">Adicionar toque</button>
+        <button data-a="maistoque" data-lead="${l.id}">Adicionar mensagem</button>
       </div>
       <div class="campos">
         <label>Fluxo<select id="nova-seq">${opcoes(E.config.sequencias.filter(s => s.id !== l.sequencia).map(s => [s.id, s.nome]), '')}</select></label>
@@ -2364,7 +2364,7 @@ function telaFluxos() {
       <div class="ordem"><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i - 1}" aria-label="Subir ${esc(f.nome)}" ${i ? '' : 'disabled'}>↑</button><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i + 1}" aria-label="Descer ${esc(f.nome)}" ${i < fs.length - 1 ? '' : 'disabled'}>↓</button></div>
       <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}">
         <span class="linha"><span class="num">${i + 1}</span><strong>${esc(f.nome)}</strong>${i ? '' : '<span class="etiqueta bom">Entrada: leads novos</span>'}</span>
-        <span class="suave">${f.passos.length} ${f.passos.length === 1 ? 'toque' : 'toques'} em ${f.passos.at(-1).dia} dias úteis · ${ativos.length} ${ativos.length === 1 ? 'lead' : 'leads'}${espera ? ` · ${espera} a caminho` : ''}</span>
+        <span class="suave">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} em ${f.passos.at(-1).dia} dias úteis · ${ativos.length} ${ativos.length === 1 ? 'lead' : 'leads'}${espera ? ` · ${espera} a caminho` : ''}</span>
         <span class="pequeno">${resumoFim(f)}${regras.length ? ` ⚡ ${regras.join(' · ')}` : ''}</span>
       </button></li>`;
   }).join('')}</ol>
@@ -2376,11 +2376,11 @@ function configFluxo(f) {
   const fim = N.fimDoFluxo(f), outros = E.config.sequencias.filter(s => s.id !== f.id).map(s => [s.id, s.nome]);
   return `<form data-f="fluxo" data-id="${f.id || ''}" class="pilha">
     <section class="painel pilha"><label>Nome do fluxo<input name="nome" id="fx-nome" required value="${esc(f.nome)}"></label></section>
-    <section class="painel pilha"><h2>Toques</h2><p class="suave">Os dias contam a partir do 1º envio, só em dias úteis. Mudanças valem para quem entrar no fluxo daqui para frente.</p>
-      <div class="passos">${f.passos.map(passoHtml).join('')}</div><button type="button" data-a="maispasso">+ Adicionar toque</button></section>
+    <section class="painel pilha"><h2>Mensagens</h2><p class="suave">Os dias contam a partir do 1º envio, só em dias úteis. Mudanças valem para quem entrar no fluxo daqui para frente.</p>
+      <div class="passos">${f.passos.map(passoHtml).join('')}</div><button type="button" data-a="maispasso">+ Adicionar mensagem</button></section>
     <section class="painel pilha"><h2>Quando o fluxo terminar sem resposta</h2>
       <div class="campos"><label>O que fazer<select name="fim_acao">${opcoes(ACOES_FIM, fim.acao)}</select></label>
-      <label>Depois de quantos dias do último toque<input type="number" min="0" name="fim_dias" value="${fim.dias}"></label>
+      <label>Depois de quantos dias da última mensagem<input type="number" min="0" name="fim_dias" value="${fim.dias}"></label>
       <label>Para qual fluxo (se for para outro)<select name="fim_destino">${opcoes([['', '—'], ...outros], fim.destino)}</select></label></div></section>
     <section class="painel pilha"><h2>Automações por coluna</h2><p class="suave">Quando um lead deste fluxo entrar numa coluna, ele vai para outro fluxo. Ex.: Perdidos → Follow-up. Com 0 dias, vai na hora.</p>
       <div class="regras">${(f.regras || []).map(r => regraHtml(r, f.id)).join('')}</div>${outros.length ? '<button type="button" data-a="maisregra">+ Adicionar automação</button>' : '<p class="suave">Crie outro fluxo para poder ligar os dois.</p>'}</section>
@@ -2395,7 +2395,7 @@ function telaFluxo() {
   const ativos = E.leads.filter(l => (geral || l.sequencia === fluxoAberto) && !l.arquivado).length;
   return `<div class="cab"><div><button class="texto" data-a="voltarfluxos" style="padding-left:0">← Todos os fluxos</button>
     <h1>${geral ? 'Pipeline geral' : novo ? 'Novo fluxo' : esc(f.nome)}</h1>
-    <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte os toques e diga o que acontece no fim.' : `${pos === 0 ? 'Primeiro fluxo: leads novos entram aqui. ' : ''}${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
+    <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte as mensagens e diga o que acontece no fim.' : `${pos === 0 ? 'Primeiro fluxo: leads novos entram aqui. ' : ''}${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
     ${geral || novo ? '' : `<div class="linha" role="group" aria-label="Ver">${[['pipeline', 'Pipeline'], ['config', 'Configurar']].map(([k, n]) => `<button data-a="fluxoaba" data-v="${k}" aria-pressed="${fluxoAba === k}">${n}</button>`).join('')}</div>`}</div>
   ${!novo && (geral || fluxoAba === 'pipeline') ? `<div class="campos" style="margin-bottom:12px"><label>Buscar<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label></div>${chipsNicho()}<div id="linhas">${pipeline(fluxoAberto)}</div>` : configFluxo(f)}`;
 }
@@ -2425,7 +2425,7 @@ const telaAjustes = () => {
   <section class="painel pilha"><h2>Nichos</h2><p class="suave">Viram etiquetas nos leads e filtros na aba Leads. Um nicho novo digitado no cadastro entra aqui sozinho.</p>
     ${E.nichos.length ? `<div class="chips">${E.nichos.map(n => `<span class="chip">${esc(n)}<button class="x" data-a="tiranicho" data-v="${esc(n)}" aria-label="Tirar ${esc(n)}">×</button></span>`).join('')}</div>` : '<p class="suave">Nenhum nicho cadastrado ainda.</p>'}
     <form data-f="nicho" class="linha" style="align-items:end"><label style="flex:1 1 220px">Novo nicho<input id="novo-nicho" autocomplete="off" placeholder="Ex.: Odontologia"></label><button class="forte">Adicionar</button></form></section>
-  <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever os toques, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
+  <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
     <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
   <section class="duas">
