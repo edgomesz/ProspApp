@@ -133,6 +133,9 @@ details > :not(summary) { margin-top: 12px; }
   button, .botao { transition: border-color .15s, background .15s; }
 }
 
+.importar { margin: 0; padding-left: 20px; max-height: 320px; overflow: auto; }
+.importar li { margin: 6px 0; }
+details > .pilha { margin-top: 12px; }
 .campo-voz { position: relative; }
 .campo-voz textarea { padding-right: 58px; }
 #falar { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
@@ -141,6 +144,7 @@ details > :not(summary) { margin-top: 12px; }
 @media (prefers-reduced-motion: reduce) { #falar.gravando { animation: none; } }
 #claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 22px; }
 input[type=file] { padding: 6px; }
+[hidden] { display: none !important; }
 .versao { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; margin: 6px 0 10px; }
 #faixa-baixar:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 14px 28px; background: #3a301c; }
 #espera:not(:empty) { position: sticky; top: 0; z-index: 6; padding: 9px 28px; background: #3a301c; color: var(--ouro2); }
@@ -1177,6 +1181,50 @@ Aberturas já usadas com outros leads (não repita):\n${JSON.stringify(usadas)}`
   }),
 };
 const pedidoParaCopiar = p => `${p.sistema}\n\n${p.pedido}\n\nResponda somente com um JSON, sem nenhum texto antes ou depois, neste formato (JSON Schema):\n${JSON.stringify(p.esquema)}`;
+/* ---------- leads organizados numa conversa com o Claude ---------- */
+const CAMPOS_IMPORTAR = ['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'google_nota', 'google_avaliacoes', 'contexto', 'gancho', 'texto_original'];
+const INSTRUCOES = `Você organiza meus leads de prospecção. Eu trabalho com anúncios no Google e no Instagram para negócios locais. Vou falar ou colar informações soltas sobre um ou mais negócios, do jeito que eu falo, e você separa nos campos do meu aplicativo.
+
+Como entender a minha fala:
+- Ignore o que não é informação, como "seguinte", "então", "é isso", hesitações e repetições. Se eu me corrigir, vale a última versão.
+- Conserte erros claros de transcrição. Se um nome, telefone ou @ ficar duvidoso, escreva como entendeu e me avise.
+- Não invente nada nem pesquise. O que eu não disse fica "" (texto) ou null (número).
+- "Não tem WhatsApp" ou "não tem site": deixe o campo vazio e anote isso no contexto.
+
+Campos de cada lead:
+- empresa, nicho, cidade, bairro, decisor (dono ou responsável), site, maps (link do Google Maps)
+- nicho: pode deduzir do nome quando for óbvio, como "Arquitetura e interiores"
+- instagram: só o usuário, sem @ e sem espaços
+- whatsapp: com DDD
+- google_nota: número com ponto, como 4.8
+- google_avaliacoes: número inteiro
+- contexto: tudo o que é útil e não cabe nos outros campos
+- gancho: uma frase sua para abrir a conversa sobre anúncios, baseada só em um fato que eu disse. Sem fato, deixe ""
+- texto_original: o que eu falei sobre esse lead, sem mudar
+
+Responda sempre com um único bloco de código JSON, para eu copiar com um clique, com todos os campos, neste formato:
+{"leads": [{"empresa": "", "nicho": "", "cidade": "", "bairro": "", "decisor": "", "instagram": "", "site": "", "whatsapp": "", "maps": "", "google_nota": null, "google_avaliacoes": null, "contexto": "", "gancho": "", "texto_original": ""}]}
+
+Vários negócios vão na mesma lista. Se eu pedir o arquivo, gere o mesmo JSON em um arquivo leads.json para baixar. Depois do bloco, diga em uma linha o que ficou faltando ou duvidoso. Não faça perguntas antes de entregar o JSON.`;
+function lerLeads(texto) {
+  const s = String(texto ?? ''), a = s.search(/[{[]/), z = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+  let x;
+  try { x = JSON.parse(s.slice(a, z + 1)); } catch { throw new Erro('Não achei os leads aí. Copie o bloco inteiro que o Claude escreveu e tente de novo.'); }
+  if (x?.app === 'prospeccao') throw new Erro('Este arquivo é um backup. Restaure em Ajustes.');
+  const lista = Array.isArray(x) ? x : Array.isArray(x?.leads) ? x.leads : [x];
+  const leads = lista.filter(l => l && typeof l === 'object' && String(l.empresa ?? '').trim())
+    .map(l => Object.fromEntries(CAMPOS_IMPORTAR.filter(c => ['string', 'number'].includes(typeof l[c]) && l[c] !== '').map(c => [c, l[c]])));
+  if (!leads.length) throw new Erro('Não achei nenhum lead com o nome da empresa.');
+  return leads;
+}
+function importarLeads(b, lista) { // um lead com problema não impede os outros
+  const feitos = [], avisos = [];
+  for (const campos of lista) {
+    try { feitos.push(novoLead(b, campos).empresa); }
+    catch (e) { if (!(e instanceof Erro)) throw e; avisos.push(`${campos.empresa} não entrou. ${e.message}`); }
+  }
+  return { mensagem: feitos.length === 1 ? '1 lead cadastrado.' : `${feitos.length} leads cadastrados.`, avisos };
+}
 function lerResposta(texto) {
   const s = String(texto ?? ''), a = s.indexOf('{'), z = s.lastIndexOf('}');
   try { if (a >= 0 && z > a) return JSON.parse(s.slice(a, z + 1)); } catch { /* cai no erro abaixo */ }
@@ -1187,7 +1235,7 @@ return {
   hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarTipo, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarTipo, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -1254,6 +1302,7 @@ const CONSULTAS = {
   pedido: (c, p) => N.PEDIDOS[p.tipo](c.base, p),
 };
 const GRAVACOES = {
+  importar_leads: (b, p) => N.importarLeads(b, p.leads),
   novo_lead: (b, p) => { const l = N.novoLead(b, p.campos, p.forcar); return { mensagem: `${l.empresa}: cadastro salvo.`, lead: l.id }; },
   editar_lead: (b, p) => N.editarLead(b, p.lead, p.campos),
   apagar_lead: (b, p) => N.apagarLead(b, p.lead),
@@ -1495,13 +1544,23 @@ function camposLead(l, pre) {
     <label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>
     <label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label></div>`;
 }
-const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Fale, escreva ou cole o que tiver. Depois confira os campos.</p></div></div>
-  <div class="painel pilha">
+let importar = null, colarManual = false; // vários leads esperando confirmação; campo para colar à mão
+const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Fale do seu jeito no Claude e traga pronto para cá.</p></div></div>
+  <div class="painel pilha"><h2>Trazer do Claude</h2>
+    ${importar ? `<p>O Claude separou ${importar.length} leads:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
+      <div class="linha"><button class="forte" data-a="importarsim">Cadastrar os ${importar.length} leads</button><button data-a="importarnao">Cancelar</button></div>`
+    : `<p>Fale o lead na conversa do Claude, copie o bloco que ele escrever e clique em colar.</p>
+      <div class="linha"><button class="forte" data-a="colarleads">Colar do Claude</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,.txt,application/json" hidden></div>
+      ${colarManual ? '<label>Cole aqui com Ctrl+V<textarea id="im-texto" rows="4"></textarea></label><button data-a="lerleads">Ler leads</button>' : ''}`}
+    <details id="im-ajuda"><summary>Primeira vez? Prepare a conversa do Claude</summary><div class="pilha"><p>No site do Claude, crie um Projeto chamado “Leads” e cole este texto nas instruções dele. É uma vez só. Depois, fale os leads sempre dentro desse projeto.</p>
+      <div class="linha"><button data-a="copiarinstrucoes">Copiar instruções</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/projects">Abrir o Claude</a></div></div></details>
+  </div>
+  <details class="painel" id="semia"><summary>Falar ou escrever aqui, sem IA</summary><div class="pilha">
     <div class="campo-voz"><label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
       <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
     <p class="suave pequeno">Clique no microfone, fale e clique de novo: os campos abaixo se preenchem sozinhos. No Chrome, o áudio vai para o Google transcrever.</p>
     <div class="linha"><button class="forte" data-a="organizar">Preencher os campos</button><button data-a="claudelead">Preencher com o Claude</button></div>
-  </div>
+  </div></details>
   <form class="painel pilha" data-f="novo">${camposLead({}, 'n')}
     <div class="campos">
       <label>Data do 1º contato<input type="date" id="n-primeiro_contato" name="primeiro_contato"></label>
@@ -1801,6 +1860,8 @@ async function copiar(texto) {
 function irPara(a) {
   pararDeFalar();
   preenchido = {};
+  importar = null;
+  colarManual = false;
   aba = a; repetido = false; restaurar = null; editandoSeq = false; avaliacao = null;
   history.replaceState(null, '', '#' + a);
   $('#tela').innerHTML = '';
@@ -1888,6 +1949,21 @@ async function lerParaRestaurar(texto) {
   catch (e) { restaurar = null; avisar(e.message, true); }
   desenhar();
 }
+function receberLeads(texto) {
+  let leads;
+  try { leads = N.lerLeads(texto); } catch (e) { avisar(e.message, true); return false; }
+  colarManual = false;
+  if (leads.length > 1) { importar = leads; desenhar(); return true; }
+  $$('[id^=n-], #livre', $('#tela')).forEach(e => { e.value = ''; delete e.dataset.sujo; }); // lead novo começa do zero
+  preenchido = {};
+  repetido = false;
+  preencherLead(leads[0]);
+  if (leads[0].texto_original) { $('#livre').value = leads[0].texto_original; $('#livre').dataset.sujo = 1; }
+  desenhar();
+  avisar('Campos preenchidos. Confira e salve.');
+  $('form[data-f=novo]').scrollIntoView({ block: 'start' });
+  return true;
+}
 async function salvarNovo(forcar) {
   pararDeFalar();
   const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
@@ -1950,6 +2026,22 @@ const ACOES = {
     await agir('apagar_lead', { lead: d.lead });
   },
   falar,
+  copiarinstrucoes: () => copiar(N.INSTRUCOES),
+  colarleads: async () => {
+    let texto = '';
+    try { texto = await navigator.clipboard.readText(); } catch { /* sem permissão: cola à mão */ }
+    if (texto.trim() && receberLeads(texto)) return;
+    colarManual = true;
+    desenhar();
+    $('#im-texto')?.focus();
+  },
+  lerleads: () => { const c = $('#im-texto'); if (c.value.trim()) receberLeads(c.value); else avisar('Cole o texto do Claude primeiro.', true); },
+  arquivoleads: () => $('#im-arquivo').click(),
+  importarnao: () => { importar = null; desenhar(); },
+  importarsim: async () => {
+    const r = await agir('importar_leads', { leads: importar });
+    if (r) irPara('leads');
+  },
   organizar: async () => {
     pararDeFalar();
     const texto = $('#livre').value.trim();
@@ -2070,6 +2162,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const x = e.target, campo = x.dataset.toque;
+  if (x.id === 'im-arquivo') { if (x.files[0]) receberLeads(await x.files[0].text()); x.value = ''; return; }
   if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
   if (x.id === 'clientes') {
     try {
