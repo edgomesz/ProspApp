@@ -457,13 +457,17 @@ function telefone(v) {
 }
 const usuarioInstagram = v => String(v ?? '').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').split('?')[0].replace(/^[/@ ]+|[/@ ]+$/g, '');
 
+const NAO_TEM = 'não tem'; // o lead não tem esse contato (diferente de campo vazio, que é não saber)
+const ehNaoTem = v => /^(nao tem|nao possui|nao|sem|nenhum|nenhuma|n a|nao ha)$/.test(simplificar(v));
+const tem = v => !!v && v !== NAO_TEM;
 function lerCampos(entrada) {
   const saida = {};
   for (let [campo, v] of Object.entries(entrada || {})) {
     if (!CAMPOS_LEAD.includes(campo)) throw new Erro('Campo desconhecido: ' + campo);
     if (CAMPOS_TEXTO.includes(campo)) {
       v = String(v ?? '').trim();
-      if (campo === 'instagram') v = usuarioInstagram(v);
+      if (['whatsapp', 'instagram', 'site', 'maps'].includes(campo) && v && ehNaoTem(v)) v = NAO_TEM;
+      else if (campo === 'instagram') v = usuarioInstagram(v);
     } else if (campo === 'google_nota' || campo === 'google_avaliacoes') {
       if (v == null || String(v).trim() === '') v = null;
       else {
@@ -643,10 +647,10 @@ function desfazer(b, id) {
 const pendentes = l => l.toques.filter(t => t.status === 'pendente');
 const maiorNumero = l => Math.max(0, ...l.toques.map(t => t.numero));
 function canalPossivel(l, canal) {
-  const tem = { Instagram: !!l.instagram, WhatsApp: !!l.whatsapp };
-  if (canal in tem && !tem[canal]) {
+  const ha = { Instagram: tem(l.instagram), WhatsApp: tem(l.whatsapp) };
+  if (canal in ha && !ha[canal]) {
     const outro = canal === 'Instagram' ? 'WhatsApp' : 'Instagram';
-    if (tem[outro]) return outro;
+    if (ha[outro]) return outro;
   }
   return canal;
 }
@@ -819,8 +823,8 @@ function salvarNichos(b, lista) {
   return 'Nichos salvos.';
 }
 function duplicado(b, d) {
-  return b.dados.leads.find(l => (d.whatsapp && telefone(d.whatsapp) === telefone(l.whatsapp))
-    || (d.instagram && d.instagram.toLowerCase() === l.instagram.toLowerCase())
+  return b.dados.leads.find(l => (tem(d.whatsapp) && telefone(d.whatsapp) && telefone(d.whatsapp) === telefone(l.whatsapp))
+    || (tem(d.instagram) && d.instagram.toLowerCase() === l.instagram.toLowerCase())
     || ['empresa', 'bairro', 'cidade'].every(c => simplificar(d[c]) === simplificar(l[c])));
 }
 function novoLead(b, entrada, forcar = false) {
@@ -909,13 +913,13 @@ function dicas(b, l) {
   const enviados = l.historico.slice(desde).filter(e => e.tipo === 'toque_enviado');
   const noWhats = enviados.filter(e => e.canal === 'WhatsApp').length;
   if (noWhats >= cfg.regras.toques_sem_resposta_canal && (!fila.length || fila.some(t => t.canal === 'WhatsApp'))) {
-    const outro = l.instagram ? 'Instagram' : 'Ligação', texto = `${noWhats} toques sem resposta no WhatsApp. Troque de canal: tente ${outro}.`;
+    const outro = tem(l.instagram) ? 'Instagram' : 'Ligação', texto = `${noWhats} toques sem resposta no WhatsApp. Troque de canal: tente ${outro}.`;
     if (fila.length) dica(texto, 'trocar_canal', `Passar para ${outro}`, { canal: outro }); else dica(texto);
   }
-  if (!l.whatsapp && !l.instagram) dica('Falta um contato: cadastre WhatsApp ou Instagram.');
+  if (!tem(l.whatsapp) && !tem(l.instagram)) dica('Falta um contato: cadastre WhatsApp ou Instagram.');
   else for (const [canal, campo, outro] of [['Instagram', 'instagram', 'WhatsApp'], ['WhatsApp', 'whatsapp', 'Instagram']]) {
     const nums = fila.filter(t => t.canal === canal).map(t => t.numero);
-    if (nums.length && !l[campo]) dica(`Toque ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
+    if (nums.length && !tem(l[campo])) dica(`Toque ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
   }
   if (l.prioridade === 'baixa') dica('Baixa prioridade: parece sem verba. Cuide dos outros primeiro.');
   if (l.lembrete) { dica(`Falar de novo em ${br(l.lembrete.data)}.`); return r; }
@@ -950,7 +954,7 @@ function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
   for (const l of b.dados.leads) {
     if (l.valido === false) continue;
     const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, prioridade: l.prioridade };
-    for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: telefone(l.whatsapp), instagram: l.instagram, atrasado: t.data < dia });
+    for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: tem(l.whatsapp) ? telefone(l.whatsapp) : '', instagram: tem(l.instagram) ? l.instagram : '', atrasado: t.data < dia });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === dia) reunioes.push({ ...ref, quando: l.reuniao.quando });
     if (l.lembrete && cabe(l.lembrete.data)) lembretes.push({ ...ref, ...l.lembrete });
   }
@@ -1142,7 +1146,7 @@ function montarEstado(b, versao) {
   return {
     versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
     nichos: listaNichos(b),
-    leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: telefone(l.whatsapp),
+    leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: tem(l.whatsapp) ? telefone(l.whatsapp) : '',
       msg_pendente: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
       sem_data: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.data) })),
     agenda: { hoje: agenda(b, h), amanha: agenda(b, somarDias(h, 1)) },
@@ -1273,6 +1277,7 @@ const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', curren
 const dia = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : 'sem data';
 const diaLongo = iso => new Date(iso + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const vazio = t => `<p class="vazio">${t}</p>`;
+const tem = v => !!v && v !== 'não tem'; // "não tem" quer dizer que o lead não tem esse contato
 const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 const ABAS = { agenda: 'Agenda', leads: 'Leads', ferramentas: 'Ferramentas', painel: 'Painel', cadencia: 'Cadência', ajustes: 'Ajustes' };
@@ -1362,35 +1367,42 @@ const guardado = { // preferências pequenas, fora do backup
 
 
 /* ---------- prompts para colar numa conversa nova do Claude (editáveis em Ferramentas) ---------- */
-const PROMPT_LEAD = `Você vai organizar meus leads de prospecção, um de cada vez. Eu cuido de anúncios no Google e no Instagram para negócios locais. Vou falar ou colar informações soltas sobre um negócio, do jeito que eu falo, e você separa nos campos do meu aplicativo.
+function promptLead() {
+  const nichos = E.nichos.length ? ` Se servir, use um destes nomes, que eu já uso no aplicativo: ${E.nichos.join(', ')}.` : '';
+  return `Você vai organizar meus leads de prospecção, um de cada vez. Eu cuido de anúncios no Google e no Instagram para negócios locais. Vou falar ou colar informações soltas sobre um negócio, do jeito que eu falo, e você separa nos campos do meu aplicativo.
 
 Como entender a minha fala:
 - Ignore o que não é informação: "seguinte", "então", "é isso", hesitações e repetições.
-- Se eu me corrigir, vale a última versão.
-- Conserte erros claros de transcrição. Se um nome, telefone ou @ ficar duvidoso, escreva como entendeu e me avise.
-- Não invente, não deduza e não pesquise nada. Campo que eu não falei fica "" (texto) ou null (nota).
+- Se eu me corrigir ou mudar de ideia, vale a última versão. Exemplo: se eu disser "não tem WhatsApp" e depois "bota esse número aqui, 81...", o número vai no campo whatsapp.
+- Conserte erros claros de transcrição. Números falados viram algarismos ("oitenta e um" = 81). Se um nome, telefone ou @ ficar duvidoso, escreva como entendeu e me avise.
+- Não invente e não pesquise nada. A única coisa que você pode deduzir é o nicho, pelo nome da empresa.
+- Cada informação vai no seu campo. O contexto fica só com o que não cabe em nenhum outro: nunca repita lá telefone, Instagram, site, link do Maps ou nota.
 
 Campos do lead:
-- empresa: nome do negócio
-- nicho: o ramo, só se eu falar (ex.: Odontologia, Barbearia)
+- empresa: nome do negócio, como eu falei
+- nicho: o ramo. Se eu não falar, deduza pelo nome quando for claro (ex.: "Sabrina Miranda Arquitetura" = Arquitetura; "Barbearia do Zé" = Barbearia). Se não der para saber, deixe "".${nichos}
 - bairro
 - cidade
 - decisor: o dono ou responsável
-- whatsapp: só números, com DDD
-- instagram: só o usuário, sem @ e sem espaços
-- site
+- whatsapp: qualquer telefone que eu falar, WhatsApp ou fixo, só números com DDD (ex.: 81999998888). Se eu disser que não tem e não der nenhum número, escreva "não tem".
+- instagram: só o usuário, sem @ e sem espaços. Se eu disser que não tem, escreva "não tem".
+- site: o endereço. Se eu disser que não tem, escreva "não tem".
+- maps: o link do Google Maps, se eu colar ou falar
 - google_nota: número com ponto, como 4.8
-- contexto: tudo o mais que eu falar e for útil, em frases curtas. Inclui número de avaliações no Google, se anuncia ou não, como está o Instagram, "não tem WhatsApp", "não tem site" e qualquer observação
+- contexto: o resto que for útil, em frases curtas: número de avaliações no Google e o que elas dizem, se anuncia ou não, como está o Instagram e qualquer observação
 - texto_original: o que eu falei sobre esse lead, sem mudar nada
+
+Campo que eu não falei fica "" (texto) ou null (nota). Use "não tem" só quando eu disser que não tem.
 
 Como funciona:
 1. Agora responda só "Pode falar." e espere.
 2. Quando eu falar um lead, crie um arquivo para eu baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
-{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": "", "whatsapp": "", "instagram": "", "site": "", "google_nota": null, "contexto": "", "texto_original": ""}
+{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": "", "whatsapp": "", "instagram": "", "site": "", "maps": "", "google_nota": null, "contexto": "", "texto_original": ""}
 Entregue sempre como arquivo para baixar. Nunca escreva o JSON na conversa, nem em bloco de código.
 3. Depois do arquivo, diga em uma linha o que ficou faltando ou duvidoso e pergunte: "Quer mandar mais um ou posso encerrar?"
 4. Se eu mandar mais um, faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, gere um arquivo para cada.
 5. Não faça outras perguntas.`;
+}
 function promptAvaliar() {
   const nome = E.config.perfil.nome, limite = E.config.regras.limite_palavras;
   const perguntas = E.biblioteca.checklist.map(q => `${q.n}. ${q.n === 5 ? q.pergunta.replace(/\?$/, `, com no máximo ${limite} palavras?`) : q.pergunta} (passa se for "${q.passa}")`).join('\n');
@@ -1414,7 +1426,7 @@ Como funciona:
 3. Depois, pergunte: "Quer mandar outra ou posso encerrar?"
 4. Não faça outras perguntas.`;
 }
-const PROMPTS = { lead: () => PROMPT_LEAD, avaliar: promptAvaliar };
+const PROMPTS = { lead: promptLead, avaliar: promptAvaliar };
 const textoPrompt = k => PROMPTS[k]();
 
 /* ---------- Claude: direto, com a chave, ou por copiar e colar ---------- */
@@ -1675,7 +1687,7 @@ function telaAgenda() {
 const CAMPOS = [['empresa', 'Empresa'], ['nicho', 'Nicho'], ['bairro', 'Bairro'], ['cidade', 'Cidade'], ['decisor', 'Dono ou decisor'],
   ['whatsapp', 'WhatsApp ou telefone'], ['instagram', 'Instagram'], ['site', 'Site'], ['google_nota', 'Nota no Google'],
   ['google_avaliacoes', 'Avaliações no Google'], ['maps', 'Link do Maps']];
-const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'google_nota']; // o resto se preenche depois, na ficha
+const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'maps', 'google_nota']; // o resto se preenche depois, na ficha
 const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replace('.', ',') : v;
 function camposLead(l, pre, simples = false) {
   return `<datalist id="nichos-${pre}">${E.nichos.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="campos">
@@ -1714,7 +1726,7 @@ function linhasLeads() {
   return `<table><thead><tr><th>Lead</th><th>Etapa</th><th>Próximo toque</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
-      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span></div></td>
+      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div></td>
       <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? `<span class="etiqueta ${prazoMsg(x)[1] || 'ouro'}">Mensagens pendentes</span>` : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
@@ -1792,8 +1804,8 @@ function ficha(l) {
   const jaEnviou = l.toques.some(t => t.status === 'enviado') || l.sequencia !== 'padrao';
   const ultimoDia = Math.max(0, ...l.toques.filter(t => t.sequencia === l.sequencia && t.status !== 'cancelado').map(t => t.dia));
   const links = [[l.telefone && 'https://wa.me/' + l.telefone, 'WhatsApp'],
-    [l.instagram && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
-    [linkSeguro(l.site), 'Site'], [linkSeguro(l.maps), 'Maps']]
+    [tem(l.instagram) && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
+    [tem(l.site) && linkSeguro(l.site), 'Site'], [tem(l.maps) && linkSeguro(l.maps), 'Maps']]
     .filter(x => x[0]).map(([u, t]) => `<a target="_blank" rel="noreferrer" href="${esc(u)}">${t}</a>`).join(' ');
   const r = l.reuniao;
   return `<div class="linha entre"><div><h1>${esc(l.empresa)}</h1><p class="suave">${esc([l.decisor, l.nicho, l.bairro, l.cidade].filter(Boolean).join(', '))}</p></div><button data-a="fechar">Fechar</button></div>
