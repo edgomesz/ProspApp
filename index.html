@@ -133,8 +133,12 @@ details > :not(summary) { margin-top: 12px; }
   button, .botao { transition: border-color .15s, background .15s; }
 }
 
-#falar { align-self: flex-start; font-size: 1.05em; padding: 11px 20px; }
-#falar.gravando { background: #8c2f2f; border-color: #c96a6a; color: #fff; }
+.campo-voz { position: relative; }
+.campo-voz textarea { padding-right: 58px; }
+#falar { position: absolute; right: 10px; bottom: 10px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+#falar.gravando { background: #a33636; border-color: #d98080; color: #fff; animation: ouvindo 1.4s ease-in-out infinite; }
+@keyframes ouvindo { 50% { box-shadow: 0 0 0 7px rgba(201, 80, 80, .28); } }
+@media (prefers-reduced-motion: reduce) { #falar.gravando { animation: none; } }
 #claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 22px; }
 input[type=file] { padding: 6px; }
 .versao { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; margin: 6px 0 10px; }
@@ -493,10 +497,34 @@ function lerCampos(entrada) {
   return saida;
 }
 
+const CIDADES = new Set(('recife|olinda|jaboatao dos guararapes|jaboatao|paulista|camaragibe|cabo de santo agostinho|igarassu|caruaru|petrolina|garanhuns|sao paulo|rio de janeiro|'
+  + 'belo horizonte|salvador|fortaleza|joao pessoa|campina grande|natal|maceio|aracaju|teresina|sao luis|belem|manaus|macapa|boa vista|porto velho|rio branco|palmas|'
+  + 'goiania|brasilia|cuiaba|campo grande|vitoria|curitiba|florianopolis|porto alegre|campinas').split('|'));
+const NICHOS = [['odonto', 'Odontologia'], ['dentista', 'Odontologia'], ['clinica', 'Clínica'], ['academia', 'Academia'], ['restaurante', 'Restaurante'], ['pizzaria', 'Pizzaria'],
+  ['pet', 'Pet shop'], ['advoc', 'Advocacia'], ['barbearia', 'Barbearia'], ['salao', 'Salão de beleza'], ['estetica', 'Estética'], ['imobiliaria', 'Imobiliária']];
+/* fala natural -> rótulos: "fica em Boa Viagem" vira ", bairro Boa Viagem" */
+const ACAO = '(?!\\s+(?:aparece|faz|posta|não|tem|está|fala|responde|atende|cuida|grava|trabalha|mesm[oa])(?![a-zà-ÿ]))'; // "a dona aparece nos vídeos" é contexto
+function rotular(t) {
+  const E = '(?:\\s+(?:é|se chama|chama)(?=\\s))?\\s*:?\\s*', re = x => new RegExp(x, 'gi');
+  return t
+    .replace(/^\s*(?:(?:então|bom|olha|tá|ok)[\s,]+)*(?:é\s+(?:[oa]\s+)?)?/i, '')
+    .replace(/,\s*(?:em|n[oa])\s+(?=[A-ZÀ-Þ])/g, ', bairro ')
+    .replace(re(`(?:^|[\\s,])(?:[oa]\\s+)?nome(?:\\s+d[aeo]\\s+(?:empresa|neg[óo]cio|lugar|cl[íi]nica|loja))?\\s+(?:é|:)\\s*(?:[oa]\\s+)?`), ', empresa ')
+    .replace(re('(?:^|[\\s,])(?:[oa]\\s+)?empresa\\s+(?:é|se chama|chama)\\s+(?:[oa]\\s+)?'), ', empresa ')
+    .replace(re('(?:^|[\\s,])(?:e\\s+)?(?:el[ea]\\s+)?(?:fica|localizad[oa]|é)\\s+(?:l[áa]\\s+)?(?:em|n[oa])\\s+(?=bairro|cidade)'), ', ')
+    .replace(re('(?:^|[\\s,])(?:e\\s+)?(?:el[ea]\\s+)?(?:fica|localizad[oa])\\s+(?:l[áa]\\s+)?(?:em|n[oa])\\s+'), ', bairro ')
+    .replace(re(`(?:^|[\\s,])(?:e\\s+)?(?:n?[oa]\\s+)?(bairro|cidade|nicho|segmento|ramo)${E}(?:d[aeo]\\s+|[oa]\\s+)?`), ', $1 ')
+    .replace(re(`(?<!(?:é|respons[áa]vel|propriet[áa]ri[oa]|s[óo]ci[oa])(?:\\s+[oa])?)(?:^|[\\s,])(?:e\\s+)?(?:[oa]\\s+)?(don[oa]|decisora?|respons[áa]vel|s[óo]ci[oa]|propriet[áa]ri[oa])(?=\\s)${ACAO}`), ', $1')
+    .replace(re(`(?:^|[\\s,])(?:e\\s+)?(?:tem\\s+|com\\s+|[oa]\\s+)?(?:n[úu]mero\\s+d[eo]\\s+)?(whats\\s?app|zap|telefone|celular|site)${E}(?=[(+\\dhw]|[\\w-]+\\.)`), ', $1 ')
+    .replace(re(`(?:^|[\\s,])(?:e\\s+)?(?:tem\\s+|com\\s+|[oa]\\s+)?nota(?:\\s+(?:no|do)\\s+google)?${E}(?:de\\s+)?(?=[1-5](?!\\d))`), ', nota ')
+    .replace(re('(?:^|[\\s,])(?:e\\s+)?(?:[oa]\\s+)?insta(?:gram)?(?:\\s+del[ea])?(?:\\s+é)?\\s*:?\\s*(?=@)'), ', ')
+    .replace(re('(?:^|[\\s,])(?:[oa]\\s+)?(?:contexto|observa[çc][ãa]o)(?:\\s+é)?\\s*:?\\s+(?:que\\s+)?'), ', ')
+    .replace(re('^[\\s,]+'), '');
+}
 function interpretarTexto(texto) { // organiza por padrões simples, sem IA
   texto = String(texto ?? '').trim();
   const r = { texto_original: texto }, L = 'A-Za-zÀ-ÿ0-9_';
-  let resto = texto.replace(/^\s*novo lead\s*:?\s*/i, '');
+  let resto = rotular(texto.replace(/^\s*novo lead\s*:?\s*/i, ''));
   const tirar = (re, grupo = 0) => {
     const m = re.exec(resto);
     if (!m) return '';
@@ -511,7 +539,7 @@ function interpretarTexto(texto) { // organiza por padrões simples, sem IA
   if (site) r.site = site.replace(/\.+$/, '');
   const fone = tirar(/(?:whats\s?app|whats|zap|telefone|tel|fone|celular)?\s*:?\s*((?:\+?55\s?)?\(?\d{2}\)?\s?9?\s?\d{4}[-\s.]?\d{4})(?!\d)/i, 1);
   if (fone) r.whatsapp = fone;
-  const m = new RegExp(`([1-5](?:[.,]\\d)?)\\s*(?:estrelas?|de nota)?\\s*(?:no google)?\\s*(?:com|e|,|-|\\()\\s*(\\d[\\d.]*)\\s*(?:avalia|reviews?|coment)[${L}]*`, 'i').exec(resto);
+  const m = new RegExp(`([1-5](?:[.,]\\d)?)\\s*(?:estrelas?|de nota)?\\s*(?:no google)?\\s*(?:com|tem|e|[,(-]|\\s)+\\s*(\\d[\\d.]*)\\s*(?:avalia|reviews?|coment)[${L}]*`, 'i').exec(resto);
   if (m) {
     r.google_nota = Number(m[1].replace(',', '.'));
     r.google_avaliacoes = Number(m[2].replace(/\./g, ''));
@@ -522,25 +550,31 @@ function interpretarTexto(texto) { // organiza por padrões simples, sem IA
     const a = tirar(new RegExp(`(\\d[\\d.]*)\\s*avalia[${L}]+`, 'i'), 1);
     if (a) r.google_avaliacoes = Number(a.replace(/\./g, ''));
   }
-  const dono = tirar(/\b(?:don[oa]|decisora?|respons[áa]vel|s[óo]ci[oa]|propriet[áa]ri[oa])(?![A-Za-zÀ-ÿ])\s*(?:[ée](?=\s)|:)?\s*(?:[oa]\s+)?((?:(?:dra?|sra?)\b\.?)?\s*[^,;.\n]+)/i, 1);
+  const gancho = tirar(/(?:^|[\s,])(?:o\s+)?gancho(?:\s+(?:da abordagem|é))*\s*:?\s+([^,;\n]+)/i, 1);
+  const dono = tirar(/\b(?:don[oa]|decisora?|respons[áa]vel|s[óo]ci[oa]|propriet[áa]ri[oa])(?![A-Za-zÀ-ÿ])(?!\s+(?:aparece|faz|posta|não|tem|está|fala|responde|atende|cuida|grava|trabalha|mesm[oa])(?![a-zà-ÿ]))\s*(?:[ée](?=\s)|:)?\s*(?:[oa]\s+)?((?:(?:dra?|sra?)\b\.?)?\s*[^,;.\n]+)/i, 1);
   if (dono) r.decisor = dono;
   for (const [campo, rotulo] of [['nicho', 'nicho|segmento|ramo'], ['cidade', 'cidade'], ['bairro', 'bairro']]) {
     const v = tirar(new RegExp(`\\b(?:${rotulo})\\s*(?:[ée](?=\\s)|:)?\\s*([^,;.\\n]+)`, 'i'), 1);
     if (v) r[campo] = v;
   }
-  const pedacos = resto.split(/[,;\n]+|\.\s+/).map(p => p.replace(/^[ .]+|[ .]+$/g, '')).filter(Boolean);
-  if (pedacos.length) r.empresa = pedacos.shift().replace(/^empresa\s*:?\s*/i, '');
+  const emCidade = /^(.+?)\s+em\s+(.+)$/i.exec(r.bairro || ''); // "Torre em Recife"
+  if (emCidade) { r.bairro = emCidade[1]; r.cidade ||= emCidade[2]; }
+  if (!r.cidade && CIDADES.has(simplificar(r.bairro))) { r.cidade = r.bairro; delete r.bairro; }
+  const pedacos = resto.split(/[,;\n]+|\.\s+/).map(p => p.replace(/^[ .]+|[ .]+$/g, '')).filter(p => p && !/^(?:n?[oae]|em|de|d[ao]|tem|com|é|el[ea]|que|google|no google)$/i.test(p));
+  const comNome = pedacos.findIndex(p => /^empresa\s/i.test(p));
+  if (pedacos.length) r.empresa = pedacos.splice(Math.max(0, comNome), 1)[0].replace(/^empresa\s*:?\s*/i, '');
+  if (!r.cidade) { const i = pedacos.findIndex(p => CIDADES.has(simplificar(p))); if (i >= 0) r.cidade = pedacos.splice(i, 1)[0]; }
+  if (!r.nicho) { const i = pedacos.findIndex(p => /^[^\s]+$/.test(p) && NICHOS.some(([k]) => simplificar(p).startsWith(k))); if (i >= 0) r.nicho = pedacos.splice(i, 1)[0]; }
   // logo depois do nome costuma vir o bairro: "Clínica X, Boa Viagem, ..."
   if (pedacos.length && !r.bairro && /^[A-ZÀ-Þ][\wÀ-ÿ']*(?:\s+(?:d[aeo]s?|[A-ZÀ-Þ][\wÀ-ÿ']*)){0,3}$/.test(pedacos[0])) r.bairro = pedacos.shift();
   if (pedacos.length) r.contexto = pedacos.join(', ');
   if (!r.nicho) {
     const nome = simplificar(r.empresa);
-    const achado = [['odonto', 'Odontologia'], ['clinica', 'Clínica'], ['academia', 'Academia'], ['restaurante', 'Restaurante'], ['pizzaria', 'Pizzaria'],
-      ['pet', 'Pet shop'], ['advoc', 'Advocacia'], ['barbearia', 'Barbearia'], ['salao', 'Salão de beleza'], ['estetica', 'Estética'], ['imobiliaria', 'Imobiliária']]
-      .find(([k]) => nome.includes(k));
+    const achado = NICHOS.find(([k]) => nome.includes(k));
     if (achado) r.nicho = achado[1];
   }
-  r.gancho = sugerirGancho(r);
+  for (const c of ['empresa', 'cidade', 'bairro', 'decisor', 'nicho']) if (r[c]) r[c] = r[c][0].toUpperCase() + r[c].slice(1);
+  r.gancho = gancho || sugerirGancho(r);
   return r;
 }
 function sugerirGancho(l) {
@@ -1463,10 +1497,10 @@ function camposLead(l, pre) {
 }
 const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Fale, escreva ou cole o que tiver. Depois confira os campos.</p></div></div>
   <div class="painel pilha">
-    <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar">${ouvindo ? 'Parar de falar' : '🎤 Falar'}</button>
-    <p class="suave pequeno">Faça uma pausa curta entre uma informação e outra. Quem transcreve é o navegador: no Chrome, o áudio vai para o Google.</p>
-    <label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
-    <div class="linha"><button class="forte" data-a="claudelead">Organizar com o Claude</button><button data-a="organizar">Organizar sem IA</button></div>
+    <div class="campo-voz"><label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
+      <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+    <p class="suave pequeno">Clique no microfone, fale e clique de novo: os campos abaixo se preenchem sozinhos. No Chrome, o áudio vai para o Google transcrever.</p>
+    <div class="linha"><button class="forte" data-a="organizar">Preencher os campos</button><button data-a="claudelead">Preencher com o Claude</button></div>
   </div>
   <form class="painel pilha" data-f="novo">${camposLead({}, 'n')}
     <div class="campos">
@@ -1766,6 +1800,7 @@ async function copiar(texto) {
 }
 function irPara(a) {
   pararDeFalar();
+  preenchido = {};
   aba = a; repetido = false; restaurar = null; editandoSeq = false; avaliacao = null;
   history.replaceState(null, '', '#' + a);
   $('#tela').innerHTML = '';
@@ -1774,16 +1809,23 @@ function irPara(a) {
 }
 /* ---------- falar: transcrição feita pelo próprio navegador ---------- */
 let ouvindo = null;
+function mostrarMicrofone() {
+  const b = $('#falar');
+  if (!b) return;
+  b.classList.toggle('gravando', !!ouvindo);
+  b.title = ouvindo ? 'Parar de ouvir' : 'Falar';
+  b.setAttribute('aria-label', b.title);
+}
 function pararDeFalar() {
   const r = ouvindo;
   ouvindo = null;
   r?.stop();
-  const b = $('#falar');
-  if (b) { b.textContent = '🎤 Falar'; b.classList.remove('gravando'); }
+  mostrarMicrofone();
 }
-const limparFala = t => t.trim().replace(/\s*\bv[ií]rgula(?=\s|$)/gi, ',').replace(/(^|\s)arroba\s+/gi, '$1@');
+const limparFala = t => t.trim().replace(/\s*\bv[ií]rgula(?=\s|$)/gi, ',').replace(/(^|\s)arroba\s+(.+?)(?=,|$|\s(?:telefone|whatsapp|zap|site|nota|don[oa]|bairro|cidade|posta|não|e)(?=\s))/gi,
+  (_, a, nome) => a + '@' + nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+ponto\s+/g, '.').replace(/\s+(?:underline|underscore)\s+/g, '_').replace(/\s+/g, ''));
 function falar() {
-  if (ouvindo) return pararDeFalar();
+  if (ouvindo) { pararDeFalar(); if ($('#livre').value.trim()) ACOES.organizar(); return; }
   const Voz = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!Voz) return avisar('Este navegador não transcreve voz. Abra o site no Chrome ou use Win+H no campo.', true);
   const r = new Voz();
@@ -1821,13 +1863,15 @@ function falar() {
   };
   try { r.start(); } catch { return avisar('Não consegui ligar o microfone. Tente de novo.', true); }
   ouvindo = r;
-  $('#falar').textContent = 'Parar de falar';
-  $('#falar').classList.add('gravando');
+  mostrarMicrofone();
 }
+let preenchido = {}; // o que a ferramenta escreveu em cada campo
 function preencherLead(r) {
   for (const [k, v] of Object.entries(r)) {
     const e = document.getElementById('n-' + k);
-    if (e && v != null && v !== '') { e.value = valorCampo(k, v); e.dataset.sujo = 1; }
+    if (!e || v == null || v === '' || (e.value && e.value !== preenchido[k])) continue; // não mexe no que você corrigiu à mão
+    e.value = preenchido[k] = valorCampo(k, v);
+    e.dataset.sujo = 1;
   }
 }
 function baixarArquivo(nome, texto, tipo = 'application/json') {
@@ -1912,7 +1956,7 @@ const ACOES = {
     if (!texto) return avisar('Escreva ou dite alguma coisa primeiro.', true);
     try {
       preencherLead(await pedir('interpretar', { texto }));
-      avisar('Organizado. Confira os campos antes de salvar.');
+      avisar('Campos preenchidos. Confira antes de salvar.');
     } catch (e) { avisar(e.message, true); }
   },
   forcar: () => salvarNovo(true),
