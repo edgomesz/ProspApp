@@ -291,6 +291,43 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 .coluna select.mover { margin: 0 0 8px; }
 
 .pipeline { cursor: grab; }
+.pipeline::-webkit-scrollbar { height: 14px; background: transparent; }
+.pipeline::-webkit-scrollbar-track { background: transparent; }
+.pipeline::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+.pipeline::-webkit-scrollbar-thumb { background-color: rgba(23, 105, 76, .22); background-clip: padding-box; border: 5px solid transparent; border-radius: 99px; }
+.pipeline:hover::-webkit-scrollbar-thumb { border-width: 3px; background-color: rgba(23, 105, 76, .4); }
+.pipeline::-webkit-scrollbar-thumb:hover, .pipeline::-webkit-scrollbar-thumb:active { border-width: 1px; background-color: rgba(23, 105, 76, .6); }
+@supports not selector(::-webkit-scrollbar) { .pipeline { scrollbar-width: thin; scrollbar-color: rgba(23, 105, 76, .35) transparent; } }
+[data-tema=escuro] .pipeline::-webkit-scrollbar-thumb { background-color: rgba(214, 178, 106, .25); }
+[data-tema=escuro] .pipeline:hover::-webkit-scrollbar-thumb { background-color: rgba(214, 178, 106, .5); }
+/* filtros escondidos */
+.barra-filtros { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.barra-filtros button.mini { color: var(--suave); }
+.barra-filtros button.com-filtro { color: var(--verde); border-color: var(--verde); background: var(--verde-claro); }
+.barra-filtros b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 11px; padding: 0 5px; }
+.painel-filtros { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; padding: 14px; margin: 0 0 12px; gap: 10px 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.painel-filtros label { font-size: 12px; font-weight: 600; color: var(--suave); }
+.painel-filtros select { font-size: 14px; padding: 7px 10px; margin-top: 3px; }
+.busca { margin: 0 0 14px; max-width: 460px; }
+.busca input { margin: 0; }
+/* comentários: editar e excluir */
+.com-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
+.editado { font-style: italic; }
+.com-acoes { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
+.linha-tempo li:hover .com-acoes, .com-acoes:focus-within { opacity: 1; }
+@media (hover: none) { .com-acoes { opacity: 1; } }
+.ic-com { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center; background: none; color: var(--suave); }
+.ic-com:hover { background: var(--painel2); color: var(--texto); }
+.ic-com.apagar:hover, .ic-com.certeza { background: #fbe4df; color: #b3321a; }
+/* lista de leads mais compacta */
+#linhas table { font-size: 13.5px; }
+#linhas th { font-size: 12px; padding: 8px; }
+#linhas td { padding: 9px 8px; }
+#linhas td button.nome { font-size: 14.5px; }
+#linhas td .etiqueta { font-size: 11.5px; padding: 2px 8px; }
+#linhas td .botao, #linhas td a.botao { font-size: 12.5px; padding: 3px 10px; }
+#linhas td.pequeno, #linhas .pequeno { font-size: 12px; }
+#linhas input.marca { width: 15px; height: 15px; margin-top: 3px; }
 .pipeline.movendo { cursor: grabbing; user-select: none; }
 .pipeline .cartao { cursor: grab; }
 .chave { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 4px; font-size: 13px; color: var(--suave); }
@@ -1222,6 +1259,25 @@ function comentar(b, id, texto, anexos = []) {
   (l.comentarios ??= []).push({ quando: agora(), texto, anexos });
   return anexos.length ? `Comentário salvo com ${anexos.length} ${anexos.length === 1 ? 'anexo' : 'anexos'}.` : 'Comentário salvo.';
 }
+function acharComentario(l, i) {
+  const c = (l.comentarios || [])[Number(i)];
+  if (!c) throw new Erro('Esse comentário não existe mais.');
+  return c;
+}
+function editarComentario(b, id, i, texto) {
+  const c = acharComentario(acharLead(b, id), i);
+  texto = String(texto ?? '').trim();
+  if (!texto && !(c.anexos || []).length) throw new Erro('O comentário ficou vazio. Para tirar, use Excluir.');
+  if (texto === (c.texto || '')) return 'Nada mudou.';
+  c.texto = texto; c.editado = agora();
+  return 'Comentário editado.';
+}
+function apagarComentario(b, id, i) {
+  const l = acharLead(b, id);
+  acharComentario(l, i);
+  l.comentarios.splice(Number(i), 1);
+  return 'Comentário excluído.';
+}
 function salvarCanal(b, nome) {
   nome = String(nome ?? '').trim();
   if (!nome) throw new Erro('Digite o nome do canal.');
@@ -1724,7 +1780,7 @@ function lerResposta(texto) {
 return {
   hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
+  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarFluxo, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
@@ -1758,7 +1814,7 @@ let novoAberto = false, diaSel = null, mesCal = null;
 let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
-const filtro = { busca: '', etapa: '', situacao: 'ativo', nicho: '' };
+const filtro = { busca: '', etapa: '', situacao: 'ativo', nicho: '', cidade: '', insta: '', whats: '', nota: '' };
 const verFunil = { tipo: 'semanas', indice: 0 };
 
 /* ---------- gravação: tudo fica no IndexedDB deste navegador ---------- */
@@ -1826,6 +1882,8 @@ const GRAVACOES = {
   excluir_fluxo: (b, p) => N.excluirFluxo(b, p.id),
   arquivar: (b, p) => N.arquivarLead(b, p.lead, p.valor),
   comentar: (b, p) => N.comentar(b, p.lead, p.texto, p.anexos),
+  editar_comentario: (b, p) => N.editarComentario(b, p.lead, p.i, p.texto),
+  apagar_comentario: (b, p) => N.apagarComentario(b, p.lead, p.i),
   salvar_canal: (b, p) => N.salvarCanal(b, p.nome),
   arquivar_varios: (b, p) => N.arquivarVarios(b, p.leads),
   voltar_etapa: (b, p) => N.voltarEtapa(b, p.lead, p.etapa),
@@ -2212,6 +2270,9 @@ const SVG = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" 
 const IC = {
   x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 16),
   expandir: SVG('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', 15),
+  lapis: SVG('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>', 14),
+  lixo: SVG('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 14),
+  filtro: SVG('<path d="M4 5h16l-6 8v6l-4-2v-4z"/>', 15),
   lateral: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>', 15),
   clipe: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>'),
   mic: SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
@@ -2219,19 +2280,40 @@ const IC = {
   enviar: SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
   seta: SVG('<path d="M9 6l6 6-6 6"/>', 14),
 };
-let mudarContato = null, editarDados = null;
+let mudarContato = null, editarDados = null, editarComent = null, filtrosAbertos = false;
 const PRIORIDADES = [['alta', 1, 'Prioridade 1'], ['media', 2, 'Prioridade 2'], ['baixa', 3, 'Prioridade 3'], ['normal', 4, 'Prioridade 4']];
 const seloPrio = p => p && p !== 'normal' ? `<span class="prio prio-${p}" title="Prioridade ${PESO[p] + 1}">${BANDEIRA}</span>` : '';
 const BANDEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 21V4h1.5v1H19l-2.5 4.5L19 14H6.5v7z"/></svg>';
 const SITUACOES = { ativo: 'Ativo', adiado: 'Falar depois', sem_interesse: 'Sem interesse', perdido: 'Perdido', fechado: 'Fechado' };
 const PESO = { alta: 0, media: 1, baixa: 2, normal: 3 }; // prioridade 1, 2, 3 e 4
+function filtroExtra(x) {
+  const sim = (v, f) => !f || (f === 'sim') === !!tem(v);
+  const nota = Number(String(x.google_nota ?? '').replace(',', '.'));
+  return (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho)) && (!filtro.cidade || semAcento(x.cidade) === semAcento(filtro.cidade))
+    && sim(x.instagram, filtro.insta) && sim(x.whatsapp || x.telefone, filtro.whats)
+    && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : nota >= Number(filtro.nota)));
+}
+function painelFiltros(leads) { // botão "Filtros" que abre os campos; fica acima do buscar
+  const ativos = ['nicho', 'cidade', 'insta', 'whats', 'nota', ...(leads ? ['etapa', 'situacao'] : [])].filter(k => filtro[k] && !(k === 'situacao' && filtro[k] === 'ativo')).length;
+  const cidades = [...new Map(E.leads.filter(l => l.cidade).map(l => [semAcento(l.cidade), l.cidade])).values()].sort();
+  const simNao = (k, rot) => `<label>${rot}<select data-filtro="${k}">${opcoes([['', 'Tanto faz'], ['sim', 'Tem'], ['nao', 'Não tem']], filtro[k])}</select></label>`;
+  return `<div class="barra-filtros"><button class="mini${ativos ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${ativos ? ` <b>${ativos}</b>` : ''}</button>${ativos ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>
+  ${filtrosAbertos ? `<div class="painel-filtros campos">
+    <label>Nicho<select data-filtro="nicho">${opcoes([['', 'Todos'], ...E.nichos.map(n => [n, n])], filtro.nicho)}</select></label>
+    <label>Cidade<select data-filtro="cidade">${opcoes([['', 'Todas'], ...cidades.map(c => [c, c])], filtro.cidade)}</select></label>
+    ${simNao('insta', 'Instagram')}${simNao('whats', 'WhatsApp')}
+    <label>Nota no Google<select data-filtro="nota">${opcoes([['', 'Qualquer'], ['4.5', '4,5 ou mais'], ['4', '4 ou mais'], ['3', '3 ou mais'], ['sem', 'Sem nota']], filtro.nota)}</select></label>
+    ${leads ? `<label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']], filtro.situacao)}</select></label>` : ''}
+  </div>` : ''}`;
+}
 function filtrados() {
   const b = semAcento(filtro.busca);
   const naSituacao = x => !filtro.situacao || (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.valido === false
     : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
   return E.leads
     .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
-      && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b))
+      && filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b))
     .sort((x, y) => PESO[x.prioridade] - PESO[y.prioridade] || y.id.localeCompare(x.id));
 }
 function linhasLeads() {
@@ -2280,7 +2362,7 @@ function cartaoPipeline(l, col, geral) {
     ${l.msg_pendente && col !== 'fechado' && col !== 'perdido' ? '<span class="etiqueta ouro mini-txt">Escrever mensagens</span>' : ''}
   </article>`;
 }
-const filtroTexto = x => (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho)) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(semAcento(filtro.busca));
+const filtroTexto = x => filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(semAcento(filtro.busca));
 function barraMassa(lugar) { // ações para os leads marcados
   const ids = [...sel].filter(id => lead(id));
   if (lugar === 'pipeline' && !modoSel) return '';
@@ -2314,11 +2396,8 @@ function telaLeads() {
   return `<div class="cab"><div><h1>Leads</h1><p>Sua base: ${E.leads.length === 1 ? '1 lead' : `${E.leads.length} leads`}. O dia a dia de cada um acontece em Fluxos.</p></div>
     <div class="linha"><button data-a="exportar" data-v="csv">Exportar planilha</button><button data-a="exportar" data-v="json">Exportar para IA</button>${novoAberto ? '' : '<button class="forte" data-a="novo">+ Novo lead</button>'}</div></div>
   ${novoAberto ? blocoNovo() : ''}
-  <div class="campos" style="margin-bottom:12px">
-    <label>Buscar nos meus leads<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label>
-    <label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']], filtro.situacao)}</select></label>
-  </div>${chipsNicho()}<div id="barra-massa">${barraMassa('leads')}</div><div id="linhas" class="rolar painel">${conteudoLeads()}</div>`;
+  <div id="filtros">${painelFiltros(true)}</div>
+  <div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar nos meus leads"></div><div id="barra-massa">${barraMassa('leads')}</div><div id="linhas" class="rolar painel">${conteudoLeads()}</div>`;
 }
 function exportarLeads(formato) { // os marcados, ou os que aparecem com o filtro atual
   const lista = sel.size ? E.leads.filter(l => sel.has(l.id)) : filtrados();
@@ -2459,7 +2538,7 @@ function ficha(l) {
     [tem(l.maps) && linkSeguro(l.maps), 'Maps'], [l.telefone && 'https://wa.me/' + l.telefone, 'WhatsApp']]
     .filter(x => x[0]).map(([u, t]) => `<a class="botao redondo" target="_blank" rel="noreferrer" href="${esc(u)}">${t}</a>`).join('');
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
-  const pend = l.toques.filter(t => t.status === 'pendente'), coms = [...(l.comentarios || [])].reverse();
+  const pend = l.toques.filter(t => t.status === 'pendente'), coms = (l.comentarios || []).map((c, i) => ({ ...c, i })).reverse();
   const cheia = fichaCheia();
   const sit = l.valido === true ? ['ok', 'Contato válido'] : l.valido === false ? ['ruim', 'Contato inválido'] : null;
   const escolher = !sit || mudarContato === l.id;
@@ -2502,7 +2581,10 @@ function ficha(l) {
         <button type="button" class="ic ${gravandoAudio ? 'gravando-audio' : ''}" data-a="gravaraudio" aria-label="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}" title="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}">${gravandoAudio ? IC.parar : IC.mic}</button>
         <button class="ic enviar" aria-label="Salvar comentário" title="Salvar comentário">${IC.enviar}</button></div>
       <input type="file" id="arquivo-anexo" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"></form>
-    ${coms.length ? `<ul class="linha-tempo">${coms.map(c => `<li><time>${hora(c.quando)}</time>${c.texto ? `<p>${esc(c.texto)}</p>` : ''}${(c.anexos || []).map(htmlAnexo).join('')}</li>`).join('')}</ul>` : '<p class="suave pequeno">Nenhum comentário ainda.</p>'}
+    ${coms.length ? `<ul class="linha-tempo">${coms.map(c => `<li><div class="com-topo"><time>${hora(c.quando)}${c.editado ? ' <span class="editado">(editado)</span>' : ''}</time>
+      ${editarComent === `${l.id}:${c.i}` ? '' : `<span class="com-acoes"><button class="ic-com" data-a="editarcom" data-lead="${l.id}" data-v="${c.i}" aria-label="Editar comentário" title="Editar">${IC.lapis}</button><button class="ic-com apagar" data-a="apagarcom" data-lead="${l.id}" data-v="${c.i}" aria-label="Excluir comentário" title="Excluir">${IC.lixo}</button></span>`}</div>
+      ${editarComent === `${l.id}:${c.i}` ? `<form data-f="editarcom" data-lead="${l.id}" data-i="${c.i}" class="pilha"><textarea id="edita-com" name="texto" rows="3">${esc(c.texto)}</textarea><div class="linha"><button class="forte mini">Salvar</button><button type="button" class="mini" data-a="editarcom" data-v="">Cancelar</button></div></form>`
+        : c.texto ? `<p>${esc(c.texto)}</p>` : ''}${(c.anexos || []).map(htmlAnexo).join('')}</li>`).join('')}</ul>` : '<p class="suave pequeno">Nenhum comentário ainda.</p>'}
   </div></details></section>
   <section><details id="historico" class="dobra"><summary>Histórico</summary>
     <ul class="historico">${[...l.historico].reverse().map(e => `<li><time>${dia(e.data)}</time><span>${esc(textoEvento(e))}${e.nota && e.tipo !== 'agenda' ? `<br><span class="suave">${esc(e.nota)}</span>` : ''}</span></li>`).join('')}</ul>
@@ -2658,7 +2740,7 @@ function telaFluxo() {
     <h1>${geral ? 'Pipeline geral' : novo ? 'Novo fluxo' : esc(f.nome)}</h1>
     <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte as mensagens e diga o que acontece no fim.' : `${pos === 0 ? 'Primeiro fluxo: leads novos entram aqui. ' : ''}${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
     ${geral || novo ? '' : `<div class="linha" role="group" aria-label="Ver">${[['pipeline', 'Pipeline'], ['config', 'Configurar']].map(([k, n]) => `<button data-a="fluxoaba" data-v="${k}" aria-pressed="${fluxoAba === k}">${n}</button>`).join('')}</div>`}</div>
-  ${!novo && (geral || fluxoAba === 'pipeline') ? `<div class="campos" style="margin-bottom:12px"><label>Buscar<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label></div>${chipsNicho()}<div id="linhas">${pipeline(fluxoAberto)}</div>` : configFluxo(f)}`;
+  ${!novo && (geral || fluxoAba === 'pipeline') ? `<div id="filtros">${painelFiltros(false)}</div><div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar"></div><div id="linhas">${pipeline(fluxoAberto)}</div>` : configFluxo(f)}`;
 }
 
 /* ---------- ferramentas ---------- */
@@ -2981,6 +3063,13 @@ const ACOES = {
   valido: d => { mudarContato = null; agir('marcar_valido', { lead: d.lead, valor: d.v === 'true' }); },
   mudarcontato: d => { mudarContato = d.v || null; desenhar(); },
   editardados: d => { editarDados = d.v || null; desenhar(); },
+  editarcom: d => { editarComent = d.v ? `${d.lead}:${d.v}` : null; desenhar(); setTimeout(() => $('#edita-com')?.focus(), 30); },
+  apagarcom: async (d, b) => {
+    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para excluir'; avisar('Clique de novo na lixeira para excluir o comentário.'); return; }
+    editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
+  },
+  filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
+  limparfiltros: () => { Object.assign(filtro, { nicho: '', cidade: '', insta: '', whats: '', nota: '', etapa: '', situacao: 'ativo' }); desenhar(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
   dica: d => { const x = lead(d.lead).dicas[+d.v]; if (x.acao === 'claude_toques') pedirClaude({ tipo: 'toques', lead: d.lead }); else agir(x.acao, { lead: d.lead, ...x.params }); },
@@ -3074,6 +3163,9 @@ const FORMS = {
     $('#reuniao').close();
     await agir('apagar_lead', { lead: reuniaoDe });
   },
+  editarcom: async f => {
+    if (await agir('editar_comentario', { lead: f.dataset.lead, i: f.dataset.i, texto: f.elements.texto.value }, f)) { editarComent = null; desenhar(); }
+  },
   comentario: async f => {
     if (gravandoAudio) return avisar('Pare a gravação antes de salvar.', true);
     const anexos = [];
@@ -3131,7 +3223,7 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
-  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); }
+  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT' && $('#filtros')) $('#filtros').innerHTML = painelFiltros(aba === 'leads'); }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.id === 'clientes') calcular();
   if (x.id?.startsWith('vd-') && $('#vd-total')) $('#vd-total').innerHTML = resumoContrato();
