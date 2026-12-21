@@ -1,0 +1,1997 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<!-- A página só pode falar com a API do Claude. Nenhum outro envio é permitido. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prospecção | Eduardo Gomes</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317171a'/%3E%3Cpath d='M8 23V9h15v3H12v3h9v3h-9v2h11v3z' fill='%23c9a45c'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: dark;
+  --painel: #1b1b1e; --painel2: #232327; --linha: #35353a; --campo: #131315;
+  --texto: #f4eddd; --suave: #b3ab9b; --ouro: #c9a45c; --ouro2: #e2c587;
+  --bom: #8fc79a; --ruim: #eb9486; --raio: 10px;
+}
+* { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
+body {
+  margin: 0; min-height: 100vh; color: var(--texto);
+  font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  background: linear-gradient(165deg, #29292d 0%, #18181b 38%, #0c0c0d 100%) fixed;
+}
+h1, h2, h3 { font-weight: 600; line-height: 1.25; margin: 0; text-wrap: balance; }
+h1 { font-size: 26px; }
+h2 { font-size: 18px; }
+h3 { font-size: 15px; }
+p { margin: 0; }
+a { color: var(--ouro2); }
+
+.topo {
+  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: center;
+  padding: 12px 28px; background: #141416; border-bottom: 1px solid var(--linha);
+}
+.marca { display: flex; flex-direction: column; line-height: 1.25; }
+.marca span { color: var(--ouro); font-size: 12px; }
+nav { display: flex; flex-wrap: wrap; gap: 2px; }
+nav button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; color: var(--suave); padding: 8px 11px; }
+nav button:hover { color: var(--texto); background: none; }
+nav button[aria-current=page] { color: var(--texto); border-color: var(--ouro); }
+nav b { color: var(--ouro2); font-weight: 600; margin-left: 4px; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 28px; outline: 0; }
+.cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 20px; }
+.cab p, .suave { color: var(--suave); }
+.pequeno { font-size: 13px; }
+section { margin-bottom: 32px; }
+section > h2 { margin-bottom: 12px; }
+.painel { background: var(--painel); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; }
+.painel + .painel { margin-top: 12px; }
+.grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.duas { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.grade > .painel + .painel, .duas > .painel + .painel { margin-top: 0; }
+.numero { font-size: 28px; font-weight: 600; line-height: 1.2; }
+.linha { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.entre { justify-content: space-between; }
+.pilha > * + * { margin-top: 12px; }
+
+button, .botao {
+  font: inherit; font-size: 14px; color: var(--texto); background: var(--painel2); border: 1px solid var(--linha);
+  border-radius: 7px; padding: 7px 13px; cursor: pointer; text-decoration: none; display: inline-block;
+}
+button:hover, .botao:hover { border-color: var(--ouro); }
+button.forte { background: var(--ouro); border-color: var(--ouro); color: #17130a; font-weight: 600; }
+button.forte:hover { background: var(--ouro2); }
+button.texto { background: none; border-color: transparent; color: var(--ouro2); padding-inline: 6px; }
+button.texto:hover { text-decoration: underline; }
+button[aria-pressed=true] { border-color: var(--ouro); color: var(--ouro2); }
+button.perigo { color: var(--ruim); }
+button.nome { background: none; border: 0; padding: 0; font-size: 16px; font-weight: 600; text-align: left; }
+button.nome:hover { color: var(--ouro2); }
+:focus-visible { outline: 2px solid var(--ouro2); outline-offset: 2px; }
+
+label { display: block; font-size: 13px; color: var(--suave); }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--texto); background: var(--campo);
+  border: 1px solid #47474d; border-radius: 7px; padding: 8px 10px;
+}
+textarea { min-height: 84px; resize: vertical; }
+input::placeholder, textarea::placeholder { color: #8f8879; }
+.campos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-items: end; }
+.largo { grid-column: 1 / -1; }
+
+.toque { display: grid; gap: 10px; }
+.toque .msg { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; overflow-wrap: anywhere; max-width: 78ch; }
+.etiqueta { font-size: 12.5px; color: var(--suave); border: 1px solid var(--linha); border-radius: 5px; padding: 1px 7px; white-space: nowrap; }
+.etiqueta.ouro { color: var(--ouro2); border-color: #6d5a34; }
+.etiqueta.ruim { color: var(--ruim); border-color: #71443d; }
+.etiqueta.bom { color: var(--bom); border-color: #41614a; }
+.dica { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--linha); }
+.dica:first-child { border-top: 0; }
+.dica > span { flex: 1 1 320px; }
+.vazio { color: var(--suave); padding: 28px 0; }
+
+.rolar { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 13px; font-weight: 500; color: var(--suave); }
+th, td { padding: 9px 10px; border-bottom: 1px solid var(--linha); vertical-align: top; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: 0; }
+.funil td { vertical-align: middle; }
+.funil td:nth-child(2) { width: 42%; min-width: 150px; }
+.trilho { height: 14px; background: #29292d; border-radius: 0 4px 4px 0; }
+.trilho i { display: block; height: 100%; background: var(--ouro); border-radius: 0 4px 4px 0; }
+.trilho.fino { height: 8px; margin: 6px 0 12px; border-radius: 4px; overflow: hidden; }
+
+dialog { color: var(--texto); background: var(--painel); border: 1px solid var(--linha); }
+dialog::backdrop { background: rgb(0 0 0 / .6); }
+#ficha {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(760px, 100vw); height: 100dvh;
+  max-height: none; max-width: none; padding: 24px; border-width: 0 0 0 1px; overflow-y: auto; background: #161618;
+}
+#reuniao { width: min(400px, 94vw); border-radius: var(--raio); padding: 22px; }
+#ficha section { margin: 24px 0 0; }
+summary { cursor: pointer; color: var(--ouro2); }
+details > :not(summary) { margin-top: 12px; }
+.historico, .lista8 { list-style: none; margin: 0; padding: 0; }
+.historico li { display: grid; grid-template-columns: 60px 1fr; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--linha); }
+.historico time { color: var(--suave); }
+.lista8 li { display: grid; grid-template-columns: 28px 1fr; padding: 7px 0; }
+
+#avisos { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
+#avisos div { background: #2d2d32; border: 1px solid var(--ouro); border-radius: 8px; padding: 11px 15px; }
+#avisos .erro { border-color: var(--ruim); }
+.passo { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
+
+@media (max-width: 620px) {
+  main, .topo { padding-inline: 16px; }
+  #ficha { padding: 16px; }
+  .passo { grid-template-columns: 1fr 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button, .botao { transition: border-color .15s, background .15s; }
+}
+
+#claude { width: min(560px, 94vw); border-radius: var(--raio); padding: 22px; }
+input[type=file] { padding: 6px; }
+.versao { white-space: pre-wrap; background: var(--campo); border-radius: 7px; padding: 12px 14px; margin: 6px 0 10px; }
+#espera:not(:empty) { position: sticky; top: 0; z-index: 6; padding: 9px 28px; background: #3a301c; color: var(--ouro2); }
+.pensando [data-a^=claude] { opacity: .5; cursor: progress; }
+#ficha .aviso-espera { display: none; }
+.pensando #ficha .aviso-espera { display: block; color: var(--ouro2); }
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><strong>Eduardo Gomes</strong><span>Especialista em Aquisição</span></div>
+  <nav id="abas" aria-label="Seções"></nav>
+</header>
+<div id="espera" role="status"></div>
+<main id="tela" tabindex="-1"><p class="vazio">Carregando…</p></main>
+<dialog id="ficha" aria-label="Ficha do lead"></dialog>
+<dialog id="reuniao" aria-label="Agendar reunião"></dialog>
+<dialog id="claude" aria-label="Pedir ao Claude"></dialog>
+<div id="avisos" role="status" aria-live="polite"></div>
+<script id="nucleo">
+'use strict';
+const N = (() => {
+/* Valores iniciais. Depois do primeiro uso, valem os que estão salvos no navegador. */
+const CONFIG_PADRAO = {
+ "versao": 1,
+ "perfil": {
+  "nome": "Eduardo Gomes",
+  "marca": "@edgomes",
+  "assinatura": "Especialista em Aquisição"
+ },
+ "metas": {
+  "leads_semana": 50,
+  "leads_mes": 200,
+  "ticket": 1200,
+  "min_extracao": 8.4,
+  "min_mensagens": 15,
+  "horas_dia": 4,
+  "clientes_desejados": 3
+ },
+ "taxas": {
+  "validos": 0.8,
+  "contatados": 0.95,
+  "resposta": 0.1,
+  "qualificacao": 0.4,
+  "reuniao": 0.2,
+  "fechamento": 0.25,
+  "fechamento_otimista": 0.5
+ },
+ "regras": {
+  "limite_palavras": 60,
+  "toques_sem_resposta_canal": 3,
+  "dias_lembrete": 30,
+  "dias_esfriou": 3,
+  "amostra_taxas_reais": 100
+ },
+ "feriados_nacionais": true,
+ "feriados_extras": [],
+ "canais": [
+  "Instagram",
+  "WhatsApp",
+  "Ligação",
+  "E-mail"
+ ],
+ "sequencias": [
+  {
+   "id": "padrao",
+   "nome": "Primeiro contato",
+   "passos": [
+    {
+     "dia": 1,
+     "tipo": "dado_nicho",
+     "canal": "Instagram"
+    },
+    {
+     "dia": 3,
+     "tipo": "observacao_perfil",
+     "canal": "WhatsApp"
+    },
+    {
+     "dia": 5,
+     "tipo": "dor_desejo",
+     "canal": "Instagram"
+    },
+    {
+     "dia": 7,
+     "tipo": "saida_honrosa",
+     "canal": "WhatsApp"
+    }
+   ]
+  },
+  {
+   "id": "esfriou",
+   "nome": "Conversa iniciada que esfriou",
+   "passos": [
+    {
+     "dia": 1,
+     "tipo": "reaquecimento",
+     "canal": "WhatsApp"
+    },
+    {
+     "dia": 4,
+     "tipo": "dor_desejo",
+     "canal": "WhatsApp"
+    },
+    {
+     "dia": 8,
+     "tipo": "saida_honrosa",
+     "canal": "WhatsApp"
+    }
+   ]
+  },
+  {
+   "id": "no_show",
+   "nome": "No-show de reunião",
+   "passos": [
+    {
+     "dia": 1,
+     "tipo": "no_show",
+     "canal": "WhatsApp"
+    },
+    {
+     "dia": 3,
+     "tipo": "reaquecimento",
+     "canal": "WhatsApp"
+    },
+    {
+     "dia": 6,
+     "tipo": "saida_honrosa",
+     "canal": "WhatsApp"
+    }
+   ]
+  }
+ ]
+};
+const BIBLIOTECA_PADRAO = {
+ "versao": 1,
+ "checklist": [
+  {
+   "n": 1,
+   "pergunta": "Essa mensagem deixa claro o que eu faço?",
+   "passa": "sim"
+  },
+  {
+   "n": 2,
+   "pergunta": "Tem algo nessa mensagem que pode confundir o meu lead?",
+   "passa": "não"
+  },
+  {
+   "n": 3,
+   "pergunta": "Tem algo de valor nessa mensagem que me traz alguma autoridade?",
+   "passa": "sim"
+  },
+  {
+   "n": 4,
+   "pergunta": "Eu digo o meu nome nesta mensagem?",
+   "passa": "sim"
+  },
+  {
+   "n": 5,
+   "pergunta": "Essa mensagem é concisa?",
+   "passa": "sim"
+  },
+  {
+   "n": 6,
+   "pergunta": "Essa mensagem tem algo desnecessário para este momento?",
+   "passa": "não"
+  },
+  {
+   "n": 7,
+   "pergunta": "Ela termina com uma pergunta sobre o negócio dele?",
+   "passa": "sim"
+  },
+  {
+   "n": 8,
+   "pergunta": "Essa é uma prospecção que eu gostaria de receber?",
+   "passa": "sim"
+  }
+ ],
+ "tipos": [
+  {
+   "id": "dado_nicho",
+   "nome": "Dado do nicho",
+   "objetivo": "Abrir a conversa com um fato útil sobre o mercado dele e mostrar que eu fiz a lição de casa.",
+   "como": "Um único dado, conferido e com fonte, ligado à realidade do lead. Pode ser um fato do próprio negócio, como nota e avaliações no Google. Nunca inventar número. Dizer nome e o que faço. Fechar com pergunta sobre como chegam os clientes dele.",
+   "exemplos": [
+    "Oi, {decisor}! Aqui é o Eduardo Gomes, cuido de anúncios para negócios locais. A {empresa} tem nota {nota} com {avaliações} avaliações no Google. Muita gente que procura {serviço} em {bairro} ainda não vê isso, porque os anúncios aparecem primeiro. Hoje seus clientes novos chegam mais por indicação ou pelo Google?"
+   ]
+  },
+  {
+   "id": "simulacao",
+   "nome": "Simulação de tráfego",
+   "objetivo": "Mostrar em um número o que um investimento em anúncios poderia trazer para ele.",
+   "como": "Curta: só o número principal e a oferta de mandar o resto. Sempre dizer que é estimativa e qual verba foi usada. O número precisa vir de uma conta feita de verdade.",
+   "exemplos": [
+    "Oi, {decisor}, aqui é o Eduardo Gomes, trabalho com anúncios no Google e no Instagram. Fiz uma simulação para a {empresa}: com R$ {verba} por mês, a estimativa é de {faixa} contatos no WhatsApp. Se quiser, te mando a conta completa. Quantos clientes novos vocês conseguem atender por mês hoje?"
+   ]
+  },
+  {
+   "id": "observacao_perfil",
+   "nome": "Observação do perfil",
+   "objetivo": "Provar que olhei o negócio dele e apontar uma oportunidade específica.",
+   "como": "Uma observação real e respeitosa sobre o Instagram, o site ou o Google dele, e o que dá para aproveitar. Nada de crítica nem lista de defeitos.",
+   "exemplos": [
+    "Oi, {decisor}, é o Eduardo Gomes, dos anúncios para negócios locais. No Instagram da {empresa}, {observação real}. Isso costuma render um bom anúncio, porque responde a dúvida de quem ainda está escolhendo. Esse é um dos serviços que você mais quer vender hoje?"
+   ]
+  },
+  {
+   "id": "dor_desejo",
+   "nome": "Dor → desejo",
+   "objetivo": "Levar do problema que ele já sente para a situação que ele quer.",
+   "como": "Uma dor comum do nicho, em linguagem dele, e logo depois o cenário desejado. Sem promessa de resultado e sem drama.",
+   "exemplos": [
+    "{decisor}, Eduardo Gomes aqui, cuido de anúncios para negócios locais. Quem depende só de indicação costuma ter semana cheia e semana vazia. Com anúncio na sua região, fica mais fácil saber de onde vem o próximo cliente. Como está a agenda da {empresa} para as próximas semanas?"
+   ]
+  },
+  {
+   "id": "saida_honrosa",
+   "nome": "Saída honrosa",
+   "objetivo": "Encerrar com respeito, tirar a pressão e deixar a porta aberta.",
+   "como": "Reconhecer que pode não ser o momento, deixar algo útil e dar uma escolha fácil. Sem culpa e sem cobrança.",
+   "exemplos": [
+    "{decisor}, é o Eduardo Gomes, dos anúncios. Talvez não seja o momento, e tudo bem: não vou insistir. A simulação que fiz para a {empresa} fica à disposição, sem compromisso. Trazer mais clientes está nos planos de vocês para os próximos meses ou posso encerrar por aqui?"
+   ]
+  },
+  {
+   "id": "reaquecimento",
+   "nome": "Reaquecimento",
+   "objetivo": "Retomar uma conversa que começou e parou.",
+   "como": "Retomar o último assunto de verdade, trazer uma coisa nova e fazer uma pergunta fácil. Não usar 'só passando para saber'.",
+   "exemplos": [
+    "Oi, {decisor}, Eduardo Gomes, dos anúncios. Quando conversamos, você comentou sobre {assunto}. Pensei em um jeito simples de testar isso com verba pequena, só em {bairro}. Isso ainda é prioridade para a {empresa} neste mês?"
+   ]
+  },
+  {
+   "id": "no_show",
+   "nome": "No-show de reunião",
+   "objetivo": "Remarcar sem constranger quem faltou.",
+   "como": "Assumir que houve imprevisto, lembrar o que ele ganha com a conversa e dar duas opções de horário.",
+   "exemplos": [
+    "Oi, {decisor}, é o Eduardo Gomes. Imagino que a rotina apertou hoje. Deixei pronta a análise de anúncios da {empresa} e consigo te mostrar em 20 minutos. Qual horário atrapalha menos o movimento aí: {opção 1} ou {opção 2}?"
+   ]
+  }
+ ]
+};
+
+/* NÚCLEO: regras da ferramenta (datas, etapas, dicas, funil, plano). Não mexe na tela. */
+
+const ETAPAS = ['extraido', 'valido', 'contatado', 'respondeu', 'qualificado', 'reuniao', 'fechado'];
+const NOMES_ETAPAS = { extraido: 'Extraídos', valido: 'Válidos', contatado: 'Contatados', respondeu: 'Responderam', qualificado: 'Qualificados', reuniao: 'Reunião', fechado: 'Fechados' };
+const FEEDBACKS = {
+  respondeu: 'Respondeu', nao_respondeu: 'Não respondeu', visualizou: 'Visualizou e não respondeu', sem_interesse: 'Sem interesse',
+  sem_verba: 'Parece sem verba', falar_depois: 'Pediu para falar depois', interessado: 'Interessado', qualificado: 'Qualificado',
+  agendou: 'Agendou reunião', no_show: 'No-show', fechou: 'Fechou', perdido: 'Perdido',
+};
+// feedback -> etapa mínima que ele comprova
+const ETAPA_DO_FEEDBACK = {
+  respondeu: 'respondeu', sem_interesse: 'respondeu', falar_depois: 'respondeu', interessado: 'respondeu',
+  qualificado: 'qualificado', agendou: 'reuniao', no_show: 'reuniao', fechou: 'fechado',
+};
+const CAMPOS_TEXTO = ['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'contexto', 'gancho', 'texto_original'];
+const CAMPOS_LEAD = [...CAMPOS_TEXTO, 'google_nota', 'google_avaliacoes', 'primeiro_contato', 'valido', 'prioridade'];
+
+class Erro extends Error {}
+const copia = x => JSON.parse(JSON.stringify(x));
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/* ---------- datas, sempre como texto AAAA-MM-DD ---------- */
+const dois = n => String(n).padStart(2, '0');
+function hoje() {
+  if (globalThis.HOJE_FIXO) return globalThis.HOJE_FIXO;
+  const d = new Date();
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
+}
+const agora = () => hoje() + 'T' + new Date().toTimeString().slice(0, 8);
+const utc = iso => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10));
+const somarDias = (iso, n) => new Date(utc(iso) + n * 864e5).toISOString().slice(0, 10);
+const diasEntre = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+const diaSemana = iso => (new Date(utc(iso)).getUTCDay() + 6) % 7; // segunda = 0
+const br = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+function lerData(v, nome = 'data') {
+  const s = String(v ?? '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(utc(s)) || somarDias(s, 0) !== s) throw new Erro(`Confira a ${nome}: "${s}" não é uma data válida.`);
+  return s;
+}
+const cacheFeriados = {};
+function feriados(ano) {
+  if (cacheFeriados[ano]) return cacheFeriados[ano];
+  const q = Math.floor, a = ano % 19, b = q(ano / 100), c = ano % 100, d = q(b / 4), e = b % 4;
+  const g = q((8 * b + 13) / 25), h = (19 * a + b - d - g + 15) % 30, i = q(c / 4), k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7, m = q((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  const pascoa = `${ano}-${dois(q(n / 31))}-${dois(n % 31 + 1)}`;
+  const fixos = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(x => `${ano}-${x}`);
+  return (cacheFeriados[ano] = new Set([...fixos, ...[-48, -47, -2, 60].map(x => somarDias(pascoa, x))]));
+}
+const diaUtil = (d, cfg) => diaSemana(d) < 5 && !cfg.feriados_extras.includes(d) && !(cfg.feriados_nacionais && feriados(+d.slice(0, 4)).has(d));
+function proximoUtil(d, cfg) { while (!diaUtil(d, cfg)) d = somarDias(d, 1); return d; }
+function somarUteis(d, n, cfg) {
+  d = proximoUtil(d, cfg);
+  for (; n > 0; n--) d = proximoUtil(somarDias(d, 1), cfg);
+  return d;
+}
+function uteisEntre(ini, fim, cfg) { // depois de ini, até fim
+  let t = 0;
+  for (let d = ini; d < fim;) { d = somarDias(d, 1); t += diaUtil(d, cfg); }
+  return t;
+}
+
+/* ---------- acesso ---------- */
+const baseNova = () => ({ config: copia(CONFIG_PADRAO), biblioteca: copia(BIBLIOTECA_PADRAO), dados: { versao: 1, proximo_id: 1, leads: [] } });
+function acharLead(b, id) {
+  const l = b.dados.leads.find(x => x.id === id);
+  if (!l) throw new Erro('Este lead não existe mais.');
+  return l;
+}
+function acharTipo(b, id) {
+  const t = b.biblioteca.tipos.find(x => x.id === id);
+  if (!t) throw new Erro(`Tipo de mensagem desconhecido: ${id}`);
+  return t;
+}
+const nomeTipo = (b, id) => b.biblioteca.tipos.find(t => t.id === id)?.nome || id;
+function acharSequencia(b, id) {
+  const s = b.config.sequencias.find(x => x.id === id);
+  if (!s) throw new Erro(`Sequência desconhecida: ${id}`);
+  return s;
+}
+function exigirCanal(b, canal) { if (!b.config.canais.includes(canal)) throw new Erro('Canais aceitos: ' + b.config.canais.join(', ')); }
+
+/* ---------- texto ---------- */
+const simplificar = t => String(t ?? '').normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function telefone(v) {
+  const n = String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return n.length === 10 || n.length === 11 ? '55' + n : n;
+}
+const usuarioInstagram = v => String(v ?? '').trim().replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').split('?')[0].replace(/^[/@ ]+|[/@ ]+$/g, '');
+
+function lerCampos(entrada) {
+  const saida = {};
+  for (let [campo, v] of Object.entries(entrada || {})) {
+    if (!CAMPOS_LEAD.includes(campo)) throw new Erro('Campo desconhecido: ' + campo);
+    if (CAMPOS_TEXTO.includes(campo)) {
+      v = String(v ?? '').trim();
+      if (campo === 'instagram') v = usuarioInstagram(v);
+    } else if (campo === 'google_nota' || campo === 'google_avaliacoes') {
+      if (v == null || String(v).trim() === '') v = null;
+      else {
+        v = campo === 'google_nota' ? Number(String(v).replace(',', '.')) : Number(String(v).replace(/[.\s]/g, ''));
+        if (Number.isNaN(v)) throw new Erro('Nota e número de avaliações precisam ser números.');
+        if (v < 0 || (campo === 'google_nota' && v > 5)) throw new Erro('A nota do Google vai de 0 a 5 e as avaliações não podem ser negativas.');
+      }
+    } else if (campo === 'primeiro_contato') v = v ? lerData(v, 'data do 1º contato') : null;
+    else if (campo === 'valido') { if (![true, false, null].includes(v)) throw new Erro('Diga se o contato é válido, inválido ou não conferido.'); }
+    else if (campo === 'prioridade' && !['alta', 'normal', 'baixa'].includes(v)) throw new Erro('Prioridade: alta, normal ou baixa.');
+    saida[campo] = v;
+  }
+  return saida;
+}
+
+function interpretarTexto(texto) { // organiza por padrões simples, sem IA
+  texto = String(texto ?? '').trim();
+  const r = { texto_original: texto }, L = 'A-Za-zÀ-ÿ0-9_';
+  let resto = texto.replace(/^\s*novo lead\s*:?\s*/i, '');
+  const tirar = (re, grupo = 0) => {
+    const m = re.exec(resto);
+    if (!m) return '';
+    resto = resto.slice(0, m.index) + ',' + resto.slice(m.index + m[0].length);
+    return m[grupo].trim();
+  };
+  const maps = tirar(/https?:\/\/\S*(?:maps\.app\.goo\.gl|google\.[a-z.]+\/maps|goo\.gl\/maps)\S*/i);
+  if (maps) r.maps = maps.replace(/[,.;)]+$/, '');
+  const insta = tirar(/(?:https?:\/\/)?(?:www\.)?instagram\.com\/[\w.]+\/?(?:\?\S*)?/i) || tirar(/(?:instagram|insta)?\s*:?\s*(?<![\w.])@([\w.]+)/i, 1);
+  if (insta) r.instagram = usuarioInstagram(insta).replace(/\.+$/, '');
+  const site = tirar(/(?:site\s*:?\s*)?((?:https?:\/\/|www\.)[^\s,;]+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|med|adv|odo)(?:\.br)?\b(?:\/[^\s,;]*)?)/i, 1);
+  if (site) r.site = site.replace(/\.+$/, '');
+  const fone = tirar(/(?:whats\s?app|whats|zap|telefone|tel|fone|celular)?\s*:?\s*((?:\+?55\s?)?\(?\d{2}\)?\s?9?\s?\d{4}[-\s.]?\d{4})(?!\d)/i, 1);
+  if (fone) r.whatsapp = fone;
+  const m = new RegExp(`([1-5](?:[.,]\\d)?)\\s*(?:estrelas?|de nota)?\\s*(?:no google)?\\s*(?:com|e|,|-|\\()\\s*(\\d[\\d.]*)\\s*(?:avalia|reviews?|coment)[${L}]*`, 'i').exec(resto);
+  if (m) {
+    r.google_nota = Number(m[1].replace(',', '.'));
+    r.google_avaliacoes = Number(m[2].replace(/\./g, ''));
+    resto = resto.slice(0, m.index).replace(/\bnota\s*(?:de)?\s*$/i, '') + ',' + resto.slice(m.index + m[0].length);
+  } else {
+    const n = tirar(/\bnota\s*(?:de\s*)?([1-5](?:[.,]\d)?)(?!\d)/i, 1);
+    if (n) r.google_nota = Number(n.replace(',', '.'));
+    const a = tirar(new RegExp(`(\\d[\\d.]*)\\s*avalia[${L}]+`, 'i'), 1);
+    if (a) r.google_avaliacoes = Number(a.replace(/\./g, ''));
+  }
+  const dono = tirar(/\b(?:don[oa]|decisora?|respons[áa]vel|s[óo]ci[oa]|propriet[áa]ri[oa])(?![A-Za-zÀ-ÿ])\s*(?:[ée](?=\s)|:)?\s*(?:[oa]\s+)?((?:(?:dra?|sra?)\b\.?)?\s*[^,;.\n]+)/i, 1);
+  if (dono) r.decisor = dono;
+  for (const [campo, rotulo] of [['nicho', 'nicho|segmento|ramo'], ['cidade', 'cidade'], ['bairro', 'bairro']]) {
+    const v = tirar(new RegExp(`\\b(?:${rotulo})\\s*(?:[ée](?=\\s)|:)?\\s*([^,;.\\n]+)`, 'i'), 1);
+    if (v) r[campo] = v;
+  }
+  const pedacos = resto.split(/[,;\n]+|\.\s+/).map(p => p.replace(/^[ .]+|[ .]+$/g, '')).filter(Boolean);
+  if (pedacos.length) r.empresa = pedacos.shift().replace(/^empresa\s*:?\s*/i, '');
+  // logo depois do nome costuma vir o bairro: "Clínica X, Boa Viagem, ..."
+  if (pedacos.length && !r.bairro && /^[A-ZÀ-Þ][\wÀ-ÿ']*(?:\s+(?:d[aeo]s?|[A-ZÀ-Þ][\wÀ-ÿ']*)){0,3}$/.test(pedacos[0])) r.bairro = pedacos.shift();
+  if (pedacos.length) r.contexto = pedacos.join(', ');
+  if (!r.nicho) {
+    const nome = simplificar(r.empresa);
+    const achado = [['odonto', 'Odontologia'], ['clinica', 'Clínica'], ['academia', 'Academia'], ['restaurante', 'Restaurante'], ['pizzaria', 'Pizzaria'],
+      ['pet', 'Pet shop'], ['advoc', 'Advocacia'], ['barbearia', 'Barbearia'], ['salao', 'Salão de beleza'], ['estetica', 'Estética'], ['imobiliaria', 'Imobiliária']]
+      .find(([k]) => nome.includes(k));
+    if (achado) r.nicho = achado[1];
+  }
+  r.gancho = sugerirGancho(r);
+  return r;
+}
+function sugerirGancho(l) {
+  const c = simplificar(l.contexto);
+  const prova = l.google_nota && l.google_avaliacoes ? `nota ${String(l.google_nota).replace('.', ',')} com ${l.google_avaliacoes} avaliações no Google` : '';
+  if (c.includes('nao anuncia') || c.includes('sem anuncio')) return prova ? `Tem ${prova}, mas não anuncia: a boa reputação só alcança quem já conhece.` : 'Ainda não anuncia: depende de indicação e de quem já conhece.';
+  if (c.includes('posta pouco') || c.includes('parado') || c.includes('nao posta')) return prova ? `Tem ${prova}, mas o Instagram não mostra essa reputação.` : 'O Instagram pouco atualizado não mostra a qualidade do trabalho.';
+  if (c.includes('sem site')) return 'Sem site, perde quem pesquisa no Google antes de escolher.';
+  return prova ? `Tem ${prova}: é a prova que falta em um anúncio.` : '';
+}
+
+const JARGOES = /\b(leads?|roas|roi|ctr|cpc|cpm|cpa|cac|ltv|funil|pixel|remarketing|kpis?|inbound|outbound|performance)\b/g;
+function checar(texto, cfg) { // parte objetiva do checklist; ok null = exige julgamento
+  const t = String(texto ?? '').trim(), s = simplificar(t), palavras = t ? t.split(/\s+/).length : 0, limite = cfg.regras.limite_palavras;
+  const temNome = s.split(' ').includes(simplificar(cfg.perfil.nome).split(' ')[0]);
+  const faz = /\b(anuncios?|trafego|google ads|meta ads)\b/.test(s);
+  const jargao = [...new Set(s.match(JARGOES) || [])], lacuna = /[{[][^}\]]+[}\]]/.exec(t);
+  const obs2 = [jargao.length && 'Jargão: ' + jargao.join(', '), lacuna && 'Falta preencher ' + lacuna[0]].filter(Boolean).join('. ');
+  const pergunta = t.endsWith('?');
+  return {
+    palavras,
+    respostas: [
+      { n: 1, ok: faz, obs: faz ? '' : 'Não diz que você trabalha com anúncios.' },
+      { n: 2, ok: obs2 ? false : null, obs: obs2 },
+      { n: 3, ok: null, obs: '' },
+      { n: 4, ok: temNome, obs: temNome ? '' : 'Seu nome não aparece.' },
+      { n: 5, ok: palavras > 0 && palavras <= limite, obs: `${palavras} palavras (limite: ${limite}).` },
+      { n: 6, ok: null, obs: '' },
+      { n: 7, ok: pergunta ? null : false, obs: pergunta ? 'Termina com pergunta. Confira se é sobre o negócio dele.' : 'Não termina com pergunta.' },
+      { n: 8, ok: null, obs: '' },
+    ],
+  };
+}
+function trincas(texto) {
+  const p = simplificar(texto).split(' '), r = new Set();
+  for (let i = 0; i + 2 < p.length; i++) r.add(p.slice(i, i + 3).join(' '));
+  return r;
+}
+function parecidas(b, texto, ignorar, corte = 0.6) {
+  const alvo = trincas(texto), achadas = [];
+  if (!alvo.size) return achadas;
+  for (const l of b.dados.leads) {
+    if (l.id === ignorar) continue;
+    for (const t of l.toques) {
+      if (!t.mensagem) continue;
+      const outra = trincas(t.mensagem), comum = [...alvo].filter(x => outra.has(x)).length;
+      const grau = comum / (alvo.size + outra.size - comum);
+      if (grau >= corte) achadas.push({ lead: l.id, empresa: l.empresa, toque: t.numero, grau });
+    }
+  }
+  return achadas.sort((x, y) => y.grau - x.grau);
+}
+
+/* ---------- histórico e desfazer ---------- */
+function guardar(l, rotulo) {
+  const { id, desfazer: _, ...estado } = l;
+  l.desfazer = { rotulo, estado: copia(estado) };
+}
+function evento(l, tipo, valor, data, extra = {}) {
+  data = data || hoje();
+  const inicio = l.marcos.contatado;
+  const ev = {
+    quando: agora(), data, tipo, valor, etapa: l.etapa, toques_enviados: l.toques.filter(t => t.status === 'enviado').length,
+    dias_desde_contato: inicio ? diasEntre(inicio, data) : null,
+  };
+  for (const [k, v] of Object.entries(extra)) if (v != null && v !== '') ev[k] = v;
+  l.historico.push(ev);
+}
+const dadosToque = t => ({ toque: t.numero, canal: t.canal, tipo_mensagem: t.tipo, sequencia: t.sequencia });
+function marcarEtapa(l, etapa, data) {
+  const alvo = ETAPAS.indexOf(etapa);
+  for (const e of ETAPAS.slice(0, alvo + 1)) l.marcos[e] ??= data;
+  if (alvo > ETAPAS.indexOf(l.etapa)) l.etapa = etapa;
+}
+function desfazer(b, id) {
+  const l = acharLead(b, id), d = l.desfazer;
+  if (!d) throw new Erro('Não há nada para desfazer neste lead.');
+  for (const k of Object.keys(l)) if (k !== 'id') delete l[k];
+  Object.assign(l, d.estado, { desfazer: null });
+  return `Desfeito em ${l.empresa}: ${d.rotulo}.`;
+}
+
+/* ---------- toques ---------- */
+const pendentes = l => l.toques.filter(t => t.status === 'pendente');
+const maiorNumero = l => Math.max(0, ...l.toques.map(t => t.numero));
+function canalPossivel(l, canal) {
+  const tem = { Instagram: !!l.instagram, WhatsApp: !!l.whatsapp };
+  if (canal in tem && !tem[canal]) {
+    const outro = canal === 'Instagram' ? 'WhatsApp' : 'Instagram';
+    if (tem[outro]) return outro;
+  }
+  return canal;
+}
+const novoToque = (sequencia, numero, dia, tipo, canal) => ({ numero, sequencia, dia, tipo, canal, data: null, mensagem: '', avaliacao: null, status: 'pendente', agendado: false, enviado_em: null });
+const parar = (l, motivo) => pendentes(l).forEach(t => { t.status = 'cancelado'; t.motivo = motivo; });
+function datar(b, l, inicio) {
+  inicio = proximoUtil(inicio, b.config);
+  for (const t of pendentes(l)) if (t.sequencia === l.sequencia) t.data = somarUteis(inicio, t.dia - 1, b.config);
+  return inicio;
+}
+function criarToques(b, l, seqId) {
+  const ultimo = maiorNumero(l);
+  l.sequencia = seqId;
+  acharSequencia(b, seqId).passos.forEach((p, i) => l.toques.push(novoToque(seqId, ultimo + i + 1, p.dia, p.tipo, canalPossivel(l, p.canal))));
+}
+function acharToque(l, numero) {
+  const t = l.toques.find(x => x.numero === Number(numero));
+  if (!t) throw new Erro(`O lead ${l.empresa} não tem o toque ${numero}.`);
+  return t;
+}
+function desmarcarAgendados(l) {
+  const m = pendentes(l).filter(t => t.agendado);
+  m.forEach(t => { t.agendado = false; });
+  return m.length ? ` Atenção: os toques ${m.map(t => t.numero).join(', ')} já estavam agendados no aplicativo com a data antiga. Reagende lá.` : '';
+}
+function definirPrimeiroContato(b, id, data) {
+  const l = acharLead(b, id);
+  if (l.toques.some(t => t.status === 'enviado' && t.sequencia === 'padrao')) throw new Erro('O 1º contato já aconteceu. Use reprogramar para mover os próximos toques.');
+  if (l.sequencia !== 'padrao') throw new Erro('Este lead está em outra sequência. Use reprogramar.');
+  data = lerData(data);
+  guardar(l, 'data do 1º contato');
+  const aviso = desmarcarAgendados(l);
+  l.primeiro_contato = datar(b, l, data);
+  evento(l, 'agenda', 'primeiro_contato', null, { nota: l.primeiro_contato });
+  return `1º contato de ${l.empresa} em ${br(l.primeiro_contato)}.` + aviso;
+}
+function reprogramar(b, id, data) { // o primeiro pendente cai na data; os outros mantêm o intervalo
+  const l = acharLead(b, id), fila = pendentes(l);
+  if (!fila.length) throw new Erro('Este lead não tem toques pendentes.');
+  const inicio = proximoUtil(lerData(data), b.config);
+  guardar(l, 'reprogramação');
+  const aviso = desmarcarAgendados(l);
+  for (const t of fila) t.data = somarUteis(inicio, Math.max(0, t.dia - fila[0].dia), b.config);
+  if (!l.toques.some(t => t.status === 'enviado')) l.primeiro_contato = inicio;
+  evento(l, 'agenda', 'reprogramado', null, { nota: inicio });
+  return `Toques de ${l.empresa} a partir de ${br(inicio)}.` + aviso;
+}
+function exigirValido(l) { if (l.valido === false) throw new Erro(`${l.empresa} está marcado como inválido. Corrija o contato e marque como válido.`); }
+function iniciarSequencia(b, id, seqId, data) {
+  const l = acharLead(b, id), seq = acharSequencia(b, seqId);
+  exigirValido(l);
+  guardar(l, `sequência ${seq.nome}`);
+  parar(l, 'trocou de sequência');
+  criarToques(b, l, seqId);
+  const inicio = datar(b, l, data ? lerData(data) : hoje());
+  l.primeiro_contato ||= inicio;
+  l.situacao = 'ativo';
+  l.lembrete = null;
+  evento(l, 'sequencia', seqId);
+  return `Sequência "${seq.nome}" iniciada para ${l.empresa} em ${br(inicio)}.`;
+}
+function adicionarToque(b, id, tipo, canal, dia) {
+  const l = acharLead(b, id);
+  acharTipo(b, tipo);
+  exigirCanal(b, canal);
+  dia = lerNumero(dia, 'Dia', 1, 365, true);
+  const atuais = l.toques.filter(t => t.sequencia === l.sequencia && t.status !== 'cancelado');
+  const ultimo = Math.max(0, ...atuais.map(t => t.dia));
+  if (dia <= ultimo) throw new Erro(`O novo toque precisa vir depois do D${ultimo}.`);
+  guardar(l, 'novo toque');
+  const t = novoToque(l.sequencia, maiorNumero(l) + 1, dia, tipo, canal), ref = atuais.at(-1);
+  if (ref?.data) t.data = somarUteis(ref.data, dia - ref.dia, b.config);
+  l.toques.push(t);
+  return `Toque ${t.numero} adicionado em ${l.empresa}.`;
+}
+function validarAvaliacao(a, numero) {
+  const ns = Array.isArray(a) ? a.map(x => x?.n).sort((x, y) => x - y) : [];
+  if (!igual(ns, [1, 2, 3, 4, 5, 6, 7, 8]) || a.some(x => typeof x.ok !== 'boolean')) throw new Erro(`O toque ${numero} precisa das 8 respostas do checklist.`);
+  return a.map(x => ({ n: x.n, ok: x.ok, obs: String(x.obs ?? '') })).sort((x, y) => x.n - y.n);
+}
+function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
+  const l = acharLead(b, id), avisos = [];
+  if (!Array.isArray(lista) || !lista.length) throw new Erro('Não veio nenhuma mensagem.');
+  guardar(l, 'mensagens');
+  for (const item of lista) {
+    const t = acharToque(l, item.numero), antes = [t.mensagem, t.canal, t.data];
+    if (t.status !== 'pendente') throw new Erro(`O toque ${t.numero} não está pendente e não pode ser alterado.`);
+    if ('mensagem' in item) {
+      const texto = String(item.mensagem ?? '').trim();
+      if (item.avaliacao || (exigirAvaliacao && texto)) {
+        const respostas = validarAvaliacao(item.avaliacao, t.numero);
+        checar(texto, b.config).respostas.forEach((auto, i) => {
+          if (auto.ok === false && respostas[i].ok) { respostas[i].ok = false; respostas[i].obs = auto.obs; }
+        });
+        t.avaliacao = { em: agora(), respostas };
+      } else if (texto !== t.mensagem) t.avaliacao = null;
+      t.mensagem = texto;
+      const p = parecidas(b, texto, l.id)[0];
+      if (p) avisos.push(`Toque ${t.numero} está ${Math.round(p.grau * 100)}% igual ao toque ${p.toque} de ${p.empresa}. Varie o texto.`);
+    }
+    if (item.tipo) { acharTipo(b, item.tipo); t.tipo = item.tipo; }
+    if (item.canal) { exigirCanal(b, item.canal); t.canal = item.canal; }
+    if (item.data) t.data = lerData(item.data);
+    if (t.agendado && !igual(antes, [t.mensagem, t.canal, t.data])) {
+      t.agendado = false;
+      avisos.push(`O toque ${t.numero} já estava agendado no aplicativo. Atualize lá também.`);
+    }
+  }
+  const fila = pendentes(l);
+  if (!l.mensagens_em && fila.length && fila.every(t => t.mensagem)) { l.mensagens_em = hoje(); evento(l, 'mensagens', 'escritas'); }
+  return { mensagem: `Mensagens de ${l.empresa} salvas.`, avisos };
+}
+function dataPassada(data) {
+  data = data ? lerData(data) : hoje();
+  if (data > hoje()) throw new Erro('Não dá para registrar algo com data no futuro.');
+  return data;
+}
+function marcarEnviado(b, id, numero, data) {
+  const l = acharLead(b, id);
+  exigirValido(l);
+  const t = acharToque(l, numero);
+  if (t.status !== 'pendente') throw new Erro(`O toque ${numero} está ${t.status}.`);
+  data = dataPassada(data);
+  guardar(l, `toque ${numero} enviado`);
+  Object.assign(t, { status: 'enviado', enviado_em: data, agendado: false });
+  l.valido ??= true;
+  marcarEtapa(l, 'contatado', data);
+  if (!l.primeiro_contato) { l.primeiro_contato = data; datar(b, l, data); }
+  evento(l, 'toque_enviado', t.tipo, data, dadosToque(t));
+  return `Toque ${numero} de ${l.empresa} marcado como enviado.`;
+}
+function marcarAgendado(b, id, numero, valor = true) {
+  const l = acharLead(b, id);
+  const alvo = numero === 'todos' ? pendentes(l).filter(t => t.mensagem) : [acharToque(l, numero)];
+  if (!alvo.length) throw new Erro('Não há mensagem pronta para agendar.');
+  if (valor && alvo[0].status !== 'pendente') throw new Erro(`O toque ${numero} está ${alvo[0].status}.`);
+  l.desfazer = null;
+  alvo.forEach(t => { t.agendado = !!valor; });
+  return `${l.empresa}: agendamento atualizado.`;
+}
+function confirmarCancelamento(b, id) {
+  const l = acharLead(b, id);
+  l.desfazer = null;
+  l.toques.forEach(t => { if (t.status === 'cancelado') t.agendado = false; });
+  return `${l.empresa}: agendamentos cancelados no aplicativo.`;
+}
+function trocarCanal(b, id, canal) {
+  const l = acharLead(b, id);
+  exigirCanal(b, canal);
+  if (!pendentes(l).length) throw new Erro('Este lead não tem toques pendentes.');
+  guardar(l, 'troca de canal');
+  const mudam = pendentes(l).filter(t => t.canal !== canal), agendados = mudam.filter(t => t.agendado).map(t => t.numero);
+  mudam.forEach(t => Object.assign(t, { canal, agendado: false }));
+  evento(l, 'canal', canal);
+  return `Próximos toques de ${l.empresa} por ${canal}.` + (agendados.length ? ` Cancele no aplicativo antigo os toques ${agendados.join(', ')}.` : '');
+}
+
+/* ---------- leads ---------- */
+function duplicado(b, d) {
+  return b.dados.leads.find(l => (d.whatsapp && telefone(d.whatsapp) === telefone(l.whatsapp))
+    || (d.instagram && d.instagram.toLowerCase() === l.instagram.toLowerCase())
+    || ['empresa', 'bairro', 'cidade'].every(c => simplificar(d[c]) === simplificar(l[c])));
+}
+function novoLead(b, entrada, forcar = false) {
+  const d = lerCampos(entrada), data = hoje();
+  if (!d.empresa) throw new Erro('Diga pelo menos o nome da empresa.');
+  const rep = duplicado(b, d);
+  if (rep && !forcar) throw new Erro(`Parece repetido: ${rep.empresa} já está cadastrado.`);
+  const l = {
+    id: 'L' + String(b.dados.proximo_id++).padStart(4, '0'), ...Object.fromEntries(CAMPOS_TEXTO.map(c => [c, ''])),
+    google_nota: null, google_avaliacoes: null, valido: null, primeiro_contato: null, prioridade: 'normal', origem: 'manual', enriquecimento: {}, ...d,
+    criado_em: data, etapa: 'extraido', marcos: { extraido: data }, situacao: 'ativo', sequencia: 'padrao', toques: [], mensagens_em: null,
+    lembrete: null, reuniao: null, historico: [], desfazer: null,
+  };
+  if (l.valido) marcarEtapa(l, 'valido', data);
+  criarToques(b, l, 'padrao');
+  if (l.primeiro_contato) l.primeiro_contato = datar(b, l, l.primeiro_contato);
+  evento(l, 'cadastro', l.origem);
+  b.dados.leads.push(l);
+  return l;
+}
+function editarLead(b, id, entrada) {
+  const l = acharLead(b, id), d = lerCampos(entrada);
+  if ('empresa' in d && !d.empresa) throw new Erro('O nome da empresa não pode ficar vazio.');
+  const mudou = Object.keys(d).filter(c => !igual(d[c], l[c]));
+  if (mudou.length) { guardar(l, 'edição'); Object.assign(l, d); evento(l, 'edicao', mudou.join(', ')); }
+  return `${l.empresa}: dados salvos.`;
+}
+function marcarValido(b, id, valor) {
+  const l = acharLead(b, id);
+  guardar(l, 'validação');
+  l.valido = !!valor;
+  if (valor) marcarEtapa(l, 'valido', hoje());
+  evento(l, 'validade', valor ? 'valido' : 'invalido');
+  return `${l.empresa}: contato ${valor ? 'válido' : 'inválido'}.`;
+}
+function apagarLead(b, id) {
+  const l = acharLead(b, id);
+  b.dados.leads.splice(b.dados.leads.indexOf(l), 1);
+  return `${l.empresa}: lead apagado.`;
+}
+const agendadosOrfaos = l => l.toques.filter(t => t.status === 'cancelado' && t.agendado).map(t => `${t.numero} (${t.canal})`).join(', ');
+function registrarFeedback(b, id, tipo, nota, data, reuniao) {
+  if (!(tipo in FEEDBACKS)) throw new Erro('Feedback desconhecido.');
+  const l = acharLead(b, id);
+  data = dataPassada(data);
+  if (reuniao && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(reuniao)) throw new Erro('Confira o dia e a hora da reunião.');
+  guardar(l, FEEDBACKS[tipo]);
+  if (ETAPA_DO_FEEDBACK[tipo]) { l.valido = true; marcarEtapa(l, ETAPA_DO_FEEDBACK[tipo], data); } // se respondeu, o contato funciona
+  if (!['nao_respondeu', 'visualizou', 'sem_verba'].includes(tipo)) { parar(l, FEEDBACKS[tipo]); l.situacao = 'ativo'; l.lembrete = null; }
+  if (tipo === 'sem_interesse' || tipo === 'perdido') l.situacao = tipo;
+  else if (tipo === 'fechou') { l.situacao = 'fechado'; if (l.reuniao) l.reuniao.status = 'realizada'; }
+  else if (tipo === 'sem_verba') l.prioridade = 'baixa';
+  else if (tipo === 'interessado' || tipo === 'qualificado') l.prioridade = 'alta';
+  else if (tipo === 'falar_depois') {
+    l.situacao = 'adiado';
+    l.lembrete = { data: proximoUtil(somarDias(data, b.config.regras.dias_lembrete), b.config), motivo: 'Pediu para falar depois' };
+  } else if (tipo === 'agendou') l.reuniao = { quando: reuniao || null, status: 'marcada' };
+  else if (tipo === 'no_show') l.reuniao = { quando: l.reuniao?.quando || null, status: 'no_show' };
+  const ultimo = l.toques.filter(t => t.status === 'enviado').at(-1);
+  evento(l, 'feedback', tipo, data, { nota: String(nota ?? '').trim(), reuniao, ...(ultimo ? dadosToque(ultimo) : {}) });
+  const orfaos = agendadosOrfaos(l);
+  return `${l.empresa}: ${FEEDBACKS[tipo].toLowerCase()}.` + (tipo === 'falar_depois' ? ` Lembrete para ${br(l.lembrete.data)}.` : '')
+    + (orfaos ? ` Cancele no aplicativo os toques já agendados: ${orfaos}.` : '');
+}
+function concluirLembrete(b, id) {
+  const l = acharLead(b, id);
+  if (!l.lembrete) throw new Erro('Este lead não tem lembrete.');
+  guardar(l, 'lembrete');
+  l.lembrete = null;
+  if (l.situacao === 'adiado') l.situacao = 'ativo';
+  evento(l, 'lembrete', 'concluido');
+  return `Lembrete de ${l.empresa} concluído.`;
+}
+
+/* ---------- dicas ---------- */
+function dicas(b, l) {
+  const r = [], cfg = b.config, fila = pendentes(l);
+  const dica = (texto, acao, rotulo, params = {}) => r.push({ texto, acao, rotulo, params });
+  const orfaos = agendadosOrfaos(l);
+  if (orfaos) dica(`Cancele no aplicativo os toques agendados: ${orfaos}. A sequência parou aqui, mas eles ainda vão sair.`, 'confirmar_cancelamento', 'Já cancelei');
+  if (l.valido === false) { dica('Contato inválido. Procure outro número ou o Instagram antes de insistir.'); return r; }
+  if (['fechado', 'perdido', 'sem_interesse'].includes(l.situacao)) return r;
+
+  const desde = l.historico.findLastIndex(e => e.tipo === 'feedback' && ETAPA_DO_FEEDBACK[e.valor]) + 1;
+  const enviados = l.historico.slice(desde).filter(e => e.tipo === 'toque_enviado');
+  const noWhats = enviados.filter(e => e.canal === 'WhatsApp').length;
+  if (noWhats >= cfg.regras.toques_sem_resposta_canal && (!fila.length || fila.some(t => t.canal === 'WhatsApp'))) {
+    const outro = l.instagram ? 'Instagram' : 'Ligação', texto = `${noWhats} toques sem resposta no WhatsApp. Troque de canal: tente ${outro}.`;
+    if (fila.length) dica(texto, 'trocar_canal', `Passar para ${outro}`, { canal: outro }); else dica(texto);
+  }
+  if (!l.whatsapp && !l.instagram) dica('Falta um contato: cadastre WhatsApp ou Instagram.');
+  else for (const [canal, campo, outro] of [['Instagram', 'instagram', 'WhatsApp'], ['WhatsApp', 'whatsapp', 'Instagram']]) {
+    const nums = fila.filter(t => t.canal === canal).map(t => t.numero);
+    if (nums.length && !l[campo]) dica(`Toque ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
+  }
+  if (l.prioridade === 'baixa') dica('Baixa prioridade: parece sem verba. Cuide dos outros primeiro.');
+  if (l.lembrete) { dica(`Falar de novo em ${br(l.lembrete.data)}.`); return r; }
+  const ult = l.historico.findLast(e => e.tipo === 'feedback');
+  if (ult?.valor === 'no_show' && !fila.length) { dica('Faltou à reunião. Comece a sequência de no-show.', 'iniciar_sequencia', 'Iniciar sequência', { sequencia: 'no_show' }); return r; }
+  if (l.reuniao?.status === 'marcada') {
+    if (!l.reuniao.quando) dica('Reunião sem dia e hora. Registre "agendou reunião" de novo com a data.');
+    else if (l.reuniao.quando.slice(0, 10) < hoje()) dica('A reunião já passou. Registre se fechou, se foi perdido ou se houve no-show.');
+    return r;
+  }
+  if (fila.length) {
+    const vazias = fila.filter(t => !t.mensagem).map(t => t.numero);
+    if (vazias.length) dica(`Falta escrever o toque ${vazias.join(', ')}.`, 'claude_toques', 'Escrever com o Claude');
+    if (!l.gancho) dica('Falta o gancho da abordagem.');
+    if (fila.some(t => !t.data)) dica('Defina a data do 1º contato para montar a agenda.');
+    if (l.valido === null) dica('Confira se o contato funciona e marque como válido ou inválido.');
+    const reprovadas = fila.filter(t => t.mensagem && !t.avaliacao?.respostas.every(a => a.ok)).map(t => t.numero);
+    if (reprovadas.length) dica(`Toque ${reprovadas.join(', ')} ainda não passou nas 8 perguntas.`);
+    return r;
+  }
+  if (ETAPAS.indexOf(l.etapa) >= ETAPAS.indexOf('respondeu')) {
+    const datas = l.historico.filter(e => e.tipo === 'feedback' || e.tipo === 'toque_enviado').map(e => e.data).sort();
+    const parado = datas.length ? uteisEntre(datas.at(-1), hoje(), cfg) : 0;
+    if (parado >= cfg.regras.dias_esfriou) dica(`Conversa parada há ${parado} dias úteis. Retome com a sequência de reaquecimento.`, 'iniciar_sequencia', 'Iniciar sequência', { sequencia: 'esfriou' });
+  } else if (enviados.length) dica('Todos os toques saíram sem resposta. Adicione um 5º toque por outro canal ou registre como perdido.');
+  return r;
+}
+
+/* ---------- agenda ---------- */
+const PESO = { alta: 0, normal: 1, baixa: 2 };
+function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
+  const ehHoje = dia === hoje(), cabe = d => d && (d === dia || (ehHoje && d < dia));
+  const toques = [], reunioes = [], lembretes = [];
+  for (const l of b.dados.leads) {
+    if (l.valido === false) continue;
+    const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, prioridade: l.prioridade };
+    for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: telefone(l.whatsapp), instagram: l.instagram, atrasado: t.data < dia });
+    if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === dia) reunioes.push({ ...ref, quando: l.reuniao.quando });
+    if (l.lembrete && cabe(l.lembrete.data)) lembretes.push({ ...ref, ...l.lembrete });
+  }
+  toques.sort((x, y) => PESO[x.prioridade] - PESO[y.prioridade] || x.data.localeCompare(y.data) || x.empresa.localeCompare(y.empresa));
+  reunioes.sort((x, y) => x.quando.localeCompare(y.quando));
+  return { data: dia, toques, reunioes, lembretes };
+}
+
+/* ---------- funil ---------- */
+const alcancou = (l, e) => l.valido === false ? e === 'extraido' : e in l.marcos;
+const divide = (a, b) => b ? a / b : null;
+function taxasReais(b) {
+  const n = Object.fromEntries(ETAPAS.map(e => [e, b.dados.leads.filter(l => alcancou(l, e)).length]));
+  return {
+    contatados: n.contatado, resposta: divide(n.respondeu, n.contatado), reuniao: divide(n.reuniao, n.respondeu),
+    fechamento: divide(n.fechado, n.reuniao), amostra_ok: n.contatado >= b.config.regras.amostra_taxas_reais,
+  };
+}
+function funil(b, ini = '0000', fim = '9999') { // dos leads cadastrados no período, quantos chegaram a cada etapa até agora
+  const t = b.config.taxas, grupo = b.dados.leads.filter(l => l.criado_em >= ini && l.criado_em <= fim);
+  const esperadas = { valido: t.validos, contatado: t.contatados, respondeu: t.resposta, qualificado: t.qualificacao, reuniao: Math.min(1, t.reuniao / t.qualificacao), fechado: t.fechamento };
+  let anterior = null, gargalo = null;
+  const etapas = ETAPAS.map(e => {
+    const n = grupo.filter(l => alcancou(l, e)).length, esperada = esperadas[e] ?? null, taxa = anterior == null ? null : divide(n, anterior);
+    // só acusa gargalo com pelo menos 2 passagens esperadas e queda maior que a variação do acaso
+    const previsto = (anterior || 0) * (esperada || 0);
+    if (previsto >= 2 && n < previsto - Math.sqrt(previsto * (1 - esperada))) {
+      const razao = taxa / esperada;
+      if (!gargalo || razao < gargalo.razao) gargalo = { etapa: e, nome: NOMES_ETAPAS[e], razao, taxa, esperada, de: anterior, passaram: n };
+    }
+    anterior = n;
+    return { id: e, nome: NOMES_ETAPAS[e], quantidade: n, taxa, esperada, do_total: divide(n, grupo.length), movimento: b.dados.leads.filter(l => alcancou(l, e) && l.marcos[e] >= ini && l.marcos[e] <= fim).length };
+  });
+  return { etapas, gargalo, total: grupo.length, amostra_pequena: grupo.length * t.validos < 2 };
+}
+const semanaDe = d => { const ini = somarDias(d, -diaSemana(d)); return [ini, somarDias(ini, 6)]; };
+const mesDe = d => { const ini = d.slice(0, 8) + '01'; return [ini, somarDias(somarDias(ini, 32).slice(0, 8) + '01', -1)]; };
+function periodos(b, tipo, quantos) {
+  const r = [];
+  for (let d = hoje(); r.length < quantos;) {
+    const [ini, fim] = tipo === 'semana' ? semanaDe(d) : mesDe(d);
+    r.push({ ...funil(b, ini, fim), rotulo: tipo === 'semana' ? `${br(ini).slice(0, 5)} a ${br(fim).slice(0, 5)}` : br(ini).slice(3) });
+    d = somarDias(ini, -1);
+  }
+  return r;
+}
+
+/* ---------- plano ---------- */
+function prever(leads, t) {
+  const respostas = leads * t.resposta, reunioes = respostas * t.reuniao;
+  return { leads, respostas, reunioes, fechamentos: reunioes * t.fechamento, fechamentos_otimista: reunioes * t.fechamento_otimista };
+}
+function plano(b) {
+  const m = b.config.metas, t = b.config.taxas, h = hoje();
+  const periodo = ([ini, fim], meta) => {
+    const conta = campo => b.dados.leads.filter(l => l[campo] && l[campo] >= ini && l[campo] <= fim).length;
+    const cadastrados = conta('criado_em'), prontos = conta('mensagens_em');
+    const minutos = Math.max(0, meta - cadastrados) * m.min_extracao + Math.max(0, meta - prontos) * m.min_mensagens;
+    const dias = uteisEntre(somarDias(h > ini ? h : ini, -1), fim, b.config);
+    return { inicio: ini, fim, meta, cadastrados, prontos, horas_restantes: minutos / 60, dias_uteis: dias, horas_disponiveis: dias * m.horas_dia, previsao_meta: prever(meta, t), previsao_atual: prever(cadastrados, t) };
+  };
+  return { semana: periodo(semanaDe(h), m.leads_semana), mes: periodo(mesDe(h), m.leads_mes), horas_semana_cheia: m.leads_semana * (m.min_extracao + m.min_mensagens) / 60, taxas_reais: taxasReais(b) };
+}
+function usarTaxasReais(b) {
+  const r = taxasReais(b), t = b.config.taxas, trocadas = [];
+  if (!r.amostra_ok) throw new Erro(`Ainda é cedo: ${r.contatados} contatados de ${b.config.regras.amostra_taxas_reais} necessários.`);
+  for (const k of ['resposta', 'reuniao', 'fechamento']) if (r[k]) { t[k] = Math.round(r[k] * 1e4) / 1e4; trocadas.push(k); }
+  if (!trocadas.length) throw new Erro('Ainda não há taxa real maior que zero para usar.');
+  t.fechamento_otimista = Math.max(t.fechamento_otimista, t.fechamento);
+  t.qualificacao = Math.max(t.qualificacao, t.reuniao);
+  return 'Taxas trocadas pelas reais: ' + trocadas.join(', ') + '.';
+}
+
+/* ---------- configuração e biblioteca ---------- */
+function lerNumero(v, nome, min, max, inteiro = false) {
+  const n = Number(String(v ?? '').trim().replace(',', '.') || NaN);
+  if (Number.isNaN(n)) throw new Erro(`${nome}: digite um número.`);
+  if (n < min || n > max) throw new Erro(`${nome}: use um valor entre ${min} e ${max}.`);
+  return inteiro ? Math.trunc(n) : n;
+}
+function salvarMetas(b, p) {
+  for (const [secao, min, max] of [['metas', 0, 1e6], ['taxas', 0.001, 1], ['regras', 1, 1000]]) {
+    for (const [k, v] of Object.entries(p[secao] || {})) {
+      if (!(k in b.config[secao])) throw new Erro('Configuração desconhecida: ' + k);
+      b.config[secao][k] = lerNumero(v, k.replace(/_/g, ' '), min, max, secao === 'regras' || k.startsWith('leads_') || k === 'clientes_desejados');
+    }
+  }
+  if (b.config.taxas.reuniao > b.config.taxas.qualificacao) throw new Erro('Qualificados precisa ser igual ou maior que reuniões, porque vem antes no funil.');
+  return 'Plano salvo.';
+}
+function salvarFeriados(b, lista) {
+  b.config.feriados_extras = [...new Set(lista.map(x => lerData(x, 'data do feriado')))].sort();
+  return 'Feriados salvos. Valem para as próximas datas calculadas.';
+}
+function idLivre(nome, usados) {
+  const raiz = simplificar(nome).replace(/ /g, '_') || 'novo';
+  let id = raiz;
+  for (let n = 2; usados.includes(id); n++) id = `${raiz}_${n}`;
+  return id;
+}
+function salvarSequencia(b, s) {
+  const nome = String(s.nome ?? '').trim();
+  let ultimo = 0;
+  if (!nome) throw new Erro('Dê um nome para a sequência.');
+  const passos = (s.passos || []).map(p => {
+    acharTipo(b, p.tipo);
+    exigirCanal(b, p.canal);
+    const dia = lerNumero(p.dia, 'Dia', 1, 365, true);
+    if (dia <= ultimo) throw new Erro('Os dias precisam estar em ordem crescente.');
+    ultimo = dia;
+    return { dia, tipo: p.tipo, canal: p.canal };
+  });
+  if (!passos.length) throw new Erro('A sequência precisa de pelo menos um toque.');
+  if (s.id) Object.assign(acharSequencia(b, s.id), { nome, passos });
+  else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos });
+  return 'Sequência salva. Vale para leads novos; os atuais não mudam.';
+}
+function salvarTipo(b, t) {
+  const nome = String(t.nome ?? '').trim();
+  if (!nome) throw new Erro('Dê um nome para o tipo de mensagem.');
+  const novo = { nome, objetivo: String(t.objetivo ?? '').trim(), como: String(t.como ?? '').trim(), exemplos: (t.exemplos || []).map(e => String(e).trim()).filter(Boolean) };
+  if (t.id) Object.assign(acharTipo(b, t.id), novo);
+  else b.biblioteca.tipos.push({ id: idLivre(nome, b.biblioteca.tipos.map(x => x.id)), ...novo });
+  return `Tipo "${nome}" salvo.`;
+}
+
+/* ---------- backup ---------- */
+const exportar = b => ({ app: 'prospeccao', formato: 1, exportado_em: agora(), config: b.config, biblioteca: b.biblioteca, dados: b.dados });
+function lerBackup(texto) {
+  let x;
+  try { x = JSON.parse(texto); } catch { throw new Erro('Este não é um backup da ferramenta.'); }
+  const leads = x?.dados?.leads, vistos = new Set();
+  if (x?.app !== 'prospeccao' || x.formato !== 1 || !Array.isArray(leads) || !x.config?.metas || !x.config?.taxas || !x.config?.regras
+    || !Array.isArray(x.config.sequencias) || !Array.isArray(x.biblioteca?.tipos) || !Array.isArray(x.biblioteca?.checklist)) throw new Erro('Este não é um backup da ferramenta.');
+  if ([x.config.metas, x.config.taxas, x.config.regras].some(s => Object.values(s).some(v => typeof v !== 'number'))
+    || [...x.config.sequencias, ...x.biblioteca.tipos].some(s => !/^[a-z0-9_]+$/.test(s?.id))) throw new Erro('O backup está danificado. Nada foi alterado.');
+  let maior = 0;
+  for (const l of leads) {
+    if (!/^L\d+$/.test(l?.id) || vistos.has(l.id) || typeof l.empresa !== 'string' || !l.marcos || !Array.isArray(l.toques) || !Array.isArray(l.historico)
+      || !ETAPAS.includes(l.etapa) || !(l.prioridade in PESO)) throw new Erro('O backup está danificado. Nada foi alterado.');
+    const dataOk = d => d == null || /^\d{4}-\d{2}-\d{2}$/.test(d);
+    if (l.toques.some(t => !Number.isInteger(t.numero) || !Number.isInteger(t.dia) || !dataOk(t.data) || !dataOk(t.enviado_em))
+      || (l.reuniao?.quando && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(l.reuniao.quando))) throw new Erro('O backup está danificado. Nada foi alterado.');
+    vistos.add(l.id);
+    maior = Math.max(maior, +l.id.slice(1));
+  }
+  return { config: x.config, biblioteca: x.biblioteca, dados: { versao: 1, proximo_id: Math.max(maior + 1, Number(x.dados.proximo_id) || 1), leads } };
+}
+
+/* ---------- visão geral para a tela ---------- */
+function montarEstado(b, versao) {
+  const h = hoje();
+  return {
+    versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
+    leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: telefone(l.whatsapp) })),
+    agenda: { hoje: agenda(b, h), amanha: agenda(b, somarDias(h, 1)) },
+    funil: { semanas: periodos(b, 'semana', 8), meses: periodos(b, 'mes', 6), tudo: funil(b) }, plano: plano(b),
+  };
+}
+
+/* ---------- pedidos ao Claude: servem para a conexão direta e para copiar e colar ---------- */
+const TEXTO = { type: 'string' };
+const objeto = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
+const AVALIACAO = { type: 'array', items: objeto({ n: { type: 'integer' }, ok: { type: 'boolean' }, obs: TEXTO }) };
+const regrasMensagem = b => `Você ajuda ${b.config.perfil.nome} (${b.config.perfil.marca}, ${b.config.perfil.assinatura}), que cuida de anúncios no Google e no Instagram para negócios locais, a prospectar por WhatsApp e Instagram. Escreva em português do Brasil.
+
+Regras das mensagens:
+- Curtas e diretas, com no máximo ${b.config.regras.limite_palavras} palavras.
+- Dizer o nome e o que faz. Terminar com uma pergunta sobre o negócio do lead.
+- Nunca inventar número, estatística, cliente, resultado ou observação. Use só o que está nos dados do lead. Se um modelo pedir um dado que não existe, escreva sem ele e não deixe lacuna.
+- Nunca citar clientes atendidos nem casos. A autoridade vem de uma observação concreta.
+- Só escolher o tipo "simulacao" se os dados do lead trouxerem os números da conta.
+- Sem jargão (lead, ROAS, CTR, funil, pixel).
+- Variar a abertura, a estrutura e a pergunta.
+
+Checklist obrigatório. Responda às 8 perguntas para cada mensagem, com n, ok e obs (motivo curto). ok é true quando a mensagem passa:
+${b.biblioteca.checklist.map(q => `${q.n}. ${q.pergunta} (passa se a resposta for "${q.passa}")`).join('\n')}`;
+const fichaLead = l => Object.fromEntries(['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'google_nota', 'google_avaliacoes', 'site', 'instagram', 'contexto', 'gancho'].filter(c => l[c] != null && l[c] !== '').map(c => [c, l[c]]));
+const PEDIDOS = {
+  lead: (b, { texto }) => ({
+    sistema: 'Você organiza anotações soltas sobre um negócio local em campos. Escreva em português do Brasil. Não invente nada: o que não foi dito fica como texto vazio ou null. O campo gancho é uma sugestão sua, de uma frase, para abrir a conversa sobre anúncios, baseada em um fato das anotações. O campo contexto guarda as observações que não cabem nos outros campos.',
+    pedido: `Anotações:\n${texto}`,
+    esquema: objeto({ ...Object.fromEntries(['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'contexto', 'gancho'].map(c => [c, TEXTO])), google_nota: { type: ['number', 'null'] }, google_avaliacoes: { type: ['integer', 'null'] } }),
+  }),
+  toques: (b, { lead }) => {
+    const l = acharLead(b, lead), fila = pendentes(l);
+    if (!fila.length) throw new Erro('Este lead não tem toques pendentes.');
+    const usadas = b.dados.leads.filter(x => x.id !== l.id).flatMap(x => x.toques).filter(t => t.mensagem).slice(-8).map(t => t.mensagem.split(/\s+/).slice(0, 14).join(' '));
+    return {
+      sistema: regrasMensagem(b) + `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1)}`,
+      pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. No toque do tipo dado_nicho você pode trocar para simulacao; nos outros, mantenha o tipo.
+
+Dados do lead:\n${JSON.stringify(fichaLead(l), null, 1)}
+
+Toques:\n${JSON.stringify(fila.map(t => ({ numero: t.numero, tipo: t.tipo, canal: t.canal, data: t.data })))}
+
+Já enviadas a este lead:\n${JSON.stringify(l.toques.filter(t => t.status === 'enviado').map(t => t.mensagem))}
+
+Conversa até aqui:\n${JSON.stringify(l.historico.filter(e => e.tipo === 'feedback').map(e => [e.data, FEEDBACKS[e.valor], e.nota || '']))}
+
+Aberturas já usadas com outros leads (não repita):\n${JSON.stringify(usadas)}`,
+      esquema: objeto({ toques: { type: 'array', items: objeto({ numero: { type: 'integer' }, tipo: TEXTO, mensagem: TEXTO, avaliacao: AVALIACAO }) } }),
+    };
+  },
+  avaliar: (b, { texto }) => ({
+    sistema: regrasMensagem(b),
+    pedido: `Avalie esta mensagem com as 8 perguntas, diga o que corrigir e escreva uma versão corrigida. Se faltar um dado para corrigir, não invente.\n\nMensagem:\n${texto}`,
+    esquema: objeto({ avaliacao: AVALIACAO, corrigir: TEXTO, versao_corrigida: TEXTO }),
+  }),
+};
+const pedidoParaCopiar = p => `${p.sistema}\n\n${p.pedido}\n\nResponda somente com um JSON, sem nenhum texto antes ou depois, neste formato (JSON Schema):\n${JSON.stringify(p.esquema)}`;
+function lerResposta(texto) {
+  const s = String(texto ?? ''), a = s.indexOf('{'), z = s.lastIndexOf('}');
+  try { if (a >= 0 && z > a) return JSON.parse(s.slice(a, z + 1)); } catch { /* cai no erro abaixo */ }
+  throw new Erro('Não entendi a resposta. Copie a resposta inteira do Claude, do primeiro { até o último }.');
+}
+
+return {
+  hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
+  reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
+  marcarValido, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarFeriados,
+  salvarSequencia, salvarTipo, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+};
+})();
+</script>
+<script id="tela-js">
+'use strict';
+/* TELA: desenho, cliques, gravação no navegador e conexão com o Claude. */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (v, casas = 1) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas });
+const pct = v => v == null ? '–' : num(v * 100) + '%';
+const reais = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+const dia = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : 'sem data';
+const diaLongo = iso => new Date(iso + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+const vazio = t => `<p class="vazio">${t}</p>`;
+
+const ABAS = { hoje: 'Hoje', amanha: 'Amanhã', novo: 'Novo lead', leads: 'Leads', funil: 'Funil', plano: 'Plano', avaliar: 'Avaliar', mensagens: 'Mensagens', cadencia: 'Cadência', ajustes: 'Ajustes' };
+let E = null; // estado vindo do servidor
+let aba = ABAS[location.hash.slice(1)] ? location.hash.slice(1) : 'hoje';
+let fichaId = null, reuniaoDe = null, repetido = false, avaliacao = null;
+let editandoSeq = false; // linhas da cadência ainda não salvas
+const filtro = { busca: '', etapa: '', situacao: 'ativo' };
+const verFunil = { tipo: 'semanas', indice: 0 };
+
+/* ---------- gravação: tudo fica no IndexedDB deste navegador ---------- */
+let banco = null;
+function abrirBanco() {
+  banco ??= new Promise((ok, falha) => {
+    const p = indexedDB.open('prospeccao', 1);
+    p.onupgradeneeded = () => p.result.createObjectStore('base');
+    p.onsuccess = () => ok(p.result);
+    p.onerror = () => { banco = null; falha(new Error('Este navegador não deixou guardar os dados. Saia da janela anônima ou use o Chrome.')); };
+  });
+  return banco;
+}
+/* Lê, altera e grava em uma transação só. Se der erro no meio, nada muda. Vale também com duas abas abertas. */
+async function transacao(alterar, gravar) {
+  const db = await abrirBanco();
+  return new Promise((ok, falha) => {
+    const tx = db.transaction('base', gravar ? 'readwrite' : 'readonly'), loja = tx.objectStore('base');
+    let r, erro;
+    const lidos = loja.get('tudo'), versao = loja.get('versao');
+    versao.onsuccess = () => {
+      try {
+        const caixa = { base: lidos.result || N.baseNova(), versao: versao.result || 0 };
+        r = alterar(caixa);
+        if (gravar) { loja.put(caixa.base, 'tudo'); loja.put(caixa.versao + 1, 'versao'); }
+      } catch (e) { erro = e; tx.abort(); }
+    };
+    tx.oncomplete = () => ok(r);
+    tx.onabort = () => falha(erro || new Error('Não consegui gravar. O espaço do navegador pode ter acabado. Faça um backup em Ajustes.'));
+  });
+}
+const CONSULTAS = {
+  estado: c => N.montarEstado(c.base, N.hoje() + '-' + c.versao),
+  versao: c => ({ versao: N.hoje() + '-' + c.versao }),
+  interpretar: (c, p) => N.interpretarTexto(p.texto),
+  avaliar: (c, p) => ({ ...N.checar(p.texto, c.base.config), parecidas: N.parecidas(c.base, p.texto).slice(0, 3) }),
+  exportar: c => N.exportar(c.base),
+  pedido: (c, p) => N.PEDIDOS[p.tipo](c.base, p),
+};
+const GRAVACOES = {
+  novo_lead: (b, p) => { const l = N.novoLead(b, p.campos, p.forcar); return { mensagem: `${l.empresa}: cadastro salvo.`, lead: l.id }; },
+  editar_lead: (b, p) => N.editarLead(b, p.lead, p.campos),
+  apagar_lead: (b, p) => N.apagarLead(b, p.lead),
+  marcar_valido: (b, p) => N.marcarValido(b, p.lead, p.valor),
+  feedback: (b, p) => N.registrarFeedback(b, p.lead, p.tipo, p.nota, p.data, p.reuniao),
+  desfazer: (b, p) => N.desfazer(b, p.lead),
+  enviado: (b, p) => N.marcarEnviado(b, p.lead, p.numero, p.data),
+  agendado: (b, p) => N.marcarAgendado(b, p.lead, p.numero, p.valor),
+  confirmar_cancelamento: (b, p) => N.confirmarCancelamento(b, p.lead),
+  trocar_canal: (b, p) => N.trocarCanal(b, p.lead, p.canal),
+  salvar_mensagens: (b, p) => N.salvarMensagens(b, p.lead, p.mensagens, p.exigir),
+  adicionar_toque: (b, p) => N.adicionarToque(b, p.lead, p.tipo, p.canal, p.dia),
+  primeiro_contato: (b, p) => N.definirPrimeiroContato(b, p.lead, p.data),
+  reprogramar: (b, p) => N.reprogramar(b, p.lead, p.data),
+  iniciar_sequencia: (b, p) => N.iniciarSequencia(b, p.lead, p.sequencia, p.data),
+  concluir_lembrete: (b, p) => N.concluirLembrete(b, p.lead),
+  salvar_metas: (b, p) => N.salvarMetas(b, p),
+  usar_taxas_reais: b => N.usarTaxasReais(b),
+  salvar_feriados: (b, p) => N.salvarFeriados(b, p.feriados),
+  salvar_sequencia: (b, p) => N.salvarSequencia(b, p.sequencia),
+  salvar_tipo: (b, p) => N.salvarTipo(b, p.tipo),
+  restaurar: (b, p) => { Object.assign(b, N.lerBackup(p.texto)); return `Backup restaurado: ${b.dados.leads.length} leads.`; },
+};
+let fila = Promise.resolve();
+function pedir(rota, corpo = {}) {
+  const tarefa = fila.then(() => CONSULTAS[rota] ? transacao(c => CONSULTAS[rota](c, corpo), false)
+    : transacao(c => { const r = GRAVACOES[rota](c.base, corpo); return typeof r === 'string' ? { mensagem: r } : r; }, true));
+  fila = tarefa.catch(() => {});
+  return tarefa;
+}
+const guardado = { // preferências pequenas, fora do backup
+  ler: k => { try { return localStorage.getItem('prospeccao.' + k) || ''; } catch { return ''; } },
+  gravar: (k, v) => { try { if (v) localStorage.setItem('prospeccao.' + k, v); else localStorage.removeItem('prospeccao.' + k); } catch { /* sem armazenamento */ } },
+};
+
+/* ---------- Claude: direto, com a chave, ou por copiar e colar ---------- */
+const MODELO = 'claude-opus-5-5';
+let pensando = '', pedidoAtual = null;
+async function chamarClaude(p) {
+  let r;
+  try {
+    r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-api-key': guardado.ler('chave'), 'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify({
+        model: MODELO, max_tokens: 16000, fallbacks: 'default', system: p.sistema, messages: [{ role: 'user', content: p.pedido }],
+        output_config: { effort: 'medium', format: { type: 'json_schema', schema: p.esquema } },
+      }),
+    });
+  } catch { throw new Error('Não consegui falar com o Claude. Confira a internet.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const motivo = d.error?.message || '';
+    if (r.status === 401) throw new Error('O Claude não aceitou a chave. Confira em Ajustes.');
+    if (/credit balance/i.test(motivo)) throw new Error('A conta da chave está sem crédito. Coloque crédito no Claude Console.');
+    if (r.status === 429) throw new Error('Muitos pedidos seguidos. Espere um minuto e tente de novo.');
+    if (r.status >= 500) throw new Error('O Claude está fora do ar ou sobrecarregado. Tente de novo em instantes.');
+    throw new Error(`O Claude recusou o pedido (${r.status}). ${motivo}`);
+  }
+  if (d.stop_reason === 'refusal') throw new Error('O Claude não quis responder a este pedido. Mude o texto e tente de novo.');
+  if (d.stop_reason === 'max_tokens') throw new Error('A resposta veio cortada. Tente de novo.');
+  return N.lerResposta(d.content.filter(x => x.type === 'text').map(x => x.text).join(''));
+}
+async function usarResposta(p, r) {
+  if (p.tipo === 'lead') {
+    if (aba !== 'novo') irPara('novo');
+    preencherLead(r);
+    avisar('Organizado pelo Claude. Confira os campos antes de salvar.');
+  } else if (p.tipo === 'toques') {
+    if (!Array.isArray(r.toques)) throw new Error('A resposta não trouxe as mensagens. Peça de novo.');
+    const s = await pedir('salvar_mensagens', { lead: p.lead, mensagens: r.toques, exigir: true });
+    $$(`#ficha [data-toque=mensagem]`).forEach(limparSujo);
+    await carregar();
+    avisar(s.mensagem);
+    s.avisos.forEach(a => avisar(a, true));
+  } else {
+    if (!Array.isArray(r.avaliacao) || r.avaliacao.length !== 8) throw new Error('A resposta não trouxe as 8 perguntas. Peça de novo.');
+    const auto = await pedir('avaliar', { texto: p.texto });
+    const respostas = auto.respostas.map(a => { const x = r.avaliacao.find(y => y.n === a.n); return a.ok === false || !x ? a : { n: a.n, ok: !!x.ok, obs: String(x.obs ?? '') }; });
+    avaliacao = { ...auto, respostas, corrigir: String(r.corrigir ?? ''), versao: String(r.versao_corrigida ?? '') };
+    if ($('#av-resultado')) $('#av-resultado').innerHTML = resultadoAvaliar();
+  }
+}
+async function pedirClaude(p) {
+  if (pensando) return avisar('O Claude ainda está respondendo ao pedido anterior.', true);
+  try {
+    const pedido = await pedir('pedido', p);
+    if (!guardado.ler('chave')) {
+      pedidoAtual = p;
+      $('#claude').innerHTML = `<div class="pilha"><h2>Pedir ao Claude</h2>
+        <p>1. Copie o pedido e cole em uma conversa no Claude.</p>
+        <div class="linha"><button class="forte" data-a="copiarpedido">Copiar pedido</button><a class="botao" target="_blank" rel="noreferrer" href="https://claude.ai/new">Abrir o Claude</a></div>
+        <p>2. Copie a resposta inteira e cole aqui.</p>
+        <label>Resposta do Claude<textarea id="cl-resposta" rows="6"></textarea></label>
+        <div class="linha"><button class="forte" data-a="usarresposta">Usar resposta</button><button class="texto" data-a="fecharclaude">Cancelar</button></div>
+        <p class="suave pequeno">Para pular essas etapas, conecte uma chave em Ajustes.</p></div>`;
+      $('#claude').dataset.pedido = N.pedidoParaCopiar(pedido);
+      $('#claude').showModal();
+      return;
+    }
+    pensando = p.tipo;
+    document.body.classList.add('pensando');
+    $('#espera').textContent = 'O Claude está trabalhando nisso. Pode levar um minuto.';
+    await usarResposta(p, await chamarClaude(pedido));
+  } catch (e) { avisar(e.message, true); }
+  finally { pensando = ''; document.body.classList.remove('pensando'); $('#espera').textContent = ''; }
+}
+
+function avisar(texto, erro = false) {
+  const d = document.createElement('div');
+  d.textContent = texto;
+  if (erro) d.className = 'erro';
+  // com um diálogo aberto, o aviso precisa estar dentro dele para aparecer por cima
+  ($('#claude[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  $('#avisos').append(d);
+  while ($('#avisos').children.length > 3) $('#avisos').firstChild.remove();
+  setTimeout(() => d.remove(), Math.max(4000, texto.length * 75));
+}
+async function carregar() { E = await pedir('estado'); desenhar(); }
+async function agir(rota, corpo, limpar) {
+  try {
+    const r = await pedir(rota, corpo);
+    if (limpar) limparSujo(limpar);
+    await carregar();
+    avisar(r.mensagem);
+    (r.avisos || []).forEach(a => avisar(a, true));
+    return r;
+  } catch (e) { avisar(e.message, true); return null; }
+}
+
+/* ---------- desenho: preserva o que está sendo digitado ---------- */
+const limparSujo = r => [r, ...$$('[data-sujo]', r)].forEach(e => delete e.dataset.sujo);
+function pintar(alvo, html) {
+  const sujos = $$('[data-sujo][id]', alvo).map(e => [e.id, e.value]);
+  const abertos = $$('details[open][id]', alvo).map(e => e.id);
+  const foco = alvo.contains(document.activeElement) ? document.activeElement : null;
+  const pos = foco && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
+  const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos);
+  if (dentro) document.body.append(avisos);
+  alvo.innerHTML = html;
+  if (dentro && alvo.open) alvo.append(avisos);
+  for (const [id, v] of sujos) {
+    const e = document.getElementById(id);
+    if (e) { e.value = v; e.dataset.sujo = 1; }
+  }
+  for (const id of abertos) { const e = document.getElementById(id); if (e) e.open = true; }
+  const novo = foco?.id && document.getElementById(foco.id);
+  if (novo) {
+    novo.focus({ preventScroll: true });
+    if (pos && pos[0] != null) try { novo.setSelectionRange(...pos); } catch { /* tipo sem seleção */ }
+  }
+  alvo.scrollTop = rolagem;
+}
+function desenhar() {
+  if (!E) return;
+  const n = { hoje: E.agenda.hoje.toques.length, amanha: E.agenda.amanha.toques.length };
+  $('#abas').innerHTML = Object.entries(ABAS).map(([k, v]) =>
+    `<button data-a="aba" data-v="${k}" ${k === aba ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
+  pintar($('#tela'), TELAS[aba]());
+  if (aba === 'plano') calcular();
+  const l = fichaId && lead(fichaId), f = $('#ficha');
+  if (l) {
+    pintar(f, ficha(l));
+    if (!f.open) { f.showModal(); f.scrollTop = 0; }
+  } else if (f.open) f.close();
+}
+const lead = id => E.leads.find(l => l.id === id);
+const tipoNome = id => E.biblioteca.tipos.find(t => t.id === id)?.nome || id;
+const opcoes = (lista, atual) => lista.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(atual) ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const opTipos = a => opcoes(E.biblioteca.tipos.map(t => [t.id, t.nome]), a);
+const opCanais = a => opcoes(E.config.canais.map(c => [c, c]), a);
+
+/* ---------- peças ---------- */
+function abrirCanal(t) {
+  if (t.canal === 'WhatsApp' && t.whatsapp) return `<a class="botao" target="_blank" rel="noreferrer" href="https://wa.me/${esc(t.whatsapp)}">Abrir WhatsApp</a>`;
+  if (t.canal === 'Instagram' && t.instagram) return `<a class="botao" target="_blank" rel="noreferrer" href="https://www.instagram.com/${encodeURIComponent(t.instagram)}/">Abrir Instagram</a>`;
+  return '';
+}
+const botoesFeedback = id => `<div class="linha">${Object.entries(E.feedbacks).map(([k, v]) =>
+  `<button data-a="feedback" data-lead="${id}" data-v="${k}">${v}</button>`).join('')}</div>`;
+const htmlDicas = (l, comNome) => l.dicas.map((d, i) => comNome && !d.acao ? '' : `<div class="dica">
+  <span>${comNome ? `<button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button> ` : ''}${esc(d.texto)}</span>
+  ${d.acao ? `<button data-a="dica" data-lead="${l.id}" data-v="${i}">${esc(d.rotulo)}</button>` : ''}</div>`).join('');
+const botaoAgendado = (t, attr) => `<button data-a="agendado" ${attr} data-v="${t.agendado ? 0 : 1}" aria-pressed="${t.agendado}">${t.agendado ? 'Desmarcar agendado' : 'Já agendei no app'}</button>`;
+
+function cartaoToque(t, ehHoje) {
+  const attr = `data-lead="${t.lead}" data-n="${t.numero}"`;
+  return `<article class="painel toque">
+    <div class="linha entre">
+      <div class="linha"><button class="nome" data-a="ficha" data-lead="${t.lead}">${esc(t.empresa)}</button><span class="suave">${esc(t.decisor)}</span></div>
+      <div class="linha">
+        ${t.prioridade !== 'normal' ? `<span class="etiqueta ${t.prioridade === 'alta' ? 'ouro' : ''}">Prioridade ${t.prioridade}</span>` : ''}
+        ${t.atrasado ? `<span class="etiqueta ruim">Atrasado desde ${dia(t.data)}</span>` : ''}
+        ${t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : ''}
+      </div>
+    </div>
+    <p class="suave">Toque ${t.numero} por <strong>${esc(t.canal)}</strong>: ${esc(t.nome_tipo)}</p>
+    ${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : `<div class="linha"><span>Sem mensagem ainda.</span><button data-a="claudetoques" data-lead="${t.lead}">Escrever com o Claude</button></div>`}
+    <div class="linha">
+      ${t.mensagem ? `<button data-a="copiar" ${attr}>Copiar mensagem</button>` : ''}
+      ${abrirCanal(t)}
+      ${ehHoje ? `<button class="forte" data-a="enviado" ${attr}>Enviado</button>` : ''}
+      ${t.mensagem ? botaoAgendado(t, attr) : ''}
+    </div>
+    <details id="fb-${t.lead}-${t.numero}"><summary>Registrar feedback</summary>${botoesFeedback(t.lead)}</details>
+  </article>`;
+}
+function avisoBackup() {
+  const ultimo = guardado.ler('backup');
+  if (!E.leads.length || (ultimo && ultimo >= N.somarDias(E.hoje, -7))) return '';
+  return `<section class="painel linha entre"><span>${ultimo ? `Seu último backup foi em ${dia(ultimo)}.` : 'Você ainda não fez backup.'} Seus leads ficam só neste navegador.</span><button data-a="baixar">Fazer backup</button></section>`;
+}
+function telaAgenda(qual) {
+  const a = E.agenda[qual], ehHoje = qual === 'hoje', s = E.plano.semana;
+  const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
+  const semMsg = E.leads.filter(l => l.valido !== false && l.toques.some(t => t.status === 'pendente' && !t.mensagem)).length;
+  const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao)).slice(0, 10);
+  const cartao = (n, t) => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p></div>`;
+  return `<div class="cab"><div><h1>${ABAS[qual]}</h1><p>${diaLongo(a.data)}</p></div></div>${ehHoje ? avisoBackup() : ''}
+  ${ehHoje ? `<section class="grade">${cartao(a.toques.length, 'toques para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana')}${cartao(semMsg, 'leads sem mensagem')}</section>` : ''}
+  ${a.reunioes.length ? `<section><h2>Reuniões</h2>${a.reunioes.map(r => `<div class="painel"><strong>${r.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${r.lead}">${esc(r.empresa)}</button> ${esc(r.decisor)}</div>`).join('')}</section>` : ''}
+  ${a.lembretes.length ? `<section><h2>Falar de novo</h2>${a.lembretes.map(r => `<div class="painel linha entre"><span><button class="texto" data-a="ficha" data-lead="${r.lead}">${esc(r.empresa)}</button> ${esc(r.motivo)}</span><button data-a="lembrete" data-lead="${r.lead}">Concluir</button></div>`).join('')}</section>` : ''}
+  <section><h2>Toques</h2>${a.toques.map(t => cartaoToque(t, ehHoje)).join('') || vazio(E.leads.length ? 'Nenhum toque programado para este dia.' : 'Nenhum lead ainda. Comece pela aba Novo lead.')}</section>
+  ${ehHoje && comAcao.length ? `<section><h2>Dicas</h2><div class="painel">${comAcao.map(l => htmlDicas(l, true)).join('')}</div></section>` : ''}`;
+}
+
+/* ---------- novo lead ---------- */
+const CAMPOS = [['empresa', 'Empresa'], ['nicho', 'Nicho'], ['bairro', 'Bairro'], ['cidade', 'Cidade'], ['decisor', 'Dono ou decisor'],
+  ['whatsapp', 'WhatsApp ou telefone'], ['instagram', 'Instagram'], ['site', 'Site'], ['google_nota', 'Nota no Google'],
+  ['google_avaliacoes', 'Avaliações no Google'], ['maps', 'Link do Maps']];
+const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replace('.', ',') : v;
+function camposLead(l, pre) {
+  return `<div class="campos">
+    ${CAMPOS.map(([c, r]) => `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
+    <label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>
+    <label class="largo">Gancho da abordagem<textarea id="${pre}-gancho" name="gancho">${esc(l.gancho)}</textarea></label></div>`;
+}
+const telaNovo = () => `<div class="cab"><div><h1>Novo lead</h1><p>Dite com Win+H ou cole o que tiver. Depois confira os campos.</p></div></div>
+  <div class="painel pilha">
+    <label>Texto livre<textarea id="livre" rows="4" placeholder="Clínica X, Boa Viagem, dono Dr. Marcos, 4.8 com 300 avaliações, posta pouco, não anuncia"></textarea></label>
+    <div class="linha"><button class="forte" data-a="claudelead">Organizar com o Claude</button><button data-a="organizar">Organizar sem IA</button></div>
+  </div>
+  <form class="painel pilha" data-f="novo">${camposLead({}, 'n')}
+    <div class="campos">
+      <label>Data do 1º contato<input type="date" id="n-primeiro_contato" name="primeiro_contato"></label>
+      <label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label>
+    </div>
+    <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
+  </form>`;
+
+/* ---------- leads ---------- */
+const SITUACOES = { ativo: 'Ativo', adiado: 'Falar depois', sem_interesse: 'Sem interesse', perdido: 'Perdido', fechado: 'Fechado' };
+const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const PESO = { alta: 0, normal: 1, baixa: 2 };
+function linhasLeads() {
+  const b = semAcento(filtro.busca);
+  const naSituacao = x => !filtro.situacao || (filtro.situacao === 'invalido' ? x.valido === false : x.situacao === filtro.situacao && x.valido !== false);
+  const l = E.leads
+    .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x)
+      && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b))
+    .sort((x, y) => PESO[x.prioridade] - PESO[y.prioridade] || y.id.localeCompare(x.id));
+  if (!l.length) return vazio('Nenhum lead com esse filtro.');
+  return `<table><thead><tr><th>Lead</th><th>Etapa</th><th>Próximo toque</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
+    const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
+    return `<tr>
+      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="suave pequeno">${esc([x.nicho, x.bairro || x.cidade].filter(Boolean).join(', ')) || x.id}</div></td>
+      <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div></td>
+      <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
+      <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
+  }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
+}
+const telaLeads = () => `<div class="cab"><h1>Leads</h1><button class="forte" data-a="aba" data-v="novo">Novo lead</button></div>
+  <div class="campos" style="margin-bottom:14px">
+    <label>Buscar<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, nicho, bairro"></label>
+    <label>Etapa<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
+  </div><div class="rolar painel" id="linhas">${linhasLeads()}</div>`;
+
+/* ---------- ficha ---------- */
+function linkSeguro(u) {
+  if (!u) return '';
+  try {
+    const x = new URL(/^https?:\/\//i.test(u) ? u : 'https://' + u);
+    return /^https?:$/.test(x.protocol) ? x.href : '';
+  } catch { return ''; }
+}
+function seloToque(t) {
+  let selo = '';
+  if (t.mensagem && !t.avaliacao) selo = '<span class="etiqueta">Não avaliada</span>';
+  if (t.mensagem && t.avaliacao) {
+    const ok = t.avaliacao.respostas.filter(r => r.ok).length;
+    selo = `<span class="etiqueta ${ok === 8 ? 'bom' : 'ruim'}">Checklist ${ok} de 8</span>`;
+  }
+  return selo + (t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : '');
+}
+function toqueFicha(l, t) {
+  const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`;
+  if (t.status !== 'pendente') {
+    const enviado = t.status === 'enviado';
+    return `<div class="painel toque"><div class="linha entre"><h3>Toque ${t.numero}: ${esc(tipoNome(t.tipo))}</h3>
+      <span class="etiqueta ${enviado ? 'bom' : ''}">${enviado ? `Enviado em ${dia(t.enviado_em)} por ${esc(t.canal)}` : 'Cancelado'}</span></div>
+      ${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : ''}</div>`;
+  }
+  const reprovas = (t.avaliacao?.respostas || []).filter(r => !r.ok);
+  return `<div class="painel toque">
+    <div class="linha entre"><h3>Toque ${t.numero} (D${t.dia})</h3><div class="linha" id="selo-${k}">${seloToque(t)}</div></div>
+    <div class="campos">
+      <label>Tipo<select id="tt-${k}" data-toque="tipo" ${attr}>${opTipos(t.tipo)}</select></label>
+      <label>Canal<select id="tc-${k}" data-toque="canal" ${attr}>${opCanais(t.canal)}</select></label>
+      <label>Data<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
+    </div>
+    <label>Mensagem<textarea id="tm-${k}" rows="4" data-toque="mensagem" ${attr}>${esc(t.mensagem)}</textarea></label>
+    ${reprovas.length ? `<p class="pequeno">Corrigir: ${reprovas.map(r => `${r.n}. ${esc(r.obs || E.biblioteca.checklist[r.n - 1].pergunta)}`).join(' ')}</p>` : ''}
+    <div class="linha"><button data-a="copiar" ${attr}>Copiar</button><button data-a="enviado" ${attr}>Enviado</button>${botaoAgendado(t, attr)}</div>
+  </div>`;
+}
+function textoEvento(e) {
+  switch (e.tipo) {
+    case 'cadastro': return 'Cadastrado';
+    case 'mensagens': return 'Mensagens escritas';
+    case 'edicao': return 'Dados editados';
+    case 'lembrete': return 'Lembrete concluído';
+    case 'canal': return 'Próximos toques por ' + e.valor;
+    case 'feedback': return E.feedbacks[e.valor] + (e.reuniao ? ` para ${dia(e.reuniao)} às ${e.reuniao.slice(11)}` : '');
+    case 'toque_enviado': return `Toque ${e.toque} enviado por ${e.canal}: ${tipoNome(e.tipo_mensagem)}`;
+    case 'sequencia': return 'Sequência iniciada: ' + (E.config.sequencias.find(s => s.id === e.valor)?.nome || e.valor);
+    case 'agenda': return `${e.valor === 'primeiro_contato' ? '1º contato marcado para' : 'Toques reprogramados a partir de'} ${dia(e.nota)}`;
+    case 'validade': return 'Contato ' + { valido: 'válido', invalido: 'inválido', nao_conferido: 'não conferido' }[e.valor];
+    default: return e.tipo;
+  }
+}
+function ficha(l) {
+  const pend = l.toques.filter(t => t.status === 'pendente');
+  const jaEnviou = l.toques.some(t => t.status === 'enviado') || l.sequencia !== 'padrao';
+  const ultimoDia = Math.max(0, ...l.toques.filter(t => t.sequencia === l.sequencia && t.status !== 'cancelado').map(t => t.dia));
+  const links = [[l.telefone && 'https://wa.me/' + l.telefone, 'WhatsApp'],
+    [l.instagram && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
+    [linkSeguro(l.site), 'Site'], [linkSeguro(l.maps), 'Maps']]
+    .filter(x => x[0]).map(([u, t]) => `<a target="_blank" rel="noreferrer" href="${esc(u)}">${t}</a>`).join(' ');
+  const r = l.reuniao;
+  return `<div class="linha entre"><div><h1>${esc(l.empresa)}</h1><p class="suave">${esc([l.decisor, l.nicho, l.bairro, l.cidade].filter(Boolean).join(', '))}</p></div><button data-a="fechar">Fechar</button></div>
+  <div class="linha" style="margin-top:12px">
+    <span class="etiqueta ouro">${E.etapas[l.etapa]}</span><span class="etiqueta">${SITUACOES[l.situacao]}</span>
+    ${l.prioridade !== 'normal' ? `<span class="etiqueta">Prioridade ${l.prioridade}</span>` : ''}
+    ${l.google_nota != null ? `<span class="etiqueta">Google ${num(l.google_nota)}${l.google_avaliacoes != null ? ` (${num(l.google_avaliacoes)})` : ''}</span>` : ''}
+    ${r?.quando && r.status === 'marcada' ? `<span class="etiqueta ouro">Reunião ${dia(r.quando)} às ${r.quando.slice(11)}</span>` : ''} ${links}
+  </div>
+  <p class="aviso-espera" style="margin-top:12px">O Claude está escrevendo as mensagens. Pode levar um minuto.</p>
+  ${l.gancho ? `<p style="margin-top:12px"><span class="suave">Gancho:</span> ${esc(l.gancho)}</p>` : ''}
+  ${l.dicas.length ? `<section><h2>Dicas</h2><div class="painel">${htmlDicas(l)}</div></section>` : ''}
+  <section class="pilha"><h2>Feedback</h2>
+    <div class="campos">
+      <label>Observação (opcional)<input id="fb-nota" autocomplete="off"></label>
+      <label>Data do registro<input type="date" id="fb-data" value="${E.hoje}" max="${E.hoje}"></label>
+    </div>
+    ${botoesFeedback(l.id)}
+    <div class="linha"><span class="suave">O contato funciona?</span>
+      ${[[true, 'Válido'], [false, 'Inválido']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}
+      ${l.pode_desfazer ? `<button class="texto" data-a="desfazer" data-lead="${l.id}">Desfazer: ${esc(l.pode_desfazer.toLowerCase())}</button>` : ''}
+    </div>
+  </section>
+  <section class="pilha"><div class="linha entre"><h2>Toques</h2>${pend.length ? `<button data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
+    ${pend.length ? `<div class="linha" style="align-items:end">
+      <label>${jaEnviou ? 'Reprogramar a partir de' : 'Data do 1º contato'}<input type="date" id="inicio" value="${pend[0].data || E.hoje}"></label>
+      <button data-a="inicio" data-lead="${l.id}" data-v="${jaEnviou ? 'reprogramar' : 'primeiro_contato'}">Calcular datas</button>
+      ${pend.some(t => t.mensagem && !t.agendado) ? `<button data-a="agendado" data-lead="${l.id}" data-n="todos" data-v="1">Já agendei todos no app</button>` : ''}</div>` : ''}
+    ${l.toques.map(t => toqueFicha(l, t)).join('')}
+    <details id="mais-toque"><summary>Adicionar toque ou trocar de sequência</summary>
+      <div class="campos">
+        <label>Tipo<select id="nt-tipo">${opTipos('reaquecimento')}</select></label>
+        <label>Canal<select id="nt-canal">${opCanais('WhatsApp')}</select></label>
+        <label>Dia útil<input id="nt-dia" type="number" min="1" value="${ultimoDia + 2}"></label>
+        <button data-a="maistoque" data-lead="${l.id}">Adicionar toque</button>
+      </div>
+      <div class="campos">
+        <label>Sequência<select id="nova-seq">${opcoes(E.config.sequencias.map(s => [s.id, s.nome]), 'esfriou')}</select></label>
+        <button data-a="sequencia" data-lead="${l.id}">Iniciar hoje</button>
+      </div>
+    </details>
+  </section>
+  <section><details id="dados-lead"><summary>Dados do lead</summary>
+    <form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
+      <label>Prioridade<select id="e-prioridade" name="prioridade">${opcoes([['alta', 'Alta'], ['normal', 'Normal'], ['baixa', 'Baixa']], l.prioridade)}</select></label>
+      ${l.texto_original ? `<p class="suave pequeno">Texto original: ${esc(l.texto_original)}</p>` : ''}
+      <div class="linha entre"><button class="forte">Salvar dados</button><button type="button" class="perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div>
+    </form></details></section>
+  <section><h2>Histórico</h2><ul class="historico">${[...l.historico].reverse().map(e => `<li><time>${dia(e.data)}</time><span>${esc(textoEvento(e))}${e.nota && e.tipo !== 'agenda' ? `<br><span class="suave">${esc(e.nota)}</span>` : ''}</span></li>`).join('')}</ul></section>`;
+}
+
+/* ---------- funil ---------- */
+function telaFunil() {
+  const lista = verFunil.tipo === 'tudo' ? null : E.funil[verFunil.tipo];
+  const f = lista ? lista[verFunil.indice] : E.funil.tudo, g = f.gargalo;
+  const explica = g ? `${g.passaram} de ${g.de} passaram (${pct(g.taxa)}). O esperado era ${pct(g.esperada)}.`
+    : f.amostra_pequena ? 'Ainda há poucos leads neste período para apontar um gargalo.'
+      : 'Nenhuma etapa está claramente abaixo do esperado.';
+  return `<div class="cab"><div><h1>Funil</h1><p>Dos leads cadastrados no período, quantos já chegaram a cada etapa.</p></div>
+    <div class="linha">
+      ${[['semanas', 'Semana'], ['meses', 'Mês'], ['tudo', 'Tudo']].map(([k, t]) => `<button data-a="periodo" data-v="${k}" aria-pressed="${verFunil.tipo === k}">${t}</button>`).join('')}
+      ${lista ? `<select id="p-indice" aria-label="Período" style="width:auto;margin:0">${opcoes(lista.map((x, i) => [i, x.rotulo]), verFunil.indice)}</select>` : ''}
+    </div></div>
+  <section class="painel"><h2>${g ? `Gargalo: ${g.nome}` : 'Sem gargalo identificado'}</h2><p class="suave">${explica}</p></section>
+  <section class="painel rolar"><table class="funil">
+    <thead><tr><th>Etapa</th><th></th><th class="num">Leads</th><th class="num">Conversão</th><th class="num">Esperada</th>${lista ? '<th class="num">Aconteceu no período</th>' : ''}</tr></thead>
+    <tbody>${f.etapas.map(e => `<tr title="${e.nome}: ${e.quantidade} leads, ${pct(e.do_total)} dos cadastrados">
+      <td>${e.nome}</td><td><div class="trilho"><i style="width:${(e.do_total || 0) * 100}%"></i></div></td>
+      <td class="num">${e.quantidade}</td><td class="num">${e.esperada == null ? '' : pct(e.taxa)}</td>
+      <td class="num suave">${e.esperada == null ? '' : pct(e.esperada)}</td>${lista ? `<td class="num suave">${e.movimento}</td>` : ''}</tr>`).join('')}</tbody></table></section>
+  ${lista ? `<section><h2>${verFunil.tipo === 'semanas' ? 'Últimas semanas' : 'Últimos meses'}</h2><div class="painel rolar"><table>
+    <thead><tr><th>Período</th>${Object.values(E.etapas).map(n => `<th class="num">${n}</th>`).join('')}</tr></thead>
+    <tbody>${lista.map(x => `<tr><td>${x.rotulo}</td>${x.etapas.map(e => `<td class="num">${e.quantidade}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>` : ''}`;
+}
+
+/* ---------- plano ---------- */
+const METAS = [['leads_semana', 'Leads por semana'], ['leads_mes', 'Leads por mês'], ['ticket', 'Ticket mensal (R$)'],
+  ['min_extracao', 'Minutos de extração por lead'], ['min_mensagens', 'Minutos de mensagens por lead'], ['horas_dia', 'Horas disponíveis por dia']];
+const TAXAS = [['resposta', 'Contatados que respondem (%)'], ['reuniao', 'Respostas que viram reunião (%)'], ['fechamento', 'Reuniões que fecham (%)'],
+  ['fechamento_otimista', 'Reuniões que fecham, otimista (%)'], ['validos', 'Extraídos que são válidos (%)'],
+  ['contatados', 'Válidos que são contatados (%)'], ['qualificacao', 'Respostas que se qualificam (%)']];
+function progresso(titulo, p) {
+  const barra = (n, t) => `<p>${n} de ${p.meta} ${t}</p><div class="trilho fino"><i style="width:${p.meta ? Math.min(100, n / p.meta * 100) : 0}%"></i></div>`;
+  const falta = p.horas_restantes - p.horas_disponiveis;
+  return `<div class="painel"><h2>${titulo}</h2><p class="suave pequeno" style="margin-bottom:12px">${dia(p.inicio)} a ${dia(p.fim)}</p>
+    ${barra(p.cadastrados, 'leads cadastrados')}${barra(p.prontos, 'com mensagens escritas')}
+    <p>Restam <strong>${num(p.horas_restantes)} h</strong> de trabalho. Você tem ${num(p.horas_disponiveis)} h em ${p.dias_uteis} dias úteis${falta > 0 ? `, ou seja, ${num(falta)} h a menos que o necessário` : ''}.</p></div>`;
+}
+function telaPlano() {
+  const { semana: s, mes: m, taxas_reais: r } = E.plano, c = E.config, min = c.regras.amostra_taxas_reais;
+  const linha = (t, k, f = num) => `<tr><td>${t}</td>${[s.previsao_atual, s.previsao_meta, m.previsao_atual, m.previsao_meta].map(p => `<td class="num">${f(k(p))}</td>`).join('')}</tr>`;
+  const duasCasas = v => num(v, 2);
+  return `<div class="cab"><div><h1>Plano</h1><p>A meta semanal cheia pede ${num(E.plano.horas_semana_cheia)} h de trabalho manual.</p></div></div>
+  <section class="duas">${progresso('Esta semana', s)}${progresso('Este mês', m)}</section>
+  <section><h2>Previsão</h2><div class="painel rolar"><table>
+    <thead><tr><th></th><th class="num">Semana, até agora</th><th class="num">Semana, na meta</th><th class="num">Mês, até agora</th><th class="num">Mês, na meta</th></tr></thead>
+    <tbody>${linha('Leads', p => p.leads, v => num(v))}${linha('Respostas', p => p.respostas, v => num(v))}${linha('Reuniões', p => p.reunioes, duasCasas)}${linha('Fechamentos', p => p.fechamentos, duasCasas)}${linha('Fechamentos, otimista', p => p.fechamentos_otimista, duasCasas)}${linha('Receita mensal nova', p => p.fechamentos * c.metas.ticket, reais)}</tbody></table></div></section>
+  <section class="duas">
+    <div class="painel pilha"><h2>Quantos leads preciso?</h2><label>Clientes que quero fechar<input type="number" min="1" id="clientes" value="${c.metas.clientes_desejados}"></label><div id="conta"></div></div>
+    <div class="painel pilha"><h2>Taxas reais</h2><table><tbody>${[['Respondem', 'resposta'], ['Viram reunião', 'reuniao'], ['Fecham', 'fechamento']].map(([t, k]) => `<tr><td>${t}</td><td class="num">${pct(r[k])}</td><td class="num suave">estimativa ${pct(c.taxas[k])}</td></tr>`).join('')}</tbody></table>
+      ${r.amostra_ok ? '<button class="forte" data-a="taxasreais">Usar taxas reais</button>' : `<p class="suave">${r.contatados} de ${min} leads contatados. Com ${min}, dá para trocar as estimativas pelos seus números.</p>`}</div>
+  </section>
+  <section><h2>Premissas</h2><form class="painel pilha" data-f="metas"><div class="campos">
+    ${METAS.map(([k, t]) => `<label>${t}<input id="m-${k}" name="metas.${k}" inputmode="decimal" value="${String(c.metas[k]).replace('.', ',')}"></label>`).join('')}
+    ${TAXAS.map(([k, t]) => `<label>${t}<input id="x-${k}" name="taxas.${k}" inputmode="decimal" value="${num(c.taxas[k] * 100, 2)}"></label>`).join('')}
+    </div><button class="forte">Salvar premissas</button></form></section>`;
+}
+function calcular() {
+  const n = Math.max(1, Math.floor(+$('#clientes').value || 1)), t = E.config.taxas, m = E.config.metas;
+  const conta = f => {
+    const leads = Math.ceil(n / (t.resposta * t.reuniao * f) - 1e-9);
+    return `<td class="num">${num(leads)}</td><td class="num">${m.leads_semana ? num(leads / m.leads_semana) : '–'}</td><td class="num">${num(leads * (m.min_extracao + m.min_mensagens) / 60)} h</td>`;
+  };
+  $('#conta').innerHTML = `<table><thead><tr><th></th><th class="num">Leads</th><th class="num">Semanas</th><th class="num">Trabalho</th></tr></thead>
+    <tbody><tr><td>Conservador</td>${conta(t.fechamento)}</tr><tr><td>Otimista</td>${conta(t.fechamento_otimista)}</tr></tbody></table>
+    <p class="suave pequeno">${n} ${n > 1 ? 'clientes' : 'cliente'} = ${reais(n * m.ticket)} por mês. Conta leads contatados.</p>`;
+}
+
+/* ---------- avaliar, mensagens, cadência ---------- */
+const telaAvaliar = () => `<div class="cab"><div><h1>Avaliar mensagem</h1><p>Enquanto você escreve, a ferramenta confere o que é objetivo. O Claude avalia o resto e corrige.</p></div></div>
+  <div class="duas"><div class="painel pilha"><label>Mensagem<textarea id="av-texto" rows="9"></textarea></label><button class="forte" data-a="claudeavaliar">Avaliar com o Claude</button></div>
+  <div class="painel" id="av-resultado">${resultadoAvaliar()}</div></div>`;
+function resultadoAvaliar() {
+  return `<ul class="lista8">${E.biblioteca.checklist.map((q, i) => {
+    const x = avaliacao?.respostas[i];
+    const icone = !x ? '' : x.ok === true ? '✅' : x.ok === false ? '❌' : '•';
+    const obs = !x ? '' : x.obs || (x.ok === null ? `Você decide. Passa se a resposta for “${q.passa}”.` : '');
+    return `<li><span>${icone}</span><span>${q.n}. ${esc(q.pergunta)}${obs ? `<br><span class="suave pequeno">${esc(obs)}</span>` : ''}</span></li>`;
+  }).join('')}</ul>${avaliacao?.corrigir ? `<h3>O que corrigir</h3><p>${esc(avaliacao.corrigir)}</p>` : ''}${avaliacao?.versao ? `<h3 style="margin-top:14px">Versão corrigida</h3><p class="versao">${esc(avaliacao.versao)}</p><button data-a="copiarversao">Copiar versão</button>` : ''}${(avaliacao?.parecidas || []).map(p => `<p>${Math.round(p.grau * 100)}% igual ao toque ${p.toque} de ${esc(p.empresa)}. Varie o texto.</p>`).join('')}`;
+}
+function formTipo(t) {
+  const k = 'tp-' + (t.id || 'novo');
+  return `<form data-f="tipo" data-id="${t.id || ''}" class="pilha">
+    <label>Nome<input id="${k}-n" name="nome" required value="${esc(t.nome)}"></label>
+    <label>Objetivo<textarea id="${k}-o" name="objetivo">${esc(t.objetivo)}</textarea></label>
+    <label>Como escrever<textarea id="${k}-c" name="como" rows="4">${esc(t.como)}</textarea></label>
+    <label>Exemplos (separe com uma linha contendo só ---)<textarea id="${k}-e" name="exemplos" rows="6">${esc((t.exemplos || []).join('\n---\n'))}</textarea></label>
+    <button class="forte">Salvar tipo</button></form>`;
+}
+const telaMensagens = () => `<div class="cab"><div><h1>Tipos de mensagem</h1><p>O Claude segue estes modelos ao escrever os toques de cada lead.</p></div></div>
+  ${E.biblioteca.tipos.map(t => `<div class="painel pilha"><h2>${esc(t.nome)}</h2><p>${esc(t.objetivo)}</p><p class="suave">${esc(t.como)}</p><details id="tipo-${t.id}"><summary>Ver exemplos e editar</summary>${formTipo(t)}</details></div>`).join('')}
+  <div class="painel"><details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></div>`;
+
+const passo = p => `<div class="passo"><label>Dia útil<input type="number" min="1" name="dia" value="${p.dia}"></label><label>Tipo<select name="tipo">${opTipos(p.tipo)}</select></label><label>Canal<select name="canal">${opCanais(p.canal)}</select></label><button type="button" data-a="tirarpasso">Remover</button></div>`;
+const formSeq = s => `<form data-f="seq" data-id="${s.id || ''}" class="pilha">
+  <label>Nome<input name="nome" id="sq-${s.id || 'nova'}" required value="${esc(s.nome)}"></label>
+  <div class="passos">${s.passos.map(passo).join('')}</div>
+  <div class="linha"><button type="button" data-a="maispasso">Adicionar toque</button><button class="forte">Salvar sequência</button></div></form>`;
+const REGRAS = [['toques_sem_resposta_canal', 'Toques no WhatsApp para trocar de canal'], ['dias_lembrete', 'Dias para “falar depois”'],
+  ['dias_esfriou', 'Dias úteis para conversa esfriar'], ['limite_palavras', 'Limite de palavras por mensagem']];
+const telaCadencia = () => `<div class="cab"><div><h1>Cadência</h1><p>Mudanças valem para leads novos. Fins de semana e feriados são pulados.</p></div></div>
+  ${E.config.sequencias.map(s => `<div class="painel">${formSeq(s)}</div>`).join('')}
+  <div class="painel"><details id="seq-nova"><summary>Criar nova sequência</summary>${formSeq({ passos: [{ dia: 1, tipo: 'reaquecimento', canal: 'WhatsApp' }] })}</details></div>
+  <div class="painel"><form data-f="feriados" class="pilha"><h2>Feriados locais</h2>
+    <label>Uma data por linha, como 08/12/2027. Os nacionais já estão incluídos.<textarea id="feriados" name="feriados">${E.config.feriados_extras.map(d => d.split('-').reverse().join('/')).join('\n')}</textarea></label>
+    <button class="forte">Salvar feriados</button></form></div>
+  <div class="painel"><form data-f="regras" class="pilha"><h2>Regras das dicas</h2>
+    <div class="campos">${REGRAS.map(([k, t]) => `<label>${t}<input type="number" min="1" id="r-${k}" name="${k}" value="${E.config.regras[k]}"></label>`).join('')}</div>
+    <button class="forte">Salvar regras</button></form></div>`;
+
+let restaurar = null; // backup lido, esperando confirmação
+const telaAjustes = () => {
+  const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Backup dos seus dados e conexão com o Claude.</p></div></div>
+  <section class="duas">
+    <div class="painel pilha"><h2>Fazer backup</h2><p>Seus leads ficam só neste navegador, neste aparelho. Baixe o arquivo toda semana e guarde no Drive.</p>
+      <p class="suave">${ultimo ? `Último backup: ${dia(ultimo)}.` : 'Nenhum backup feito ainda.'} O arquivo tem os contatos dos leads. Não coloque no GitHub.</p>
+      <div class="linha"><button class="forte" data-a="baixar">Baixar meus dados</button><button data-a="copiardados">Copiar meus dados</button></div></div>
+    <div class="painel pilha"><h2>Restaurar backup</h2><label>Arquivo do backup<input type="file" id="bk-arquivo" accept=".json,application/json"></label>
+      <label>Ou cole os dados copiados<textarea id="bk-texto" rows="3"></textarea></label>
+      ${restaurar ? `<p>Este backup tem ${restaurar.leads} leads. Ele substitui os ${E.leads.length} leads que estão aqui agora.</p><div class="linha"><button class="forte" data-a="restaurarsim">Substituir pelos dados do backup</button><button data-a="restaurarnao">Cancelar</button></div>` : '<button data-a="restaurar">Ler backup</button>'}</div>
+  </section>
+  <section class="painel pilha"><h2>Conexão com o Claude</h2>
+    ${chave ? `<p>Conectado com a chave que termina em ${esc(chave.slice(-4))}. Os botões “com o Claude” respondem direto na página.</p><button data-a="desconectar">Desconectar</button>`
+      : `<p>Sem chave, os botões “com o Claude” usam copiar e colar, na sua conta normal do Claude. Com uma chave da API, a resposta aparece direto aqui.</p>
+      <form data-f="chave" class="pilha"><label>Chave da API<input type="password" id="chave" autocomplete="off" placeholder="sk-ant-…" required></label><div class="linha"><button class="forte">Conectar</button><a class="botao" target="_blank" rel="noreferrer" href="https://platform.claude.com/settings/keys">Criar uma chave</a></div></form>`}
+    <p class="suave">A chave é cobrada por uso, separada da assinatura do Claude. Ela fica só neste navegador e não entra no backup. Quando você usa o Claude, os dados daquele lead vão para a Anthropic.</p></section>`;
+};
+
+const TELAS = {
+  hoje: () => telaAgenda('hoje'), amanha: () => telaAgenda('amanha'), novo: telaNovo, leads: telaLeads, funil: telaFunil,
+  plano: telaPlano, avaliar: telaAvaliar, mensagens: telaMensagens, cadencia: telaCadencia, ajustes: telaAjustes,
+};
+
+/* ---------- ações ---------- */
+async function copiar(texto) {
+  let ok = true;
+  try { await navigator.clipboard.writeText(texto); }
+  catch { // navegadores que bloqueiam a área de transferência
+    const t = document.createElement('textarea');
+    t.value = texto;
+    ($('#claude[open]') || $('#ficha[open]') || document.body).append(t);
+    t.select();
+    ok = document.execCommand('copy');
+    t.remove();
+  }
+  avisar(ok ? 'Copiado.' : 'Não consegui copiar. Selecione o texto e use Ctrl+C.', !ok);
+  return ok;
+}
+function irPara(a) {
+  aba = a; repetido = false; restaurar = null; editandoSeq = false; avaliacao = null;
+  history.replaceState(null, '', '#' + a);
+  $('#tela').innerHTML = '';
+  desenhar();
+  scrollTo(0, 0);
+}
+function preencherLead(r) {
+  for (const [k, v] of Object.entries(r)) {
+    const e = document.getElementById('n-' + k);
+    if (e && v != null && v !== '') { e.value = valorCampo(k, v); e.dataset.sujo = 1; }
+  }
+}
+function baixarArquivo(nome, texto) {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([texto], { type: 'application/json' }));
+  a.href = url;
+  a.download = nome;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+async function lerParaRestaurar(texto) {
+  try { restaurar = { texto, leads: N.lerBackup(texto).dados.leads.length }; }
+  catch (e) { restaurar = null; avisar(e.message, true); }
+  desenhar();
+}
+async function salvarNovo(forcar) {
+  const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
+  campos.valido = { '': null, 1: true, 0: false }[campos.valido];
+  campos.texto_original = $('#livre').value;
+  try {
+    const r = await pedir('novo_lead', { campos, forcar });
+    $('#tela').innerHTML = '';
+    repetido = false;
+    $('#ficha').innerHTML = '';
+    fichaId = r.lead;
+    await carregar();
+    avisar(r.mensagem);
+  } catch (e) {
+    repetido = e.message.startsWith('Parece repetido');
+    $$('input,textarea,select', $('#tela')).forEach(x => { x.dataset.sujo = 1; });
+    desenhar();
+    avisar(e.message, true);
+  }
+}
+function feedback(id, tipo, reuniao) {
+  const corpo = { lead: id, tipo, reuniao };
+  if ($('#ficha').open) {
+    corpo.nota = $('#fb-nota').value;
+    corpo.data = $('#fb-data').value || null;
+    limparSujo($('#fb-nota'));
+    limparSujo($('#fb-data'));
+  }
+  return agir('feedback', corpo);
+}
+const ACOES = {
+  aba: d => irPara(d.v),
+  ficha: d => { fichaId = d.lead; $('#ficha').innerHTML = ''; desenhar(); },
+  fechar: () => $('#ficha').close(),
+  copiar: d => {
+    const campo = $('#ficha').open && document.getElementById(`tm-${d.lead}-${d.n}`);
+    copiar(campo ? campo.value : lead(d.lead).toques.find(t => t.numero === +d.n).mensagem);
+  },
+  enviado: d => agir('enviado', { lead: d.lead, numero: +d.n }),
+  agendado: d => agir('agendado', { lead: d.lead, numero: d.n, valor: d.v === '1' }),
+  feedback: d => {
+    if (d.v !== 'agendou') return feedback(d.lead, d.v);
+    reuniaoDe = d.lead;
+    $('#reuniao').innerHTML = `<form data-f="reuniao" class="pilha"><h2>Reunião com ${esc(lead(d.lead).empresa)}</h2>
+      <label>Dia e hora<input type="datetime-local" id="quando" name="quando" required></label>
+      <div class="linha"><button class="forte">Salvar</button><button type="button" data-a="semdata">Ainda sem data</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
+    $('#reuniao').showModal();
+  },
+  semdata: () => { $('#reuniao').close(); feedback(reuniaoDe, 'agendou'); },
+  cancelar: () => $('#reuniao').close(),
+  valido: d => agir('marcar_valido', { lead: d.lead, valor: d.v === 'true' }),
+  desfazer: d => agir('desfazer', { lead: d.lead }),
+  lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
+  dica: d => { const x = lead(d.lead).dicas[+d.v]; if (x.acao === 'claude_toques') pedirClaude({ tipo: 'toques', lead: d.lead }); else agir(x.acao, { lead: d.lead, ...x.params }); },
+  inicio: d => { const data = $('#inicio').value; limparSujo($('#inicio')); agir(d.v, { lead: d.lead, data }); },
+  maistoque: d => agir('adicionar_toque', { lead: d.lead, tipo: $('#nt-tipo').value, canal: $('#nt-canal').value, dia: $('#nt-dia').value }, $('#mais-toque')),
+  sequencia: d => agir('iniciar_sequencia', { lead: d.lead, sequencia: $('#nova-seq').value }, $('#mais-toque')),
+  apagar: async (d, b) => {
+    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.textContent = 'Apagar de vez? Clique de novo'; return; }
+    await agir('apagar_lead', { lead: d.lead });
+  },
+  organizar: async () => {
+    const texto = $('#livre').value.trim();
+    if (!texto) return avisar('Escreva ou dite alguma coisa primeiro.', true);
+    try {
+      preencherLead(await pedir('interpretar', { texto }));
+      avisar('Organizado. Confira os campos antes de salvar.');
+    } catch (e) { avisar(e.message, true); }
+  },
+  forcar: () => salvarNovo(true),
+  periodo: d => { verFunil.tipo = d.v; verFunil.indice = 0; desenhar(); },
+  taxasreais: () => agir('usar_taxas_reais', {}),
+  claudelead: () => {
+    const texto = $('#livre').value.trim();
+    if (texto) pedirClaude({ tipo: 'lead', texto }); else avisar('Escreva ou dite alguma coisa primeiro.', true);
+  },
+  claudetoques: d => pedirClaude({ tipo: 'toques', lead: d.lead }),
+  claudeavaliar: () => {
+    const texto = $('#av-texto').value.trim();
+    if (texto) pedirClaude({ tipo: 'avaliar', texto }); else avisar('Escreva a mensagem primeiro.', true);
+  },
+  copiarversao: () => copiar(avaliacao.versao),
+  copiarpedido: () => copiar($('#claude').dataset.pedido),
+  fecharclaude: () => $('#claude').close(),
+  usarresposta: async () => {
+    try { await usarResposta(pedidoAtual, N.lerResposta($('#cl-resposta').value)); $('#claude').close(); }
+    catch (e) { avisar(e.message, true); }
+  },
+  baixar: async () => {
+    baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, JSON.stringify(await pedir('exportar')));
+    guardado.gravar('backup', N.hoje());
+    desenhar();
+    avisar('Backup baixado. Se o arquivo não apareceu em Downloads, use “Copiar meus dados” em Ajustes.');
+  },
+  copiardados: async () => {
+    if (await copiar(JSON.stringify(await pedir('exportar')))) { guardado.gravar('backup', N.hoje()); desenhar(); avisar('Agora cole em um arquivo de texto no Drive.'); }
+  },
+  restaurar: () => $('#bk-texto').value.trim() ? lerParaRestaurar($('#bk-texto').value) : avisar('Escolha o arquivo ou cole os dados primeiro.', true),
+  restaurarnao: () => { restaurar = null; desenhar(); },
+  restaurarsim: async () => {
+    const { texto } = restaurar;
+    restaurar = null;
+    limparSujo($('#bk-texto'));
+    await agir('restaurar', { texto });
+  },
+  desconectar: () => { guardado.gravar('chave', ''); desenhar(); avisar('Claude desconectado. A chave foi apagada deste navegador.'); },
+  maispasso: (d, b) => {
+    const lista = $('.passos', b.closest('form')), dias = $$('[name=dia]', lista).map(x => +x.value);
+    lista.insertAdjacentHTML('beforeend', passo({ dia: Math.max(-1, ...dias) + 2, tipo: 'saida_honrosa', canal: 'WhatsApp' }));
+    editandoSeq = true;
+  },
+  tirarpasso: (d, b) => { b.closest('.passo').remove(); editandoSeq = true; },
+};
+const FORMS = {
+  chave: () => {
+    const v = $('#chave').value.trim();
+    if (!v.startsWith('sk-ant-')) return avisar('A chave começa com sk-ant-. Confira se copiou inteira.', true);
+    limparSujo($('#chave'));
+    guardado.gravar('chave', v);
+    desenhar();
+    avisar('Chave guardada neste navegador.');
+  },
+  novo: () => salvarNovo(false),
+  editar: f => agir('editar_lead', { lead: f.dataset.lead, campos: Object.fromEntries(new FormData(f)) }, f),
+  reuniao: f => { const q = new FormData(f).get('quando'); $('#reuniao').close(); feedback(reuniaoDe, 'agendou', q); },
+  metas: f => {
+    const c = { metas: {}, taxas: {} };
+    for (const [k, v] of new FormData(f)) {
+      const [secao, nome] = k.split('.'), x = Number(v.trim().replace(',', '.'));
+      if (!v.trim() || Number.isNaN(x)) return avisar('Preencha todas as premissas com números.', true);
+      c[secao][nome] = secao === 'taxas' ? x / 100 : x;
+    }
+    agir('salvar_metas', c, f);
+  },
+  regras: f => agir('salvar_metas', { regras: Object.fromEntries(new FormData(f)) }, f),
+  tipo: async f => {
+    const d = Object.fromEntries(new FormData(f)), id = f.dataset.id || null;
+    const r = await agir('salvar_tipo', { tipo: { ...d, id, exemplos: d.exemplos.split(/^\s*---\s*$/m) } }, f);
+    if (r && !id) irPara('mensagens');
+  },
+  seq: async f => {
+    const passos = $$('.passo', f).map(p => Object.fromEntries($$('[name]', p).map(x => [x.name, x.value])));
+    const r = await agir('salvar_sequencia', { sequencia: { id: f.dataset.id || null, nome: $('[name=nome]', f).value, passos } }, f);
+    if (r) editandoSeq = false;
+  },
+  feriados: f => {
+    const datas = new FormData(f).get('feriados').split(/\s+/).filter(Boolean)
+      .map(x => x.split('/').length === 3 ? x.split('/').reverse().map(p => p.padStart(2, '0')).join('-') : x);
+    agir('salvar_feriados', { feriados: datas }, f);
+  },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]');
+  if (b) ACOES[b.dataset.a](b.dataset, b);
+});
+document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f](e.target); });
+
+let espera;
+document.addEventListener('input', e => {
+  const x = e.target;
+  if (x.id && x.type !== 'file') x.dataset.sujo = 1;
+  if (x.closest('.passo')) editandoSeq = true;
+  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = linhasLeads(); }
+  if (x.id === 'clientes') calcular();
+  if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
+  if (x.id === 'av-texto') {
+    clearTimeout(espera);
+    espera = setTimeout(async () => {
+      try {
+        avaliacao = x.value.trim() ? await pedir('avaliar', { texto: x.value }) : null;
+        if ($('#av-resultado')) $('#av-resultado').innerHTML = resultadoAvaliar();
+      } catch (err) { avisar(err.message, true); }
+    }, 350);
+  }
+});
+document.addEventListener('change', async e => {
+  const x = e.target, campo = x.dataset.toque;
+  if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
+  if (x.id === 'clientes') {
+    try {
+      const { mensagem } = await pedir('salvar_metas', { metas: { clientes_desejados: x.value } });
+      delete x.dataset.sujo;
+      if (mensagem) E.config.metas.clientes_desejados = +x.value;
+    } catch (err) { avisar(err.message, true); }
+    return;
+  }
+  if (!campo || (campo === 'data' && !x.value)) return;
+  const corpo = { lead: x.dataset.lead, mensagens: [{ numero: +x.dataset.n, [campo]: x.value }] };
+  if (campo !== 'mensagem') return void agir('salvar_mensagens', corpo, x);
+  // salva sem redesenhar, para não perder o clique que tirou o foco do campo
+  try {
+    const valor = x.value, r = await pedir('salvar_mensagens', corpo);
+    if (x.value === valor) delete x.dataset.sujo;
+    const t = lead(x.dataset.lead).toques.find(y => y.numero === +x.dataset.n);
+    Object.assign(t, { mensagem: valor.trim(), avaliacao: null, agendado: false });
+    const selo = document.getElementById(`selo-${x.dataset.lead}-${x.dataset.n}`);
+    if (selo) selo.innerHTML = seloToque(t);
+    avisar('Mensagem salva.');
+    r.avisos.forEach(a => avisar(a, true));
+  } catch (err) { avisar(err.message, true); }
+});
+$('#ficha').addEventListener('close', () => {
+  fichaId = null;
+  document.body.append($('#avisos'));
+  $('#ficha').innerHTML = '';
+  desenhar();
+});
+for (const d of ['#reuniao', '#claude']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
+
+/* percebe mudanças feitas em outra aba e a virada do dia */
+setInterval(async () => {
+  if (document.hidden || !E || editandoSeq || document.activeElement?.matches('input,textarea,select')) return;
+  try {
+    const { versao } = await pedir('versao');
+    if (versao !== E.versao) await carregar();
+  } catch { /* tenta de novo na próxima volta */ }
+}, 3000);
+carregar().catch(e => { $('#tela').innerHTML = vazio(esc(e.message)); });
+navigator.storage?.persist?.(); // pede ao navegador para não apagar os dados sozinho
+</script>
+</body>
+</html>
