@@ -193,6 +193,24 @@ section.painel > h2, .painel > .linha > h2 { color: var(--texto); font-size: 17p
 .painel.destaque h3 { margin-top: 6px; font-size: 14px; }
 textarea[data-prompt] { font-size: 13.5px; line-height: 1.5; }
 details.painel > summary { font-size: 15px; }
+
+.pipeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(205px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: start; }
+.coluna { margin: 0; background: #e8edea; border-radius: 16px; padding: 12px; min-height: 220px; border: 2px dashed transparent; }
+.coluna.alvo { border-color: var(--verde); background: var(--verde-claro); }
+.coluna > h2 { margin: 0 0 10px; font-size: 14px; color: var(--texto); display: flex; justify-content: space-between; }
+.coluna > h2 span { color: var(--suave); font-weight: 600; }
+.coluna[data-coluna=fechado] { background: #dff0e7; }
+.coluna[data-coluna=perdido] { background: #efe9e7; }
+.coluna .soma { margin: -6px 0 10px; font-size: 13px; font-weight: 700; color: var(--verde); }
+.cartoes { display: grid; gap: 8px; }
+.cartao { background: #fff; border-radius: 12px; padding: 12px; box-shadow: var(--sombra); display: grid; gap: 8px; cursor: grab; }
+.cartao.arrastando { opacity: .5; }
+.cartao button.nome { font-size: 15px; }
+.cartao .linha { gap: 6px; font-size: 13px; }
+.cartao select.mover { margin: 0; padding: 5px 8px; font-size: 13px; border-radius: 9px; }
+.vazio-col { text-align: center; padding: 18px 0; }
+button.etiqueta { cursor: pointer; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; padding: 3px 11px; border-radius: 99px; }
+a.botao.insta { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
 </style>
 </head>
 <body>
@@ -902,6 +920,40 @@ function concluirLembrete(b, id) {
   return `Lembrete de ${l.empresa} concluído.`;
 }
 
+/* ---------- pipeline: mover entre etapas e registrar a venda ---------- */
+function marcarContatado(b, id) { // contato feito fora do app, sem toque registrado
+  const l = acharLead(b, id);
+  guardar(l, 'contatado');
+  l.valido = true;
+  marcarEtapa(l, 'contatado', hoje());
+  evento(l, 'etapa', 'contatado');
+  return `${l.empresa}: contatado.`;
+}
+function voltarEtapa(b, id, etapa) { // corrige a etapa: volta, ou tira de "perdido" e põe onde você soltou
+  const l = acharLead(b, id), alvo = ETAPAS.indexOf(etapa);
+  if (alvo < 0 || etapa === 'fechado') throw new Erro('Etapa desconhecida.');
+  guardar(l, `mudança para ${NOMES_ETAPAS[etapa]}`);
+  for (const e of ETAPAS.slice(alvo + 1)) delete l.marcos[e];
+  l.etapa = 'extraido';
+  marcarEtapa(l, etapa, hoje());
+  if (['perdido', 'sem_interesse', 'fechado'].includes(l.situacao)) l.situacao = 'ativo';
+  l.venda = null;
+  if (alvo < ETAPAS.indexOf('reuniao')) l.reuniao = null;
+  if (alvo >= ETAPAS.indexOf('valido')) l.valido = true;
+  evento(l, 'etapa', etapa);
+  return `${l.empresa}: movido para ${NOMES_ETAPAS[etapa]}.`;
+}
+function fecharVenda(b, id, p) {
+  const mensal = lerNumero(p.mensal, 'Valor mensal', 0, 1e7);
+  const implantacao = String(p.implantacao ?? '').trim() ? lerNumero(p.implantacao, 'Taxa de implantação', 0, 1e7) : 0;
+  const data = dataPassada(p.data);
+  let l = acharLead(b, id), msg;
+  if (l.situacao === 'fechado') { guardar(l, 'valor da venda'); msg = `${l.empresa}: valor atualizado.`; }
+  else { msg = registrarFeedback(b, id, 'fechou', p.nota, data); l = acharLead(b, id); }
+  l.venda = { mensal, implantacao, data };
+  return msg;
+}
+
 /* ---------- dicas ---------- */
 function dicas(b, l) {
   const r = [], cfg = b.config, fila = pendentes(l);
@@ -1258,7 +1310,7 @@ function lerResposta(texto) {
 return {
   hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
+  marcarValido, marcarContatado, voltarEtapa, fecharVenda, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
@@ -1288,7 +1340,7 @@ let E = null; // estado lido do banco
 const pedida = location.hash.slice(1);
 let aba = ABAS[pedida] ? pedida : ANTIGAS[pedida] || 'agenda';
 let fichaId = null, reuniaoDe = null, repetido = false;
-let novoAberto = false, diaSel = null, mesCal = null; // formulário de novo lead; dia e mês escolhidos no calendário
+let novoAberto = false, diaSel = null, mesCal = null, visao = null; // formulário de novo lead; dia e mês escolhidos no calendário
 const editandoSeq = false;
 const filtro = { busca: '', etapa: '', situacao: 'ativo', nicho: '' };
 const verFunil = { tipo: 'semanas', indice: 0 };
@@ -1335,6 +1387,9 @@ const GRAVACOES = {
   editar_lead: (b, p) => N.editarLead(b, p.lead, p.campos),
   apagar_lead: (b, p) => N.apagarLead(b, p.lead),
   marcar_valido: (b, p) => N.marcarValido(b, p.lead, p.valor),
+  marcar_contatado: (b, p) => N.marcarContatado(b, p.lead),
+  voltar_etapa: (b, p) => N.voltarEtapa(b, p.lead, p.etapa),
+  fechar_venda: (b, p) => N.fecharVenda(b, p.lead, p),
   feedback: (b, p) => N.registrarFeedback(b, p.lead, p.tipo, p.nota, p.data, p.reuniao),
   desfazer: (b, p) => N.desfazer(b, p.lead),
   enviado: (b, p) => N.marcarEnviado(b, p.lead, p.numero, p.data),
@@ -1578,6 +1633,7 @@ const htmlDicas = (l, comNome) => l.dicas.map((d, i) => comNome && !d.acao ? '' 
   <span>${comNome ? `<button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button> ` : ''}${esc(d.texto)}</span>
   ${d.acao ? `<button data-a="dica" data-lead="${l.id}" data-v="${i}">${esc(d.rotulo)}</button>` : ''}</div>`).join('');
 const botaoAgendado = (t, attr) => `<button data-a="agendado" ${attr} data-v="${t.agendado ? 0 : 1}" aria-pressed="${t.agendado}">${t.agendado ? 'Desmarcar agendado' : 'Já agendei no app'}</button>`;
+const linkInsta = l => tem(l.instagram) ? `<a class="botao insta" target="_blank" rel="noreferrer" href="https://www.instagram.com/${encodeURIComponent(l.instagram)}/" aria-label="Abrir o Instagram de ${esc(l.empresa)}">Instagram</a>` : '';
 const etiquetaNicho = l => l.nicho ? `<span class="etiqueta">${esc(l.nicho)}</span>` : '';
 
 function cartaoToque(t) {
@@ -1721,7 +1777,7 @@ function linhasLeads() {
   return `<table><thead><tr><th>Lead</th><th>Etapa</th><th>Próximo toque</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
-      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div></td>
+      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button><div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div>${linkInsta(x) ? `<div style="margin-top:8px">${linkInsta(x)}</div>` : ''}</td>
       <td>${E.etapas[x.etapa]}<div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Toque ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
@@ -1734,13 +1790,77 @@ function chipsNicho() {
     <button class="chip" data-a="nicho" data-v="" aria-pressed="${!filtro.nicho}">Todos</button>
     ${E.nichos.map(n => `<button class="chip" data-a="nicho" data-v="${esc(n)}" aria-pressed="${semAcento(filtro.nicho) === semAcento(n)}">${esc(n)}<span>${conta(n)}</span></button>`).join('')}</div>`;
 }
-const telaLeads = () => `<div class="cab"><div><h1>Leads</h1><p>${E.leads.length === 1 ? '1 lead cadastrado' : `${E.leads.length} leads cadastrados`}. A busca procura só nos seus leads.</p></div>${novoAberto ? '' : '<button class="forte" data-a="novo">+ Novo lead</button>'}</div>
+const reais0 = v => reais(v || 0);
+const colunaDe = l => ['perdido', 'sem_interesse'].includes(l.situacao) ? 'perdido' : l.etapa;
+const COLUNAS = () => [...Object.entries(E.etapas), ['perdido', 'Perdidos']];
+function cartaoPipeline(l, col) {
+  const prox = l.toques.find(t => t.status === 'pendente');
+  let info = '';
+  if (col === 'fechado') info = l.venda ? `<strong>${reais0(l.venda.mensal)}/mês</strong>${l.venda.implantacao ? ` <span class="suave">+ ${reais0(l.venda.implantacao)}</span>` : ''}` : `<button class="texto" data-a="venda" data-lead="${l.id}">Informar valor</button>`;
+  else if (col === 'perdido') info = `<span class="suave">${l.situacao === 'sem_interesse' ? 'Sem interesse' : 'Perdido'}</span>`;
+  else if (l.valido === false) info = '<span class="etiqueta ruim">Contato inválido</span>';
+  else if (l.reuniao?.status === 'marcada' && l.reuniao.quando) info = `<span class="etiqueta ouro">Reunião ${dia(l.reuniao.quando)} às ${l.reuniao.quando.slice(11)}</span>`;
+  else if (l.msg_pendente) info = '<span class="etiqueta ouro">Escrever mensagens</span>';
+  else if (l.sem_data) info = '<span class="etiqueta ouro">Definir data</span>';
+  else if (prox) info = `<span class="suave">Toque ${prox.numero} em ${dia(prox.data)}</span>`;
+  if (l.situacao === 'adiado') info += ' <span class="etiqueta">Falar depois</span>';
+  return `<article class="cartao" draggable="true" data-lead="${l.id}">
+    <button class="nome" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>
+    <div class="linha">${etiquetaNicho(l)}${info}</div>
+    ${linkInsta(l) ? `<div>${linkInsta(l)}</div>` : ''}
+    <label class="sr" for="mv-${l.id}">Mover ${esc(l.empresa)} para</label>
+    <select id="mv-${l.id}" class="mover" data-mover="${l.id}"><option value="">Mover para…</option>${COLUNAS().filter(([k]) => k !== col).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+  </article>`;
+}
+function pipeline() {
+  const b = semAcento(filtro.busca);
+  const leads = E.leads.filter(x => (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
+    && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b));
+  if (!E.leads.length) return vazio('Nenhum lead ainda. Clique em Novo lead.');
+  return `<p class="suave pequeno">Arraste o cartão para outra coluna, ou use “Mover para…”. Role para o lado para ver todas as colunas. Ao mover para Fechados, o app pede o valor. Errou? Abra a ficha e clique em Desfazer.</p>
+  <div class="pipeline">${COLUNAS().map(([k, n]) => {
+    const aqui = leads.filter(l => colunaDe(l) === k), soma = k === 'fechado' ? aqui.reduce((s, l) => s + (l.venda?.mensal || 0), 0) : 0;
+    return `<section class="coluna" data-coluna="${k}" aria-label="${n}"><h2>${n} <span>${aqui.length}</span></h2>${soma ? `<p class="soma">${reais0(soma)}/mês</p>` : ''}
+      <div class="cartoes">${aqui.map(l => cartaoPipeline(l, k)).join('') || '<p class="suave pequeno vazio-col">Solte um lead aqui</p>'}</div></section>`;
+  }).join('')}</div>`;
+}
+const conteudoLeads = () => visao === 'pipeline' ? pipeline() : linhasLeads();
+function telaLeads() {
+  visao ??= guardado.ler('visao') || 'lista';
+  return `<div class="cab"><div><h1>Leads</h1><p>${E.leads.length === 1 ? '1 lead cadastrado' : `${E.leads.length} leads cadastrados`}. A busca procura só nos seus leads.</p></div>
+    <div class="linha"><div class="linha" role="group" aria-label="Ver como">${[['lista', 'Lista'], ['pipeline', 'Pipeline']].map(([k, n]) => `<button data-a="visao" data-v="${k}" aria-pressed="${visao === k}">${n}</button>`).join('')}</div>${novoAberto ? '' : '<button class="forte" data-a="novo">+ Novo lead</button>'}</div></div>
   ${novoAberto ? blocoNovo() : ''}
   <div class="campos" style="margin-bottom:12px">
     <label>Buscar nos meus leads<input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor"></label>
-    <label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>
-  </div>${chipsNicho()}<div class="rolar painel" id="linhas">${linhasLeads()}</div>`;
+    ${visao === 'lista' ? `<label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
+    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido']], filtro.situacao)}</select></label>` : ''}
+  </div>${chipsNicho()}<div id="linhas" class="${visao === 'lista' ? 'rolar painel' : ''}">${conteudoLeads()}</div>`;
+}
+
+/* ---------- mover no pipeline ---------- */
+async function mover(id, destino) {
+  const l = lead(id), atual = colunaDe(l);
+  if (!l || !destino || destino === atual) return;
+  if (destino === 'fechado') return abrirVenda(id);
+  if (destino === 'perdido') return feedback(id, 'perdido');
+  const ETAPAS = Object.keys(E.etapas);
+  if (atual === 'perdido' || atual === 'fechado' || ETAPAS.indexOf(destino) < ETAPAS.indexOf(l.etapa)) return agir('voltar_etapa', { lead: id, etapa: destino });
+  if (destino === 'valido') return agir('marcar_valido', { lead: id, valor: true });
+  if (destino === 'contatado') return agir('marcar_contatado', { lead: id });
+  if (destino === 'respondeu' || destino === 'qualificado') return feedback(id, destino === 'respondeu' ? 'respondeu' : 'qualificado');
+  if (destino === 'reuniao') return ACOES.feedback({ lead: id, v: 'agendou' });
+}
+function abrirVenda(id) {
+  const l = lead(id), v = l.venda;
+  reuniaoDe = id;
+  $('#reuniao').innerHTML = `<form data-f="venda" class="pilha"><h2>Fechou com ${esc(l.empresa)}</h2>
+    <label>Quanto vai receber por mês (R$)<input id="vd-mensal" name="mensal" inputmode="decimal" required value="${v ? String(v.mensal).replace('.', ',') : ''}" placeholder="Ex.: 1200"></label>
+    <label>Taxa de implantação, se tiver (R$)<input id="vd-implantacao" name="implantacao" inputmode="decimal" value="${v?.implantacao ? String(v.implantacao).replace('.', ',') : ''}" placeholder="Cobrada uma vez só"></label>
+    <label>Data do fechamento<input type="date" id="vd-data" name="data" required value="${v?.data || E.hoje}" max="${E.hoje}"></label>
+    <div class="linha"><button class="forte">Salvar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
+  $('#reuniao').showModal();
+  $('#vd-mensal').focus();
+}
 
 /* ---------- ficha ---------- */
 function linkSeguro(u) {
@@ -1790,6 +1910,7 @@ function textoEvento(e) {
     case 'toque_enviado': return `Toque ${e.toque} enviado por ${e.canal}${e.tipo_mensagem ? ': ' + tipoNome(e.tipo_mensagem) : ''}`;
     case 'sequencia': return 'Sequência iniciada: ' + (E.config.sequencias.find(s => s.id === e.valor)?.nome || e.valor);
     case 'agenda': return `${e.valor === 'primeiro_contato' ? '1º contato marcado para' : 'Toques reprogramados a partir de'} ${dia(e.nota)}`;
+    case 'etapa': return 'Movido para ' + (E.etapas[e.valor] || e.valor);
     case 'validade': return 'Contato ' + { valido: 'válido', invalido: 'inválido', nao_conferido: 'não conferido' }[e.valor];
     default: return e.tipo;
   }
@@ -1807,6 +1928,7 @@ function ficha(l) {
   <div class="linha" style="margin-top:12px">
     <span class="etiqueta bom">${E.etapas[l.etapa]}</span><span class="etiqueta">${SITUACOES[l.situacao]}</span>
     ${l.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : l.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}
+    ${l.situacao === 'fechado' ? `<button class="etiqueta bom" data-a="venda" data-lead="${l.id}">${l.venda ? `Cliente: ${reais0(l.venda.mensal)}/mês${l.venda.implantacao ? ` + ${reais0(l.venda.implantacao)}` : ''} · editar` : 'Cliente: informar valor'}</button>` : ''}
     ${l.prioridade !== 'normal' ? `<span class="etiqueta">Prioridade ${l.prioridade}</span>` : ''}
     ${l.google_nota != null ? `<span class="etiqueta">Google ${num(l.google_nota)}${l.google_avaliacoes != null ? ` (${num(l.google_avaliacoes)})` : ''}</span>` : ''}
     ${r?.quando && r.status === 'marcada' ? `<span class="etiqueta ouro">Reunião ${dia(r.quando)} às ${r.quando.slice(11)}</span>` : ''} ${links}
@@ -1885,6 +2007,7 @@ function telaPainel() {
       ${lista ? `<select id="p-indice" aria-label="Período" style="width:auto;margin:0">${opcoes(lista.map((x, i) => [i, x.rotulo]), verFunil.indice)}</select>` : ''}
     </div></div>
   <section class="grade">${cartao(f.total, 'leads cadastrados')}${cartao(q('contatado'), 'contatados')}${cartao(pct(q('contatado') ? q('respondeu') / q('contatado') : null), 'taxa de resposta')}${cartao(q('reuniao'), 'reuniões')}${cartao(q('fechado'), 'clientes fechados')}</section>
+  ${vendas()}
   <section class="painel"><h2>${g ? `Gargalo: ${g.nome}` : 'Sem gargalo identificado'}</h2><p class="suave">${explica}</p></section>
   <section><h2>Funil</h2><div class="painel rolar"><table class="funil">
     <thead><tr><th>Etapa</th><th></th><th class="num">Leads</th><th class="num">Conversão</th><th class="num">Esperada</th>${lista ? '<th class="num">Aconteceu no período</th>' : ''}</tr></thead>
@@ -1910,6 +2033,20 @@ function telaPainel() {
     ${METAS.map(([k, t]) => `<label>${t}<input id="m-${k}" name="metas.${k}" inputmode="decimal" value="${String(c.metas[k]).replace('.', ',')}"></label>`).join('')}
     ${TAXAS.map(([k, t]) => `<label>${t}<input id="x-${k}" name="taxas.${k}" inputmode="decimal" value="${num(c.taxas[k] * 100, 2)}"></label>`).join('')}
     </div><button class="forte">Salvar metas e taxas</button></form></details></section>`;
+}
+function vendas() {
+  const clientes = E.leads.filter(l => l.situacao === 'fechado'), comValor = clientes.filter(l => l.venda);
+  const [ini, fim] = N.mesDe(E.hoje), doMes = comValor.filter(l => l.venda.data >= ini && l.venda.data <= fim);
+  const somaM = ls => ls.reduce((s, l) => s + l.venda.mensal, 0), somaI = ls => ls.reduce((s, l) => s + (l.venda.implantacao || 0), 0);
+  const meta = E.config.metas.clientes_desejados, cartao = (n, t) => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p></div>`;
+  const nomeMes = new Date(E.hoje + 'T12:00').toLocaleDateString('pt-BR', { month: 'long' });
+  return `<section><h2>Vendas</h2><div class="grade">
+    ${cartao(`${doMes.length} de ${meta}`, `clientes fechados em ${nomeMes}`)}${cartao(reais0(somaM(doMes)), `receita mensal nova em ${nomeMes}`)}${cartao(reais0(somaI(doMes)), `implantação em ${nomeMes}`)}
+    ${cartao(reais0(somaM(comValor)), `por mês, somando ${clientes.length === 1 ? 'o cliente' : `os ${clientes.length} clientes`}`)}${cartao(comValor.length ? reais0(somaM(comValor) / comValor.length) : '–', 'ticket médio real')}</div>
+    <div class="trilho fino" style="margin-top:12px"><i style="width:${meta ? Math.min(100, doMes.length / meta * 100) : 0}%"></i></div>
+    ${clientes.length ? `<div class="painel rolar"><table><thead><tr><th>Cliente</th><th>Fechou em</th><th class="num">Por mês</th><th class="num">Implantação</th></tr></thead><tbody>
+      ${clientes.sort((x, y) => (y.venda?.data || '').localeCompare(x.venda?.data || '')).map(l => `<tr><td><button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button></td><td>${l.venda ? dia(l.venda.data) : '–'}</td><td class="num">${l.venda ? reais0(l.venda.mensal) : `<button class="texto" data-a="venda" data-lead="${l.id}">Informar</button>`}</td><td class="num">${l.venda?.implantacao ? reais0(l.venda.implantacao) : '–'}</td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="suave">Quando você mover um lead para Fechados no pipeline, a venda aparece aqui.</p>'}</section>`;
 }
 function calcular() {
   const n = Math.max(1, Math.floor(+$('#clientes').value || 1)), t = E.config.taxas, m = E.config.metas;
@@ -2184,7 +2321,9 @@ const ACOES = {
     mesCal = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
     desenhar();
   },
-  nicho: d => { filtro.nicho = d.v; $('#linhas').innerHTML = linhasLeads(); $$('[data-a=nicho]').forEach(b => b.setAttribute('aria-pressed', semAcento(b.dataset.v) === semAcento(d.v))); },
+  visao: d => { visao = d.v; guardado.gravar('visao', d.v); $('#tela').innerHTML = ''; desenhar(); },
+  venda: d => abrirVenda(d.lead),
+  nicho: d => { filtro.nicho = d.v; $('#linhas').innerHTML = conteudoLeads(); $$('[data-a=nicho]').forEach(b => b.setAttribute('aria-pressed', semAcento(b.dataset.v) === semAcento(d.v))); },
   ficha: d => { fichaId = d.lead; $('#ficha').innerHTML = ''; desenhar(); },
   fechar: () => $('#ficha').close(),
   copiar: d => {
@@ -2194,6 +2333,7 @@ const ACOES = {
   enviado: d => agir('enviado', { lead: d.lead, numero: +d.n }),
   agendado: d => agir('agendado', { lead: d.lead, numero: d.n, valor: d.v === '1' }),
   feedback: d => {
+    if (d.v === 'fechou') return abrirVenda(d.lead);
     if (d.v !== 'agendou') return feedback(d.lead, d.v);
     reuniaoDe = d.lead;
     $('#reuniao').innerHTML = `<form data-f="reuniao" class="pilha"><h2>Reunião com ${esc(lead(d.lead).empresa)}</h2>
@@ -2273,6 +2413,11 @@ const FORMS = {
     if (nicho === null) return;
     agir('editar_lead', { lead: f.dataset.lead, campos: { ...campos, nicho } }, f);
   },
+  venda: f => {
+    const p = Object.fromEntries(new FormData(f));
+    $('#reuniao').close();
+    agir('fechar_venda', { lead: reuniaoDe, ...p });
+  },
   reuniao: f => { const q = new FormData(f).get('quando'); $('#reuniao').close(); feedback(reuniaoDe, 'agendou', q); },
   metas: f => {
     const c = { metas: {}, taxas: {} };
@@ -2303,12 +2448,13 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
-  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = linhasLeads(); }
+  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); }
   if (x.id === 'clientes') calcular();
   if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
 });
 document.addEventListener('change', async e => {
   const x = e.target, campo = x.dataset.toque;
+  if (x.dataset.mover) { const v = x.value; x.value = ''; return mover(x.dataset.mover, v); }
   if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
   if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
   if (x.id === 'clientes') {
@@ -2342,6 +2488,30 @@ $('#ficha').addEventListener('close', () => {
   carregar(); // a ficha pode ter mudado o que a agenda mostra
 });
 for (const d of ['#reuniao', '#claude', '#pergunta']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
+
+/* arrastar cartões no pipeline */
+document.addEventListener('dragstart', e => {
+  const c = e.target.closest?.('.cartao');
+  if (!c) return;
+  e.dataTransfer.setData('text/plain', c.dataset.lead);
+  e.dataTransfer.effectAllowed = 'move';
+  c.classList.add('arrastando');
+});
+document.addEventListener('dragend', e => { e.target.closest?.('.cartao')?.classList.remove('arrastando'); $$('.coluna.alvo').forEach(c => c.classList.remove('alvo')); });
+document.addEventListener('dragover', e => {
+  const col = e.target.closest?.('.coluna');
+  if (!col) return;
+  e.preventDefault();
+  $$('.coluna.alvo').forEach(c => c !== col && c.classList.remove('alvo'));
+  col.classList.add('alvo');
+});
+document.addEventListener('drop', e => {
+  const col = e.target.closest?.('.coluna');
+  if (!col) return;
+  e.preventDefault();
+  col.classList.remove('alvo');
+  mover(e.dataTransfer.getData('text/plain'), col.dataset.coluna);
+});
 
 /* percebe mudanças feitas em outra aba e a virada do dia */
 setInterval(async () => {
