@@ -214,19 +214,74 @@ button.etiqueta { cursor: pointer; border: 0; font: inherit; font-size: 12.5px; 
 a.botao.insta { font-size: 13px; padding: 5px 12px; border-radius: 99px; }
 .coluna .arquivar-todos { margin: -4px 0 10px; padding: 0; }
 
-.camadas { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 0; }
-.camada { display: flex; gap: 10px; align-items: stretch; background: #fff; border: 1px solid #e8ecea; border-radius: 18px; box-shadow: var(--sombra); padding: 14px; position: relative; cursor: grab; }
-.camada + .camada { margin-top: 26px; }
-.camada + .camada::before { content: "↓"; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); color: var(--suave); font-size: 16px; }
-.camada.alvo { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-claro); }
+.camadas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.trilha .camada { display: grid; grid-template-columns: 34px 1fr; gap: 14px; position: relative; padding-bottom: 14px; cursor: grab; }
+.trilha .camada:last-child { padding-bottom: 0; }
+.trilha:not(.soltos) .camada:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 2px; width: 2px; background: #cfe3d9; }
+.trilha .no { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--verde); background: #fff; border: 2px solid var(--verde); margin-top: 12px; position: relative; z-index: 1; }
+.trilha .no.entrada { background: var(--verde); color: #fff; border-style: solid; border-color: var(--verde); }
+.trilha.soltos .no { border-style: dashed; color: var(--suave); border-color: var(--borda); }
+.cartao-fluxo { display: flex; align-items: center; gap: 18px; background: #fff; border: 1px solid #e8ecea; border-radius: 16px; box-shadow: var(--sombra); padding: 10px 12px 10px 8px; }
+.camada.alvo .cartao-fluxo { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-claro); }
 .camada.arrastando { opacity: .5; }
-.camada .ordem { display: flex; flex-direction: column; gap: 6px; }
-.camada .ordem button { width: 36px; height: 36px; padding: 0; border-radius: 10px; }
-.camada .ordem button:disabled { opacity: .35; cursor: default; }
-.camada-corpo { flex: 1; display: grid; gap: 4px; text-align: left; border: 0; background: none; padding: 4px 6px; border-radius: 12px; }
+.camada-corpo { flex: 1; display: grid; gap: 3px; text-align: left; border: 0; background: none; padding: 6px 8px; border-radius: 12px; min-width: 0; }
 .camada-corpo:hover { background: var(--painel2); color: var(--texto); }
-.camada-corpo strong { font-size: 17px; }
-.camada .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--verde); color: #fff; font-size: 13px; font-weight: 700; }
+.camada-corpo strong { font-size: 16px; }
+.numeros { display: flex; gap: 18px; text-align: center; }
+.numeros b { display: block; font-size: 18px; line-height: 1.1; }
+.numeros span { font-size: 11px; color: var(--suave); }
+.acoes-fluxo { display: flex; align-items: center; gap: 6px; }
+.acoes-fluxo .ordem { display: flex; gap: 2px; }
+.acoes-fluxo .ordem button { width: 28px; height: 28px; padding: 0; border-radius: 8px; border: 0; background: none; color: var(--suave); }
+.acoes-fluxo .ordem button:hover:not(:disabled) { background: var(--painel2); color: var(--texto); }
+.acoes-fluxo .ordem button:disabled { opacity: .3; cursor: default; }
+button.mini { padding: 5px 12px; font-size: 13px; border-radius: 99px; display: inline-flex; align-items: center; gap: 4px; }
+.regra-fluxo { margin: 6px 4px 0; font-size: 12.5px; color: var(--suave); }
+.grupo-fluxos { background: linear-gradient(#fbfcfb, #f4f7f5); border: 1px solid #dfe7e3; border-radius: 22px; padding: 16px 18px 18px; margin: 0 0 22px; box-shadow: inset 0 1px 0 #fff, 0 2px 4px rgba(20,32,27,.04), 0 12px 28px rgba(20,32,27,.07); }
+.rotulo-grupo { margin: 0 0 12px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--verde); }
+.titulo-soltos { font-size: 16px; margin: 6px 0 8px; }
+.trilha.soltos { margin-bottom: 16px; }
+.trilha.soltos .camada { padding-bottom: 10px; }
+@media (max-width: 760px) { .cartao-fluxo { flex-wrap: wrap; } .numeros { order: 3; width: 100%; justify-content: space-around; } }
+
+@keyframes pulsar { 50% { opacity: .6; } }
+/* ficha: faixa de cima */
+.faixa-ficha { display: flex; align-items: center; justify-content: space-between; margin: -12px -8px 14px; padding: 0 0 10px 8px; border-bottom: 1px solid var(--linha); }
+.faixa-ficha > span { font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+.ic-ficha { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--suave); padding: 7px 10px; border-radius: 10px; font-size: 13.5px; font-weight: 600; transition: background .15s, color .15s; }
+.ic-ficha:hover { background: var(--verde-claro); color: var(--verde); }
+.ic-ficha.fechar-x { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
+.ic-ficha.fechar-x:hover { background: #fbe4df; color: #b3321a; }
+/* contato: selo */
+.selo-contato { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 14px; font-weight: 600; }
+.selo-contato i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.selo-contato.ok { background: var(--verde-claro); color: var(--verde); }
+.selo-contato.ruim { background: #fbe4df; color: #9a2f17; }
+/* setinha das dobras */
+details.dobra > summary { list-style: none; display: flex; align-items: center; gap: 10px; }
+details.dobra > summary::-webkit-details-marker { display: none; }
+details.dobra > summary::before { content: ""; width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--verde-claro) center / 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317694c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); transition: transform .2s; }
+details.dobra[open] > summary::before { transform: rotate(90deg); }
+/* dados: leitura */
+.leitura dl { margin: 6px 0 0; display: grid; }
+.leitura dl > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--linha); font-size: 14px; }
+.leitura dt { color: var(--suave); }
+.leitura dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .leitura dl > div { grid-template-columns: 1fr; gap: 2px; } }
+/* comentários: caixa de digitar + linha do tempo */
+.compositor { display: flex; align-items: center; gap: 4px; background: var(--campo); border: 1px solid var(--borda); border-radius: 26px; padding: 5px 5px 5px 16px; }
+.compositor:focus-within { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-claro); }
+.compositor textarea { flex: 1; border: 0; background: none; box-shadow: none; padding: 8px 0; margin: 0; resize: none; min-height: 22px; max-height: 160px; font-size: 14.5px; outline: none; field-sizing: content; }
+.compositor .ic { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--suave); flex: none; }
+.compositor .ic:hover { background: var(--painel2); color: var(--texto); }
+.compositor .ic.enviar { background: var(--verde); color: #fff; }
+.compositor .ic.enviar:hover { background: var(--verde2); color: #fff; }
+.compositor .ic.gravando-audio { background: #fbe4df; color: #b3321a; animation: pulsar 1.2s infinite; }
+.linha-tempo { list-style: none; margin: 4px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--linha); display: grid; gap: 14px; }
+.linha-tempo li { position: relative; display: grid; gap: 4px; }
+.linha-tempo li::before { content: ""; position: absolute; left: -24px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 3px var(--fundo); }
+.linha-tempo time { font-size: 12px; color: var(--suave); }
+.linha-tempo p { margin: 0; white-space: pre-wrap; }
 .massa { position: sticky; top: 64px; z-index: 3; margin-bottom: 12px; padding: 12px 16px; background: #14201b; color: #fff; border: 0; }
 .massa select { width: auto; margin: 0; }
 .massa .texto { color: #9fd8bf; }
@@ -264,7 +319,7 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 [data-tema=escuro] button.texto, [data-tema=escuro] button.nome, [data-tema=escuro] .camada-corpo, [data-tema=escuro] .cal button.dia, [data-tema=escuro] .chave { background: none; }
 [data-tema=escuro] nav button { background: none; }
 [data-tema=escuro] nav button[aria-current=page] { background: var(--verde-claro); color: var(--verde2); }
-[data-tema=escuro] nav b, [data-tema=escuro] .camada .num { color: #17130a; }
+[data-tema=escuro] nav b, [data-tema=escuro] .trilha .no.entrada, [data-tema=escuro] .compositor .ic.enviar { color: #17130a; }
 [data-tema=escuro] input::placeholder, [data-tema=escuro] textarea::placeholder { color: #8f8879; }
 [data-tema=escuro] .etiqueta.ouro { color: #e2c587; background: #2e2717; }
 [data-tema=escuro] .etiqueta.ruim { color: #eb9486; background: #3a1f1b; }
@@ -286,7 +341,12 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 [data-tema=escuro] .coluna.alvo { background: var(--verde-claro); }
 [data-tema=escuro] .coluna .soma { color: #8fc79a; }
 [data-tema=escuro] .cartao { background: #222226; }
-[data-tema=escuro] .camada { background: var(--painel); border-color: #26262b; }
+[data-tema=escuro] .cartao-fluxo, [data-tema=escuro] .trilha .no { background: var(--painel); border-color: #26262b; }
+[data-tema=escuro] .trilha .no { border-color: var(--verde); }
+[data-tema=escuro] .trilha .no.entrada { background: var(--verde); }
+[data-tema=escuro] .trilha:not(.soltos) .camada:not(:last-child)::after { background: #3a3428; }
+[data-tema=escuro] .grupo-fluxos { background: #16161a; border-color: #2a2a30; box-shadow: 0 12px 28px rgba(0,0,0,.4); }
+[data-tema=escuro] .ic-ficha.fechar-x:hover, [data-tema=escuro] .selo-contato.ruim { background: #3a1d17; color: #f0a593; }
 [data-tema=escuro] .camada-corpo:hover { background: var(--painel2); }
 [data-tema=escuro] .massa { background: #2a2417; color: var(--texto); }
 [data-tema=escuro] .massa .texto, [data-tema=escuro] .regra-col { color: #e2c587; }
@@ -1568,8 +1628,7 @@ const TEXTO = { type: 'string' };
 const objeto = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false });
 const AVALIACAO = { type: 'array', items: objeto({ n: { type: 'integer' }, ok: { type: 'boolean' }, obs: TEXTO }) };
 function exigirNome(b) {
-  if (!b.config.perfil.nome) throw new Erro('Antes, coloque seu nome em Ajustes. Ele vai nas mensagens.');
-  return b.config.perfil.nome;
+  return b.config.perfil.nome || 'um especialista autônomo';
 }
 const regrasMensagem = b => `Você ajuda ${exigirNome(b)}, que cuida de anúncios no Google e no Instagram para negócios locais, a prospectar por WhatsApp e Instagram. Escreva em português do Brasil.
 
@@ -1595,7 +1654,7 @@ const PEDIDOS = {
     if (!fila.length) throw new Erro('Este lead não tem mensagens pendentes.');
     const usadas = b.dados.leads.filter(x => x.id !== l.id).flatMap(x => x.toques).filter(t => t.mensagem).slice(-8).map(t => t.mensagem.split(/\s+/).slice(0, 14).join(' '));
     return {
-      sistema: regrasMensagem(b) + (b.biblioteca.tipos.length ? `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome)}` : ''),
+      sistema: regrasMensagem(b) + (b.biblioteca.tipos.length ? `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome || '')}` : ''),
       pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. Mantenha o tipo de cada toque; se vier vazio, devolva vazio e varie a abordagem conforme a posição do toque na sequência "${acharSequencia(b, l.sequencia).nome}".
 
 Dados do lead:\n${JSON.stringify(fichaLead(l), null, 1)}
@@ -2149,6 +2208,18 @@ const blocoNovo = () => `<section class="painel pilha novo">
     <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
   </form></section>`;
 
+const SVG = (d, w = 18) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const IC = {
+  x: SVG('<path d="M6 6l12 12M18 6L6 18"/>', 16),
+  expandir: SVG('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', 15),
+  lateral: SVG('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16"/>', 15),
+  clipe: SVG('<path d="M21 11.5l-8.6 8.6a5 5 0 0 1-7.1-7.1l8.6-8.6a3.3 3.3 0 0 1 4.7 4.7l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/>'),
+  mic: SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
+  parar: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
+  enviar: SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  seta: SVG('<path d="M9 6l6 6-6 6"/>', 14),
+};
+let mudarContato = null, editarDados = null;
 const PRIORIDADES = [['alta', 1, 'Prioridade 1'], ['media', 2, 'Prioridade 2'], ['baixa', 3, 'Prioridade 3'], ['normal', 4, 'Prioridade 4']];
 const seloPrio = p => p && p !== 'normal' ? `<span class="prio prio-${p}" title="Prioridade ${PESO[p] + 1}">${BANDEIRA}</span>` : '';
 const BANDEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 21V4h1.5v1H19l-2.5 4.5L19 14H6.5v7z"/></svg>';
@@ -2390,14 +2461,20 @@ function ficha(l) {
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
   const pend = l.toques.filter(t => t.status === 'pendente'), coms = [...(l.comentarios || [])].reverse();
   const cheia = fichaCheia();
-  return `<div class="linha entre" style="align-items:start;flex-wrap:nowrap"><h1>${esc(l.empresa)}</h1>
-    <div class="linha" style="flex-wrap:nowrap"><button data-a="modoficha" aria-label="${cheia ? 'Ver na lateral' : 'Ver em tela cheia'}" title="${cheia ? 'Ver na lateral' : 'Ver em tela cheia'}">${cheia ? '◧ Lateral' : '⛶ Tela cheia'}</button><button data-a="fechar">Fechar</button></div></div>
+  const sit = l.valido === true ? ['ok', 'Contato válido'] : l.valido === false ? ['ruim', 'Contato inválido'] : null;
+  const escolher = !sit || mudarContato === l.id;
+  if (editarDados && editarDados !== l.id) editarDados = null;
+  return `<div class="faixa-ficha"><span>Lead</span><div class="linha" style="gap:4px;flex-wrap:nowrap">
+    <button class="ic-ficha" data-a="modoficha" title="${cheia ? 'Ver na lateral' : 'Ver em tela cheia'}">${cheia ? IC.lateral + 'Lateral' : IC.expandir + 'Expandir'}</button>
+    <button class="ic-ficha fechar-x" data-a="fechar" aria-label="Fechar" title="Fechar">${IC.x}</button></div></div>
+  <h1>${esc(l.empresa)}</h1>
   ${l.decisor ? `<p class="decisor">${esc(l.decisor)}</p>` : ''}
   ${l.bairro || l.cidade ? `<p class="suave">${esc([l.bairro, l.cidade].filter(Boolean).join(', '))}</p>` : ''}
   ${links ? `<div class="linha" style="margin-top:14px">${links}</div>` : ''}
   <p class="aviso-espera" style="margin-top:12px">O Claude está escrevendo as mensagens. Pode levar um minuto.</p>
-  <section class="linha"><span class="suave">O contato funciona?</span>
-    ${[[true, 'Válido'], [false, 'Inválido']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}
+  <section class="linha contato">${escolher ? `<span class="suave">O contato funciona?</span>
+    ${[[true, 'Válido'], [false, 'Inválido']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}${sit ? '<button class="texto" data-a="mudarcontato" data-v="">Cancelar</button>' : ''}`
+    : `<span class="selo-contato ${sit[0]}"><i></i>${sit[1]}</span><button class="texto" data-a="mudarcontato" data-v="${l.id}">Mudar</button>`}
     ${l.pode_desfazer ? `<button class="texto" data-a="desfazer" data-lead="${l.id}">Desfazer: ${esc(l.pode_desfazer.toLowerCase())}</button>` : ''}
     ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ''}
   </section>
@@ -2406,19 +2483,26 @@ function ficha(l) {
     ${msgs.map(t => mensagemFicha(l, t)).join('') || vazio('Nenhuma mensagem neste lead.')}
   </section>
   <section><details id="dados-lead" class="dobra"><summary>Dados do lead</summary>
-    <form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
-      <div class="linha entre"><button class="forte">Salvar dados</button><button type="button" class="perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div>
-    </form></details></section>
+    ${editarDados === l.id ? `<form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
+      <div class="linha entre"><div class="linha"><button class="forte">Salvar dados</button><button type="button" data-a="editardados" data-v="">Cancelar</button></div><button type="button" class="perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div>
+    </form>` : `<div class="leitura"><div class="linha entre"><span class="suave pequeno">Clique em Editar para mudar.</span><button class="mini" data-a="editardados" data-v="${l.id}">Editar</button></div>
+      <dl>${[...CAMPOS, ['contexto', 'Contexto']].map(([c, r]) => { const v = valorCampo(c, l[c]); const vazio = v == null || v === '';
+        return `<div><dt>${r}</dt><dd class="${vazio || v === 'não tem' ? 'suave' : ''}">${vazio ? '—' : c === 'maps' && linkSeguro(v) ? `<a target="_blank" rel="noreferrer" href="${esc(linkSeguro(v))}">Abrir no Maps</a>` : esc(v)}</dd></div>`; }).join('')}</dl>
+      <div class="linha" style="justify-content:flex-end"><button class="texto perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div></div>`}
+    </details></section>
   <section class="prioridade"><h2>Prioridade</h2><div class="linha" role="group" aria-label="Prioridade">
     ${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira b-${v}" data-a="prioridade" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.prioridade === v}" aria-label="${rot}" title="${rot}${v === 'normal' ? ' (sem prioridade)' : ''}">${BANDEIRA}</button>`).join('')}
     <span class="suave pequeno">${l.prioridade === 'normal' ? 'Sem prioridade' : PRIORIDADES.find(p => p[0] === l.prioridade)?.[2]}. Um clique já salva.</span>
   </div></section>
   <section><details id="comentarios" class="dobra"><summary>Comentários${coms.length ? ` (${coms.length})` : ''}</summary><div class="pilha">
-    <form data-f="comentario" data-lead="${l.id}" class="pilha"><label>Novo comentário<textarea id="novo-comentario" name="texto" rows="3" placeholder="O que você fez ou combinou com esse lead"></textarea></label>
+    <form data-f="comentario" data-lead="${l.id}" class="pilha">
       ${pendentesAnexo.length ? `<ul class="anexos-novos">${pendentesAnexo.map((a, i) => `<li>${esc(a.nome)} <span class="suave">${tamanho(a.blob.size)}</span><button type="button" class="texto" data-a="tiraranexo" data-v="${i}">Tirar</button></li>`).join('')}</ul>` : ''}
-      <div class="linha"><button class="forte">Salvar comentário</button><button type="button" data-a="anexar">Anexar foto ou arquivo</button><button type="button" data-a="gravaraudio" class="${gravandoAudio ? 'gravando-audio' : ''}">${gravandoAudio ? '■ Parar gravação' : 'Gravar áudio'}</button>
-      <input type="file" id="arquivo-anexo" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"></div></form>
-    ${coms.length ? `<ul class="historico comentarios">${coms.map(c => `<li><time>${hora(c.quando)}</time><div>${c.texto ? `<span style="white-space:pre-wrap">${esc(c.texto)}</span>` : ''}${(c.anexos || []).map(htmlAnexo).join('')}</div></li>`).join('')}</ul>` : '<p class="suave">Nenhum comentário ainda.</p>'}
+      <div class="compositor"><textarea id="novo-comentario" name="texto" rows="1" aria-label="Novo comentário" placeholder="${gravandoAudio ? 'Gravando áudio…' : 'Escreva um comentário…'}"></textarea>
+        <button type="button" class="ic" data-a="anexar" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">${IC.clipe}</button>
+        <button type="button" class="ic ${gravandoAudio ? 'gravando-audio' : ''}" data-a="gravaraudio" aria-label="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}" title="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}">${gravandoAudio ? IC.parar : IC.mic}</button>
+        <button class="ic enviar" aria-label="Salvar comentário" title="Salvar comentário">${IC.enviar}</button></div>
+      <input type="file" id="arquivo-anexo" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"></form>
+    ${coms.length ? `<ul class="linha-tempo">${coms.map(c => `<li><time>${hora(c.quando)}</time>${c.texto ? `<p>${esc(c.texto)}</p>` : ''}${(c.anexos || []).map(htmlAnexo).join('')}</li>`).join('')}</ul>` : '<p class="suave pequeno">Nenhum comentário ainda.</p>'}
   </div></details></section>
   <section><details id="historico" class="dobra"><summary>Histórico</summary>
     <ul class="historico">${[...l.historico].reverse().map(e => `<li><time>${dia(e.data)}</time><span>${esc(textoEvento(e))}${e.nota && e.tipo !== 'agenda' ? `<br><span class="suave">${esc(e.nota)}</span>` : ''}</span></li>`).join('')}</ul>
@@ -2520,20 +2604,31 @@ function resumoFim(f) {
 function telaFluxos() {
   if (fluxoAberto && (fluxoAberto === 'todos' || fluxoAberto === 'novo' || E.config.sequencias.some(s => s.id === fluxoAberto))) return telaFluxo();
   fluxoAberto = null;
-  const fs = E.config.sequencias;
-  return `<div class="cab"><div><h1>Fluxos</h1><p>As camadas da sua prospecção. Todo lead novo entra no primeiro. Arraste ou use as setas para mudar a ordem.</p></div>
+  const fs = E.config.sequencias, pos = new Map(fs.map((f, i) => [f.id, i]));
+  // fluxos ligados por automação (fim do fluxo ou regra de coluna) formam um grupo
+  const pai = new Map(fs.map(f => [f.id, f.id])), raiz = x => pai.get(x) === x ? x : raiz(pai.get(x));
+  const ligar = (x, y) => { if (pos.has(x) && pos.has(y)) pai.set(raiz(x), raiz(y)); };
+  for (const f of fs) { const fim = N.fimDoFluxo(f); if (fim.acao === 'fluxo') ligar(f.id, fim.destino); for (const r of f.regras || []) ligar(f.id, r.destino); }
+  const grupos = new Map();
+  for (const f of fs) { const k = raiz(f.id); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(f); }
+  const ligados = [...grupos.values()].filter(g => g.length > 1), soltos = [...grupos.values()].filter(g => g.length === 1).flat();
+  const no = f => {
+    const i = pos.get(f.id), ativos = E.leads.filter(l => l.sequencia === f.id && !l.arquivado), espera = E.leads.filter(l => l.proximo_fluxo?.destino === f.id).length;
+    const contatados = ativos.filter(l => l.marcos?.contatado).length, resp = ativos.filter(l => l.marcos?.respondeu).length;
+    const regras = (f.regras || []).map(r => `${N.NOME_COLUNA(r.coluna)} → <strong>${esc(nomeFluxo(r.destino))}</strong>${r.dias ? ` em ${r.dias} dias` : ''}`);
+    return `<li class="camada" draggable="true" data-fluxo="${f.id}"><span class="no${i ? '' : ' entrada'}">${i + 1}</span>
+      <div class="trilha-corpo"><div class="cartao-fluxo">
+        <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}"><span class="linha" style="gap:8px"><strong>${esc(f.nome)}</strong>${i ? '' : '<span class="etiqueta bom">Entrada</span>'}</span>
+          <span class="suave pequeno">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} em ${f.passos.at(-1).dia} dias úteis${espera ? ` · ${espera} a caminho` : ''}</span></button>
+        <div class="numeros"><div><b>${ativos.length}</b><span>leads</span></div><div><b>${resp}</b><span>responderam</span></div><div><b>${contatados ? Math.round(resp / contatados * 100) + '%' : '–'}</b><span>resposta</span></div></div>
+        <div class="acoes-fluxo"><button class="mini" data-a="abrirfluxo" data-v="${f.id}">Abrir ${IC.seta}</button>
+          <span class="ordem"><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i - 1}" aria-label="Subir ${esc(f.nome)}" title="Subir" ${i ? '' : 'disabled'}>↑</button><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i + 1}" aria-label="Descer ${esc(f.nome)}" title="Descer" ${i < fs.length - 1 ? '' : 'disabled'}>↓</button></span></div>
+      </div><p class="regra-fluxo">${resumoFim(f)}${regras.length ? ` · ⚡ ${regras.join(' · ')}` : ''}</p></div></li>`;
+  };
+  return `<div class="cab"><div><h1>Fluxos</h1><p>O caminho do lead, de cima para baixo. Todo lead novo entra no fluxo 1. Arraste ou use as setas para mudar a ordem.</p></div>
     <div class="linha"><button data-a="abrirfluxo" data-v="todos">Pipeline geral</button><button class="forte" data-a="abrirfluxo" data-v="novo">+ Novo fluxo</button></div></div>
-  <ol class="camadas">${fs.map((f, i) => {
-    const ativos = E.leads.filter(l => l.sequencia === f.id && !l.arquivado), espera = E.leads.filter(l => l.proximo_fluxo?.destino === f.id).length;
-    const regras = (f.regras || []).map(r => `${N.NOME_COLUNA(r.coluna)} → ${esc(nomeFluxo(r.destino))}${r.dias ? ` em ${r.dias} dias` : ''}`);
-    return `<li class="camada" draggable="true" data-fluxo="${f.id}">
-      <div class="ordem"><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i - 1}" aria-label="Subir ${esc(f.nome)}" ${i ? '' : 'disabled'}>↑</button><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i + 1}" aria-label="Descer ${esc(f.nome)}" ${i < fs.length - 1 ? '' : 'disabled'}>↓</button></div>
-      <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}">
-        <span class="linha"><span class="num">${i + 1}</span><strong>${esc(f.nome)}</strong>${i ? '' : '<span class="etiqueta bom">Entrada: leads novos</span>'}</span>
-        <span class="suave">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} em ${f.passos.at(-1).dia} dias úteis · ${ativos.length} ${ativos.length === 1 ? 'lead' : 'leads'}${espera ? ` · ${espera} a caminho` : ''}</span>
-        <span class="pequeno">${resumoFim(f)}${regras.length ? ` ⚡ ${regras.join(' · ')}` : ''}</span>
-      </button></li>`;
-  }).join('')}</ol>
+  ${ligados.map(g => `<section class="grupo-fluxos"><p class="rotulo-grupo">Conectados · ${g.length} fluxos</p><ol class="camadas trilha">${g.map(no).join('')}</ol></section>`).join('')}
+  ${soltos.length ? `${ligados.length ? '<h2 class="titulo-soltos">Fluxos soltos</h2><p class="suave pequeno" style="margin:-4px 0 10px">Sem automação ligando a outro fluxo. Você move os leads à mão.</p>' : ''}<ol class="camadas trilha soltos">${soltos.map(no).join('')}</ol>` : ''}
   <p class="suave pequeno">A automação roda quando você abre o app: quem terminou um fluxo sem responder, ou tem passagem marcada para hoje, vai para a próxima camada.</p>`;
 }
 const passoHtml = p => `<div class="passo"><label>Dia útil<input type="number" min="1" name="dia" value="${p.dia}"></label><label>Tipo<select name="tipo">${opTipos(p.tipo)}</select></label><label>Canal<select name="canal">${opCanais(p.canal)}</select></label><button type="button" data-a="tirarlinha">Remover</button></div>`;
@@ -2587,7 +2682,7 @@ let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
   return `<div class="cab"><div><h1>Ajustes</h1><p>Seu nome, nichos, tipos de mensagem, backup e conexão com o Claude.</p></div></div>
-  <section class="painel"><form data-f="perfil" class="pilha"><label>Seu nome nas mensagens<input id="meu-nome" value="${esc(E.config.perfil.nome)}" autocomplete="off" required></label><p class="suave">Fica só neste navegador e no seu backup. Quem abrir o site não vê.</p><div class="linha"><button class="forte">Salvar nome</button></div></form></section>
+
   <section class="painel pilha"><h2>Nichos</h2><p class="suave">Viram etiquetas nos leads e filtros na aba Leads. Um nicho novo digitado no cadastro entra aqui sozinho.</p>
     ${E.nichos.length ? `<div class="chips">${E.nichos.map(n => `<span class="chip">${esc(n)}<button class="x" data-a="tiranicho" data-v="${esc(n)}" aria-label="Tirar ${esc(n)}">×</button></span>`).join('')}</div>` : '<p class="suave">Nenhum nicho cadastrado ainda.</p>'}
     <form data-f="nicho" class="linha" style="align-items:end"><label style="flex:1 1 220px">Novo nicho<input id="novo-nicho" autocomplete="off" placeholder="Ex.: Odontologia"></label><button class="forte">Adicionar</button></form></section>
@@ -2883,7 +2978,9 @@ const ACOES = {
   },
   semdata: () => { $('#reuniao').close(); feedback(reuniaoDe, 'agendou'); },
   cancelar: () => $('#reuniao').close(),
-  valido: d => agir('marcar_valido', { lead: d.lead, valor: d.v === 'true' }),
+  valido: d => { mudarContato = null; agir('marcar_valido', { lead: d.lead, valor: d.v === 'true' }); },
+  mudarcontato: d => { mudarContato = d.v || null; desenhar(); },
+  editardados: d => { editarDados = d.v || null; desenhar(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
   dica: d => { const x = lead(d.lead).dicas[+d.v]; if (x.acao === 'claude_toques') pedirClaude({ tipo: 'toques', lead: d.lead }); else agir(x.acao, { lead: d.lead, ...x.params }); },
@@ -2959,7 +3056,7 @@ const FORMS = {
   editar: async f => {
     const campos = Object.fromEntries(new FormData(f)), nicho = await ajustarNicho(campos.nicho);
     if (nicho === null) return;
-    agir('editar_lead', { lead: f.dataset.lead, campos: { ...campos, nicho } }, f);
+    if (await agir('editar_lead', { lead: f.dataset.lead, campos: { ...campos, nicho } }, f)) { editarDados = null; desenhar(); }
   },
   fluxo: async f => {
     const passos = $$('.passos .passo', f).map(p => Object.fromEntries($$('[name]', p).map(x => [x.name, x.value])));
