@@ -585,6 +585,39 @@ button.estrela.zap:hover, button.estrela.zap[aria-pressed=true] { color: var(--v
 .dono.principal small { font-size: 12px; font-weight: 600; margin-left: 4px; }
 .dono-principal { color: #7a5200; }
 .outros-donos { margin: 5px 0 4px; font-size: 14.5px; color: var(--suave); }
+/* mensagem em balões */
+details.msg-ficha { display: block; border-radius: 20px; padding: 10px 16px; }
+details.msg-ficha[open] { padding-bottom: 18px; }
+.msg-ficha > .partes, .envio > .partes { margin-top: 12px; }
+details.msg-ficha > summary { justify-content: flex-start; font-size: 16px; }
+.tit-msg { flex: 1; min-width: 0; }
+.tit-msg .suave { font-weight: 500; margin-left: 6px; }
+details.envio > summary { font-size: 14.5px; color: var(--verde); }
+details.envio > summary .suave { font-weight: 500; }
+.partes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.parte { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.n-parte { width: 14px; flex: none; text-align: right; font-size: 12px; font-weight: 600; color: var(--suave); }
+button.pegar { width: 38px; height: 38px; padding: 0; flex: none; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--verde-claro); color: var(--verde); }
+button.pegar:hover, .proximo button.pegar, button.pegar.ok { background: var(--verde); color: #fff; }
+.feito button.pegar { background: none; box-shadow: inset 0 0 0 1.5px var(--verde); color: var(--verde); }
+.feito .balao { opacity: .6; }
+.balao { background: var(--bolha); border-radius: 20px; padding: 10px 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; max-width: 60ch; display: flex; align-items: center; gap: 8px; }
+.balao svg { flex: none; }
+.balao.foto { padding: 5px; }
+.balao.foto img { display: block; width: auto; height: auto; max-width: 220px; max-height: 170px; border-radius: 16px; min-height: 40px; min-width: 40px; }
+.balao.audio { padding: 6px 16px 6px 6px; }
+button.tocar { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--verde); color: #fff; flex: none; }
+button.tocar:hover { background: var(--verde2); color: #fff; }
+.onda { display: flex; align-items: center; gap: 2px; height: 26px; }
+.onda i { width: 3px; border-radius: 3px; background: var(--verde); opacity: .35; }
+.onda i.ja { opacity: 1; }
+.parte-acoes { display: flex; flex: none; opacity: 0; transition: opacity .15s; }
+.parte:hover .parte-acoes, .parte-acoes:focus-within { opacity: 1; }
+@media (hover: none) { .parte-acoes { opacity: 1; } .parte { flex-wrap: wrap; } .balao { max-width: calc(100% - 70px); } }
+.msg-ficha .compositor { margin-top: 12px; }
+[data-tema=escuro] button.pegar { background: var(--verde-claro); color: var(--verde2); }
+[data-tema=escuro] button.pegar:hover, [data-tema=escuro] .proximo button.pegar, [data-tema=escuro] button.pegar.ok, [data-tema=escuro] button.tocar { background: var(--verde); color: #17130a; }
+[data-tema=escuro] .feito button.pegar, [data-tema=escuro] .ic-com { background: none; }
 /* nichos e conjuntos */
 .conjuntos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
 .conjunto { background: var(--painel2); border: 1px solid var(--linha); border-radius: 14px; padding: 12px 14px 14px; }
@@ -1254,15 +1287,34 @@ function validarAvaliacao(a, numero) {
   if (!igual(ns, [1, 2, 3, 4, 5, 6, 7, 8]) || a.some(x => typeof x.ok !== 'boolean')) throw new Erro(`A mensagem ${numero} precisa das 8 respostas do checklist.`);
   return a.map(x => ({ n: x.n, ok: x.ok, obs: String(x.obs ?? '') })).sort((x, y) => x.n - y.n);
 }
+const dividir = texto => String(texto ?? '').split(/\n[ \t]*\n/).map(x => x.trim()).filter(Boolean).map(texto => ({ texto })); // linha em branco separa os balões
+const partesDe = t => t.partes ?? dividir(t.mensagem);
+const tipoAnexo = a => a.tipo.startsWith('audio/') ? 'áudio' : a.tipo.startsWith('image/') ? 'foto' : 'arquivo';
+const textoDasPartes = ps => ps.filter(p => p.texto).map(p => p.texto).join('\n\n') || ps.map(p => `(${tipoAnexo(p.anexo)})`).join(' ');
+const limparPartes = ps => ps.map(p => p?.anexo ? (/^A[\w-]+$/.test(p.anexo.id) ? { anexo: { id: p.anexo.id, nome: String(p.anexo.nome ?? 'arquivo'), tipo: String(p.anexo.tipo ?? ''), tamanho: Number(p.anexo.tamanho) || 0 } } : null)
+  : { texto: String(p?.texto ?? '').trim() }).filter(p => p && (p.anexo || p.texto));
+function mexerPartes(b, id, numero, op, p = {}) { // somar, editar, tirar ou mover um balão
+  const t = acharToque(acharLead(b, id), numero), ps = [...partesDe(t)], i = Number(p.i);
+  if (op === 'somar') ps.push(...(p.partes || []));
+  else {
+    if (!ps[i]) throw new Erro('Esse balão não existe mais.');
+    if (op === 'editar') ps.splice(i, 1, ...dividir(p.texto));
+    else if (op === 'tirar') ps.splice(i, 1);
+    else if (op === 'mover') { const j = i + Number(p.passo); if (j < 0 || j >= ps.length) return ''; ps.splice(j, 0, ...ps.splice(i, 1)); }
+  }
+  return { ...salvarMensagens(b, id, [{ numero, partes: ps }]), mensagem: '' };
+}
 function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
   const l = acharLead(b, id), avisos = [];
   if (!Array.isArray(lista) || !lista.length) throw new Erro('Não veio nenhuma mensagem.');
   guardar(l, 'mensagens');
-  for (const item of lista) {
-    const t = acharToque(l, item.numero), antes = [t.mensagem, t.canal, t.data];
+  for (let item of lista) {
+    const t = acharToque(l, item.numero), antes = [partesDe(t), t.canal, t.data];
     if (t.status !== 'pendente') throw new Erro(`A mensagem ${t.numero} já foi enviada e não pode ser alterada.`);
-    if ('mensagem' in item) {
-      const texto = String(item.mensagem ?? '').trim();
+    if ('partes' in item || 'mensagem' in item) {
+      const partes = item.partes ? limparPartes(item.partes) : [...dividir(item.mensagem), ...partesDe(t).filter(p => p.anexo)]; // texto novo não apaga áudio nem foto
+      const texto = textoDasPartes(partes);
+      t.partes = partes;
       if (item.avaliacao || (exigirAvaliacao && texto)) {
         const respostas = validarAvaliacao(item.avaliacao, t.numero);
         checar(texto, b.config).respostas.forEach((auto, i) => {
@@ -1277,7 +1329,7 @@ function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
     if ('tipo' in item && (item.tipo === '' || b.biblioteca.tipos.some(x => x.id === item.tipo))) t.tipo = item.tipo;
     if (item.canal) { exigirCanal(b, item.canal); t.canal = item.canal; }
     if (item.data) t.data = lerData(item.data);
-    if (t.agendado && !igual(antes, [t.mensagem, t.canal, t.data])) {
+    if (t.agendado && !igual(antes, [partesDe(t), t.canal, t.data])) {
       t.agendado = false;
       avisos.push(`A mensagem ${t.numero} já estava agendada no aplicativo. Atualize lá também.`);
     }
@@ -1301,7 +1353,11 @@ function marcarEnviado(b, id, numero, data) {
   Object.assign(t, { status: 'enviado', enviado_em: data, agendado: false });
   l.valido ??= true;
   marcarEtapa(l, 'contatado', data);
-  if (!l.primeiro_contato) { l.primeiro_contato = data; datar(b, l, data); }
+  if (!l.primeiro_contato) { // sugere data só para quem está sem; as que você escolheu ficam
+    const escolhidas = pendentes(l).filter(x => x.data).map(x => [x, x.data]);
+    l.primeiro_contato = data; datar(b, l, data);
+    escolhidas.forEach(([x, d]) => { x.data = d; });
+  }
   evento(l, 'toque_enviado', t.tipo, data, dadosToque(t));
   return `Mensagem ${numero} de ${l.empresa} marcada como enviada.`;
 }
@@ -2001,7 +2057,7 @@ const PEDIDOS = {
     const usadas = b.dados.leads.filter(x => x.id !== l.id).flatMap(x => x.toques).filter(t => t.mensagem).slice(-8).map(t => t.mensagem.split(/\s+/).slice(0, 14).join(' '));
     return {
       sistema: regrasMensagem(b) + (b.biblioteca.tipos.length ? `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome || '')}` : ''),
-      pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. Mantenha o tipo de cada toque; se vier vazio, devolva vazio e varie a abordagem conforme a posição do toque na sequência "${acharSequencia(b, l.sequencia).nome}".
+      pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. Divida cada mensagem em balões curtos, como numa conversa de WhatsApp, separados por uma linha em branco (o limite de palavras vale para a soma). Mantenha o tipo de cada toque; se vier vazio, devolva vazio e varie a abordagem conforme a posição do toque na sequência "${acharSequencia(b, l.sequencia).nome}".
 
 Dados do lead:\n${JSON.stringify({ ...fichaLead(l), ...(notaNicho(b.config, l.nicho) ? { minhas_anotacoes_sobre_o_nicho: notaNicho(b.config, l.nicho) } : {}) }, null, 1)}
 
@@ -2083,7 +2139,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, VARIOS, salvarConjunto, excluirConjunto, salvarNicho, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, salvarNicho, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -2212,6 +2268,7 @@ const GRAVACOES = {
   confirmar_cancelamento: (b, p) => N.confirmarCancelamento(b, p.lead),
   trocar_canal: (b, p) => N.trocarCanal(b, p.lead, p.canal),
   salvar_mensagens: (b, p) => N.salvarMensagens(b, p.lead, p.mensagens, p.exigir),
+  partes: (b, p) => N.mexerPartes(b, p.lead, p.numero, p.op, p),
   adicionar_toque: (b, p) => N.adicionarToque(b, p.lead, p.tipo, p.canal, p.dia),
   primeiro_contato: (b, p) => N.definirPrimeiroContato(b, p.lead, p.data),
   reprogramar: (b, p) => N.reprogramar(b, p.lead, p.data),
@@ -2463,6 +2520,7 @@ function desenhar() {
     `<button data-a="aba" data-v="${k}" ${k === aba ? 'aria-current="page"' : ''}>${v}${n[k] ? `<b>${n[k]}</b>` : ''}</button>`).join('');
   pintar($('#tela'), TELAS[aba]());
   if (aba === 'painel') calcular();
+  if (aba === 'agenda') hidratarAnexos();
   const l = fichaId && lead(fichaId), f = $('#ficha');
   f.classList.toggle('cheia', fichaCheia());
   if (l) {
@@ -2505,6 +2563,81 @@ const textoGoogle = l => { const n = l.google_nota, q = l.google_avaliacoes; // 
   return n == null && q == null ? '' : 'Google ' + [n == null ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1 }), q == null ? '' : `${num(q, 0)} ${q === 1 ? 'avaliação' : 'avaliações'}`].filter(Boolean).join(' · '); };
 const etiquetaNicho = l => l.nicho ? `<button type="button" class="etiqueta nicho" data-a="abrirnicho" data-v="${esc(l.nicho)}" title="Ver anotações e conjuntos deste nicho">${esc(l.nicho)}</button>` : '';
 
+/* ---------- balões: cada um tem o botão que copia o texto ou baixa o áudio, a foto ou o arquivo ---------- */
+const feitosDe = k => { try { return JSON.parse(guardado.ler('feitos') || '{}')[k] || []; } catch { return []; } }; // o que você já copiou ou baixou no dia do envio
+function gravarFeitos(k, lista) {
+  let x = {}; try { x = JSON.parse(guardado.ler('feitos') || '{}'); } catch { /* recomeça */ }
+  if (lista.length) x[k] = lista; else delete x[k];
+  guardado.gravar('feitos', JSON.stringify(x));
+}
+function corpoParte(p) {
+  if (p.texto) return `<div class="balao">${esc(p.texto)}</div>`;
+  const a = p.anexo, tipo = N.tipoAnexo(a);
+  if (tipo === 'áudio') return `<div class="balao audio"><button type="button" class="tocar" data-a="tocar" data-v="${a.id}" aria-label="Ouvir o áudio">${tocando?.id === a.id ? IC.pausa : IC.play}</button><span class="onda" data-onda="${a.id}">${barrasOnda(a.id)}</span></div>`;
+  if (tipo === 'foto') return `<div class="balao foto"><img data-anexo="${a.id}" alt="${esc(a.nome)}"></div>`;
+  return `<div class="balao">${IC.clipe}<span>${esc(a.nome)} <span class="suave pequeno">${tamanho(a.tamanho)}</span></span></div>`;
+}
+function linhaParte(leadId, t, p, i, total, modo, estado = '') {
+  const attr = `data-lead="${leadId}" data-n="${t.numero}" data-i="${i}"`, k = `${leadId}-${t.numero}`;
+  if (modo === 'ficha' && editarParte === `${k}:${i}`) return `<li class="parte"><form data-f="parte" ${attr} class="pilha" style="flex:1"><textarea id="ep-${k}-${i}" name="texto" rows="3" aria-label="Editar balão ${i + 1}">${esc(p.texto)}</textarea><div class="linha"><button class="forte mini">Salvar</button><button type="button" class="mini" data-a="editarparte" data-v="">Cancelar</button></div></form></li>`;
+  const oQue = p.texto ? 'Copiar' : 'Baixar', que = p.texto ? 'texto' : N.tipoAnexo(p.anexo), mini = (a, ic, rot, mais = '') => `<button type="button" class="ic-com" data-a="${a}" ${attr} ${mais} aria-label="${rot} balão ${i + 1}" title="${rot}">${ic}</button>`;
+  return `<li class="parte ${estado}"><span class="n-parte">${i + 1}</span><button type="button" class="pegar" data-a="pegarparte" data-modo="${modo}" ${attr} aria-label="${oQue} ${que}, balão ${i + 1}${estado === 'feito' ? ', já feito' : ''}" title="${oQue} ${que}">${estado === 'feito' ? IC.certo : p.texto ? IC.copiar : IC.baixar}</button>
+    ${corpoParte(p)}<span class="parte-acoes">${p.anexo && N.tipoAnexo(p.anexo) === 'foto' ? mini('copiarfoto', IC.copiar, 'Copiar a imagem do') : ''}${modo === 'ficha' ? `${p.texto ? mini('editarparte', IC.lapis, 'Editar', `data-v="${k}:${i}"`) : ''}${i ? mini('moverparte', IC.cima, 'Subir', 'data-passo="-1"') : ''}${i < total - 1 ? mini('moverparte', IC.baixo, 'Descer', 'data-passo="1"') : ''}${mini('tirarparte', IC.lixo, 'Apagar')}` : ''}</span></li>`;
+}
+const quantos = n => `${n} ${n === 1 ? 'balão' : 'balões'}`;
+function envioRapido(t) { // no dia: abre, clica na bolinha, cola, próxima
+  const ps = N.partesDe(t), k = `${t.lead}-${t.numero}`, feitos = feitosDe(k), prox = ps.findIndex((_, i) => !feitos.includes(i)), n = ps.filter((_, i) => feitos.includes(i)).length;
+  return `<details class="dobra envio" id="ag-${k}"><summary>${quantos(ps.length)}<span class="suave pequeno">${n === ps.length ? 'Tudo copiado. Agora marque como enviado.' : n ? `${n} de ${ps.length} prontos` : 'Abrir para copiar'}</span></summary>
+    <ol class="partes">${ps.map((p, i) => linhaParte(t.lead, t, p, i, ps.length, 'agenda', feitos.includes(i) ? 'feito' : i === prox ? 'proximo' : '')).join('')}</ol>
+    ${n ? `<button type="button" class="texto pequeno" data-a="recomecar" data-v="${k}">Recomeçar</button>` : ''}</details>`;
+}
+/* áudio: um tocador só, para continuar tocando quando a tela se redesenha */
+let tocando = null, editarParte = null;
+const picos = new Map(), rascunhos = {};
+const barrasOnda = id => (picos.get(id) || Array(36).fill(.2)).map(v => `<i style="height:${Math.round(4 + v * 20)}px"></i>`).join('');
+async function desenharOnda(id) { // forma real da gravação
+  if (picos.has(id)) return;
+  picos.set(id, null);
+  try {
+    const blob = await lerAnexo(id), ctx = new OfflineAudioContext(1, 1, 44100), som = (await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0), passo = Math.floor(som.length / 36) || 1;
+    const v = Array.from({ length: 36 }, (_, i) => { let m = 0; for (let j = i * passo; j < (i + 1) * passo; j += 16) m = Math.max(m, Math.abs(som[j] || 0)); return m; }), max = Math.max(...v) || 1;
+    picos.set(id, v.map(x => x / max));
+    $$(`[data-onda="${id}"]`).forEach(e => { e.innerHTML = barrasOnda(id); });
+  } catch { /* fica a onda lisa */ }
+}
+function mostrarTocando(id, parte) {
+  $$(`[data-onda="${id}"]`).forEach(e => [...e.children].forEach((b, i, t) => b.classList.toggle('ja', i / t.length < parte)));
+  $$(`[data-a=tocar][data-v="${id}"]`).forEach(b => { const on = tocando?.id === id; if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? IC.pausa : IC.play; } });
+}
+async function urlAnexo(id) {
+  if (!urlsAnexo.get(id)) { const blob = await lerAnexo(id); urlsAnexo.set(id, blob ? URL.createObjectURL(blob) : ''); }
+  return urlsAnexo.get(id);
+}
+async function guardarArquivos(arquivos) { // [{nome, blob}] -> anexos guardados no navegador
+  const r = [];
+  for (const a of arquivos) {
+    if (a.blob.size > 25 * 1048576) { avisar(`${a.nome} passa de 25 MB e não foi anexado.`, true); continue; }
+    const id = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    await guardarAnexo(id, a.blob);
+    r.push({ id, nome: a.nome, tipo: a.blob.type || '', tamanho: a.blob.size });
+  }
+  return r;
+}
+async function somarPartes(k, partes) { // k = "L0001-2"
+  const [id, n] = k.split('-');
+  gravarFeitos(k, []);
+  return partes.length ? agir('partes', { lead: id, numero: +n, op: 'somar', partes }) : null;
+}
+async function anexarNaMensagem(k, arquivos) {
+  try { await somarPartes(k, (await guardarArquivos(arquivos)).map(anexo => ({ anexo }))); } catch (e) { avisar(e.message, true); }
+}
+async function enviarBalao(k) {
+  const id = 'tm-' + k, e = document.getElementById(id), texto = e?.value.trim();
+  if (!texto) return;
+  e.value = ''; rascunhos[id] = ''; delete e.dataset.sujo;
+  if (!await somarPartes(k, N.dividir(texto))) { rascunhos[id] = texto; desenhar(); }
+  document.getElementById(id)?.focus();
+}
 function cartaoToque(t) {
   const attr = `data-lead="${t.lead}" data-n="${t.numero}"`;
   return `<article class="painel toque">
@@ -2517,9 +2650,8 @@ function cartaoToque(t) {
       </div>
     </div>
     <p class="suave">Mensagem ${t.numero} por <strong>${esc(t.canal)}</strong>${t.nome_tipo ? `: ${esc(t.nome_tipo)}` : ''}</p>
-    ${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : `<div class="linha"><span>Sem mensagem ainda.</span><button data-a="claudetoques" data-lead="${t.lead}">Escrever com o Claude</button></div>`}
+    ${t.mensagem ? envioRapido(t) : `<div class="linha"><span>Sem mensagem ainda.</span><button data-a="claudetoques" data-lead="${t.lead}">Escrever com o Claude</button></div>`}
     <div class="linha">
-      ${t.mensagem ? `<button data-a="copiar" ${attr}>Copiar mensagem</button>` : ''}
       ${abrirCanal(t)}
       <button class="forte" data-a="enviado" ${attr}>Enviado</button>
       ${t.mensagem ? botaoAgendado(t, attr) : ''}
@@ -2662,6 +2794,13 @@ const IC = {
   mic: SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   parar: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
   enviar: SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  copiar: SVG('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>', 17),
+  baixar: SVG('<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>', 17),
+  certo: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 17),
+  cima: SVG('<path d="M6 15l6-6 6 6"/>', 14),
+  baixo: SVG('<path d="M6 9l6 6 6-6"/>', 14),
+  play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
+  pausa: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
   nota: SVG('<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 12.5h4"/>', 13),
   seta: SVG('<path d="M9 6l6 6-6 6"/>', 14),
 };
@@ -2883,21 +3022,24 @@ function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
   return `<p class="recomenda">Este fluxo recomenda: <b>${esc(canal)}</b>, ${f.dias_modo === 'semana' ? `${t.dia}º dia marcado` : `dia ${t.dia}`}, sugestão <b>${N.DIAS_SEMANA[(new Date(sug + 'T12:00').getDay() + 6) % 7].toLowerCase()}, ${dia(sug)}</b>.
     ${t.data === sug ? '' : `<button type="button" class="texto" data-a="usardata" data-lead="${l.id}" data-n="${t.numero}" data-v="${sug}">Usar esta data</button>`}</p>`;
 }
-function mensagemFicha(l, t) {
-  const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`;
-  if (t.status === 'enviado') return `<div class="msg-ficha enviada"><div class="linha entre"><h3>Mensagem ${t.numero}</h3><span class="etiqueta bom">Enviada em ${dia(t.enviado_em)} por ${esc(t.canal)}</span></div>${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : ''}</div>`;
-  const pronta = !!(t.mensagem && t.data);
-  const estado = pronta ? `<span class="etiqueta bom">Agendada para ${dia(t.data)}</span>` : `<span class="etiqueta ouro">${t.mensagem ? 'Falta a data' : 'Pendente'}</span>`;
+function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
+  const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`, ps = N.partesDe(t), enviada = t.status === 'enviado';
+  const pronta = !!(t.mensagem && t.data), gravando = gravandoAudio?.destino === k;
+  const estado = enviada ? `<span class="etiqueta bom">Enviada em ${dia(t.enviado_em)} por ${esc(t.canal)}</span>` : pronta ? `<span class="etiqueta bom">Agendada para ${dia(t.data)}</span>` : `<span class="etiqueta ouro">${t.mensagem ? 'Falta a data' : 'Pendente'}</span>`;
   const canais = [...E.config.canais.map(c => [c, c]), ['__novo', '+ Novo canal…']];
-  return `<div class="msg-ficha${pronta ? '' : ' pendente'}">
-    <div class="linha entre"><h3>Mensagem ${t.numero}</h3><div class="linha">${estado}${seloToque(t)}</div></div>
-    <label>Mensagem<textarea id="tm-${k}" data-msg rows="4">${esc(t.mensagem)}</textarea></label>
+  const lista = ps.length ? `<ol class="partes">${ps.map((p, i) => linhaParte(l.id, t, p, i, ps.length, enviada ? 'lida' : 'ficha')).join('')}</ol>` : '';
+  return `<details class="msg-ficha dobra${enviada ? ' enviada' : pronta ? '' : ' pendente'}" id="msg-${k}"><summary><span class="tit-msg">Mensagem ${t.numero} <span class="suave pequeno">${ps.length ? quantos(ps.length) : 'Nenhum balão ainda'}</span></span><span class="linha">${estado}${enviada ? '' : seloToque(t)}</span></summary>
+    ${lista}${enviada ? '' : `<div class="compositor"><textarea id="tm-${k}" data-balao="${k}" rows="1" aria-label="Escrever balão da mensagem ${t.numero}" placeholder="${gravando ? 'Gravando áudio…' : ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…'}">${esc(rascunhos['tm-' + k] || '')}</textarea>
+      <button type="button" class="ic" data-a="anexarmsg" data-v="${k}" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">${IC.clipe}</button>
+      <button type="button" class="ic ${gravando ? 'gravando-audio' : ''}" data-a="gravarmsg" data-v="${k}" aria-label="${gravando ? 'Parar gravação' : 'Gravar áudio'}" title="${gravando ? 'Parar gravação' : 'Gravar áudio'}">${gravando ? IC.parar : IC.mic}</button>
+      <button type="button" class="ic enviar" data-a="enviarbalao" data-v="${k}" aria-label="Adicionar balão" title="Adicionar balão">${IC.enviar}</button></div>
+    <input type="file" id="aq-${k}" data-arqmsg="${k}" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx">
     <div class="campos">
-      <label>Data de envio<input type="date" id="td-${k}" data-msg value="${t.data || ''}"></label>
-      <label>Onde enviar<select id="tc-${k}" data-msg data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
+      <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
+      <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
     </div>${recomendacao(l, t)}
-    <div class="linha"><button class="forte" data-a="salvarmsg" ${attr}>Salvar mensagem</button>${pronta ? `<button data-a="copiar" ${attr}>Copiar</button><button data-a="enviado" ${attr}>Enviada</button>${botaoAgendado(t, attr)}` : ''}</div>
-  </div>`;
+    ${t.mensagem ? `<div class="linha"><button data-a="enviado" ${attr}>Marcar como enviada</button>${pronta ? botaoAgendado(t, attr) : ''}</div>` : ''}`}
+  </details>`;
 }
 function textoEvento(e) {
   switch (e.tipo) {
@@ -2928,7 +3070,8 @@ function htmlAnexo(a) {
 }
 const urlsAnexo = new Map();
 async function hidratarAnexos() { // liga cada foto, áudio e arquivo ao que está guardado no navegador
-  for (const e of $$('#ficha [data-anexo]')) {
+  $$('[data-onda]').forEach(e => desenharOnda(e.dataset.onda));
+  for (const e of $$('[data-anexo]')) {
     const id = e.dataset.anexo;
     if (!urlsAnexo.has(id)) { const blob = await lerAnexo(id); urlsAnexo.set(id, blob ? URL.createObjectURL(blob) : ''); }
     const u = urlsAnexo.get(id);
@@ -2936,19 +3079,23 @@ async function hidratarAnexos() { // liga cada foto, áudio e arquivo ao que est
     if (e.tagName === 'A') e.href = u; else if (!e.src) e.src = u;
   }
 }
-async function gravarAudio() {
+async function gravarAudio(destino = null) {
   if (gravandoAudio) { gravandoAudio.stop(); return; }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return avisar('Este navegador não grava áudio. Use o Chrome.', true);
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
   catch { return avisar('O microfone está bloqueado. Clique no ícone ao lado do endereço do site e permita o microfone.', true); }
-  const rec = new MediaRecorder(stream), partes = [];
+  const formato = ['audio/mp4;codecs=mp4a.40.2', 'audio/ogg;codecs=opus', 'audio/webm'].find(f => MediaRecorder.isTypeSupported(f)); // m4a e ogg abrem melhor fora do navegador
+  const rec = new MediaRecorder(stream, formato ? { mimeType: formato } : {}), partes = [];
+  rec.destino = destino;
   rec.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
   rec.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
     gravandoAudio = null;
-    const blob = new Blob(partes, { type: rec.mimeType || 'audio/webm' });
-    if (blob.size) pendentesAnexo.push({ nome: `audio-${N.hoje()}-${new Date().toTimeString().slice(0, 5).replace(':', 'h')}.webm`, blob });
+    const tipo = (rec.mimeType || 'audio/webm').split(';')[0], blob = new Blob(partes, { type: tipo });
+    const audio = { nome: `audio-${N.hoje()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.${{ 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }[tipo] || 'webm'}`, blob };
+    if (blob.size && destino) return void anexarNaMensagem(destino, [audio]);
+    if (blob.size && !rec.fechou) pendentesAnexo.push(audio);
     desenhar();
   };
   rec.start();
@@ -2961,7 +3108,7 @@ function ficha(l) {
   const links = botoesContato(l, 'botao redondo');
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
   const pend = l.toques.filter(t => t.status === 'pendente'), coms = (l.comentarios || []).map((c, i) => ({ ...c, i })).reverse();
-  const cheia = fichaCheia();
+  const cheia = fichaCheia(), gravaComentario = gravandoAudio && !gravandoAudio.destino;
   const sit = l.valido === true ? ['ok', 'Contato válido'] : l.valido === false ? ['ruim', 'Contato inválido'] : null;
   const escolher = !sit || mudarContato === l.id;
   if (editarDados && editarDados !== l.id) editarDados = null;
@@ -2982,7 +3129,7 @@ function ficha(l) {
     ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ''}
   </section>
   <section class="pilha"><div class="linha entre"><h2>Mensagens</h2>${pend.length ? `<button data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
-    ${pend.some(t => !t.mensagem || !t.data) ? '<p class="suave">Escreva cada mensagem e escolha a data de envio. Só com data ela entra na Agenda.</p>' : ''}
+    ${pend.some(t => !t.mensagem || !t.data) ? '<p class="suave">Clique numa mensagem para abrir. Escreva os balões e escolha a data: só com data ela entra na Agenda. Tudo salva sozinho.</p>' : ''}
     ${!l.sequencia ? `<div class="sem-fluxo-ficha"><p>Este lead está na base, <b>sem fluxo</b>. Coloque num fluxo para ele ganhar as mensagens.</p>
       <div class="linha"><select id="ficha-fluxo" aria-label="Fluxo" style="width:auto;margin:0"><option value="">Escolha o fluxo…</option>${opcoes(E.config.sequencias.map(s => [s.id, s.nome]), '')}</select><button class="forte" data-a="colocarfluxo" data-lead="${l.id}">Colocar no fluxo</button></div></div>` : ''}
     ${msgs.map(t => mensagemFicha(l, t)).join('') || (l.sequencia ? vazio('Nenhuma mensagem neste lead.') : '')}
@@ -3002,9 +3149,9 @@ function ficha(l) {
   <section><details id="comentarios" class="dobra"><summary>Comentários${coms.length ? ` (${coms.length})` : ''}</summary><div class="pilha">
     <form data-f="comentario" data-lead="${l.id}" class="pilha">
       ${pendentesAnexo.length ? `<ul class="anexos-novos">${pendentesAnexo.map((a, i) => `<li>${esc(a.nome)} <span class="suave">${tamanho(a.blob.size)}</span><button type="button" class="texto" data-a="tiraranexo" data-v="${i}">Tirar</button></li>`).join('')}</ul>` : ''}
-      <div class="compositor"><textarea id="novo-comentario" name="texto" rows="1" aria-label="Novo comentário" placeholder="${gravandoAudio ? 'Gravando áudio…' : 'Escreva um comentário…'}"></textarea>
+      <div class="compositor"><textarea id="novo-comentario" name="texto" rows="1" aria-label="Novo comentário" placeholder="${gravaComentario ? 'Gravando áudio…' : 'Escreva um comentário…'}"></textarea>
         <button type="button" class="ic" data-a="anexar" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">${IC.clipe}</button>
-        <button type="button" class="ic ${gravandoAudio ? 'gravando-audio' : ''}" data-a="gravaraudio" aria-label="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}" title="${gravandoAudio ? 'Parar gravação' : 'Gravar áudio'}">${gravandoAudio ? IC.parar : IC.mic}</button>
+        <button type="button" class="ic ${gravaComentario ? 'gravando-audio' : ''}" data-a="gravaraudio" aria-label="${gravaComentario ? 'Parar gravação' : 'Gravar áudio'}" title="${gravaComentario ? 'Parar gravação' : 'Gravar áudio'}">${gravaComentario ? IC.parar : IC.mic}</button>
         <button class="ic enviar" aria-label="Salvar comentário" title="Salvar comentário">${IC.enviar}</button></div>
       <input type="file" id="arquivo-anexo" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"></form>
     ${coms.length ? `<ul class="linha-tempo">${coms.map(c => `<li><div class="com-topo"><time>${hora(c.quando)}${c.editado ? ' <span class="editado">(editado)</span>' : ''}</time>
@@ -3438,7 +3585,7 @@ function textoParaBlob(u) {
 }
 async function backupCompleto() { // dados + fotos, arquivos e áudios dos comentários
   const dados = await pedir('exportar'), anexos = {};
-  for (const l of dados.dados.leads) for (const c of l.comentarios || []) for (const a of c.anexos || []) {
+  for (const l of dados.dados.leads) for (const a of [...(l.comentarios || []).flatMap(c => c.anexos || []), ...l.toques.flatMap(t => (t.partes || []).filter(p => p.anexo).map(p => p.anexo))]) {
     const blob = await lerAnexo(a.id);
     if (blob) anexos[a.id] = await blobParaTexto(blob);
   }
@@ -3574,7 +3721,7 @@ const ACOES = {
   exportarfluxoleads: d => exportarLeads('json', E.leads.filter(l => l.sequencia === d.v && !l.arquivado), nomeFluxo(d.v)),
   exportarfluxo: async d => { const x = await pedir('exportar_fluxo', { id: d.v }); baixarArquivo(`fluxo-${semAcento(x.fluxo.nome).replace(/[^a-z0-9]+/g, '-')}.json`, JSON.stringify(x, null, 1)); avisar(`Fluxo "${x.fluxo.nome}" exportado. Em outro app, use Importar fluxo.`); },
   importarfluxo: () => $('#imp-fluxo').click(),
-  usardata: d => { const x = $(`#td-${d.lead}-${d.n}`); if (x) { x.value = d.v; x.dataset.sujo = 1; avisar(`Data ${dia(d.v)} colocada. Clique em Salvar mensagem.`); } },
+  usardata: d => agir('salvar_mensagens', { lead: d.lead, mensagens: [{ numero: +d.n, data: d.v }] }),
   colocarfluxo: d => { const v = $('#ficha-fluxo')?.value; if (!v) return avisar('Escolha o fluxo.', true); agir('mover_fluxo', { lead: d.lead, destino: v }); },
   fecharnovo: () => { pararDeFalar(); novoAberto = false; novoFluxo = ''; importar = null; textoOriginal = ''; repetido = false; $('#tela').innerHTML = ''; desenhar(); },
   dia: d => { diaSel = d.v; if (d.v.slice(0, 7) !== (mesCal || E.hoje.slice(0, 7))) mesCal = d.v.slice(0, 7); desenhar(); },
@@ -3614,13 +3761,49 @@ const ACOES = {
   selecionar: () => { modoSel = !modoSel; if (!modoSel) sel.clear(); desenhar(); },
   modoficha: () => { guardado.gravar('ficha', fichaCheia() ? '' : 'cheia'); desenhar(); },
   prioridade: d => agir('editar_lead', { lead: d.lead, campos: { prioridade: d.v } }),
-  salvarmsg: d => {
-    const k = `${d.lead}-${d.n}`, texto = $('#tm-' + k).value.trim(), data = $('#td-' + k).value, canal = $('#tc-' + k).value;
-    if (!texto) return avisar('Escreva a mensagem.', true);
-    if (!data) return avisar('Escolha a data de envio. Sem data, a mensagem não entra na Agenda.', true);
-    if (canal === '__novo') return avisar('Escolha onde enviar.', true);
-    ['tm-', 'td-', 'tc-'].forEach(p => limparSujo($('#' + p + k)));
-    agir('salvar_mensagens', { lead: d.lead, mensagens: [{ numero: +d.n, mensagem: texto, data, canal }] });
+  enviarbalao: d => enviarBalao(d.v),
+  anexarmsg: d => $('#aq-' + d.v).click(),
+  gravarmsg: d => gravarAudio(d.v),
+  editarparte: d => { editarParte = d.v || null; desenhar(); $('form[data-f=parte] textarea')?.focus(); },
+  tirarparte: (d, b) => {
+    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para apagar'; return; }
+    gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i });
+  },
+  moverparte: d => { gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'mover', i: d.i, passo: d.passo }); },
+  pegarparte: async (d, b) => {
+    const p = N.partesDe(lead(d.lead).toques.find(t => t.numero === +d.n))[+d.i], k = `${d.lead}-${d.n}`;
+    if (p.texto) { if (!await copiar(p.texto)) return; }
+    else {
+      const u = await urlAnexo(p.anexo.id);
+      if (!u) return avisar('Este anexo não está neste navegador. Restaure o backup que tem ele.', true);
+      const a = Object.assign(document.createElement('a'), { href: u, download: p.anexo.nome });
+      document.body.append(a); a.click(); a.remove(); avisar('Baixado.');
+    }
+    if (d.modo === 'agenda') { gravarFeitos(k, [...new Set([...feitosDe(k), +d.i])]); desenhar(); }
+    else { b.innerHTML = IC.certo; b.classList.add('ok'); setTimeout(() => { b.innerHTML = p.texto ? IC.copiar : IC.baixar; b.classList.remove('ok'); }, 1400); }
+  },
+  recomecar: d => { gravarFeitos(d.v, []); desenhar(); },
+  copiarfoto: async d => { // vai para a área de transferência: é só dar Ctrl+V na conversa
+    try {
+      const p = N.partesDe(lead(d.lead).toques.find(t => t.numero === +d.n))[+d.i], bmp = await createImageBitmap(await lerAnexo(p.anexo.id));
+      const c = Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+      c.getContext('2d').drawImage(bmp, 0, 0);
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(ok => c.toBlob(ok, 'image/png')) })]);
+      avisar('Imagem copiada. Cole na conversa com Ctrl+V.');
+    } catch { avisar('Não consegui copiar a imagem. Use o botão de baixar.', true); }
+  },
+  tocar: async d => {
+    const mesmo = tocando?.id === d.v, antes = tocando;
+    if (antes) { antes.som.pause(); tocando = null; mostrarTocando(antes.id, 0); }
+    if (mesmo) return;
+    const u = await urlAnexo(d.v);
+    if (!u) return avisar('Este áudio não está neste navegador.', true);
+    const som = new Audio(u), fim = () => { if (tocando?.som === som) { tocando = null; mostrarTocando(d.v, 0); } };
+    tocando = { id: d.v, som };
+    som.ontimeupdate = () => { if (tocando?.som === som) mostrarTocando(d.v, Number.isFinite(som.duration) ? som.currentTime / som.duration : 0); };
+    som.onended = fim;
+    som.play().catch(() => { fim(); avisar('Não consegui tocar este áudio.', true); });
+    mostrarTocando(d.v, 0);
   },
   tema: () => { const escuro = document.documentElement.dataset.tema !== 'escuro'; guardado.gravar('tema', escuro ? 'escuro' : ''); aplicarTema(); },
   venda: d => abrirVenda(d.lead),
@@ -3630,11 +3813,7 @@ const ACOES = {
   nicho: d => { filtro.nicho = d.v; $('#linhas').innerHTML = conteudoLeads(); if ($('#barra-massa')) $('#barra-massa').innerHTML = barraMassa('leads'); $$('[data-a=nicho]').forEach(b => b.setAttribute('aria-pressed', semAcento(b.dataset.v) === semAcento(d.v))); },
   ficha: d => { fichaId = d.lead; $('#ficha').innerHTML = ''; desenhar(); },
   fechar: () => $('#ficha').close(),
-  copiar: d => {
-    const campo = $('#ficha').open && document.getElementById(`tm-${d.lead}-${d.n}`);
-    copiar(campo ? campo.value : lead(d.lead).toques.find(t => t.numero === +d.n).mensagem);
-  },
-  enviado: d => agir('enviado', { lead: d.lead, numero: +d.n }),
+  enviado: d => { gravarFeitos(`${d.lead}-${d.n}`, []); return agir('enviado', { lead: d.lead, numero: +d.n }); },
   agendado: d => agir('agendado', { lead: d.lead, numero: d.n, valor: d.v === '1' }),
   feedback: d => {
     if (d.v === 'fechou') return abrirVenda(d.lead);
@@ -3775,6 +3954,10 @@ const FORMS = {
     else { ids.forEach(id => sel.delete(id)); await agir('apagar_varios', { leads: ids }); }
     ids.forEach(id => sel.delete(id));
   },
+  parte: async f => {
+    const d = f.dataset;
+    if (await agir('partes', { lead: d.lead, numero: +d.n, op: f.elements.texto.value.trim() ? 'editar' : 'tirar', i: d.i, texto: f.elements.texto.value }, f)) { gravarFeitos(`${d.lead}-${d.n}`, []); editarParte = null; desenhar(); }
+  },
   editarcom: async f => {
     if (await agir('editar_comentario', { lead: f.dataset.lead, i: f.dataset.i, texto: f.elements.texto.value }, f)) { editarComent = null; desenhar(); }
   },
@@ -3797,7 +3980,7 @@ const FORMS = {
     const r = await agir('salvar_canal', { nome });
     if (!r) return;
     const e = document.getElementById(campo);
-    if (e) { e.value = r.nome; e.dataset.sujo = 1; }
+    if (e) await agir('salvar_mensagens', { lead: e.dataset.lead, mensagens: [{ numero: +e.dataset.n, canal: r.nome }] }, e);
   },
   venda: f => {
     const p = Object.fromEntries(new FormData(f));
@@ -3839,6 +4022,7 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
+  if (x.dataset.balao) { rascunhos[x.id] = x.value; delete x.dataset.sujo; }
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota' || x.id === 'f-aval') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$(`[data-k=${x.dataset.filtro}]`).forEach(b => b.setAttribute('aria-pressed', 'false')); } }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
@@ -3846,6 +4030,15 @@ document.addEventListener('input', e => {
   if (x.id?.startsWith('vd-') && $('#vd-total')) $('#vd-total').innerHTML = resumoContrato();
   if (x.id === 'confirma-apagar') $('#btn-apagar').disabled = x.value !== 'DELETE';
   if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
+});
+let esperaData = 0;
+document.addEventListener('keydown', e => { // Enter vira balão; Shift+Enter pula linha. No celular, Enter pula linha e a bolinha envia
+  const k = e.target.dataset?.balao;
+  if (k && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); enviarBalao(k); }
+});
+document.addEventListener('paste', e => { // colar um print direto na mensagem
+  const k = e.target.dataset?.balao, fs = [...(e.clipboardData?.files || [])];
+  if (k && fs.length) { e.preventDefault(); anexarNaMensagem(k, fs.map((f, i) => ({ nome: f.name && f.name !== 'image.png' ? f.name : `imagem-${N.hoje()}-${Date.now() % 1e5 + i}.png`, blob: f }))); }
 });
 document.addEventListener('change', async e => {
   const x = e.target, campo = x.dataset.toque;
@@ -3876,6 +4069,7 @@ document.addEventListener('change', async e => {
     x.value = '';
     return desenhar();
   }
+  if (x.dataset.arqmsg) { const fs = [...x.files].map(f => ({ nome: f.name, blob: f })); x.value = ''; return anexarNaMensagem(x.dataset.arqmsg, fs); }
   if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
   if (x.id === 'imp-fluxo') { const f = x.files[0]; x.value = ''; if (f) await agir('importar_fluxo', { texto: await f.text() }); return; }
   if (x.id === 'dr-arquivo') { const f = x.files[0]; x.value = ''; if (f) { irPara('ajustes'); await lerParaRestaurar(await f.text(), 'arquivo ' + f.name); $('#restaurar-painel')?.scrollIntoView({ block: 'center' }); } return; }
@@ -3890,6 +4084,11 @@ document.addEventListener('change', async e => {
   }
   if (!campo || (campo === 'data' && !x.value)) return;
   const corpo = { lead: x.dataset.lead, mensagens: [{ numero: +x.dataset.n, [campo]: x.value }] };
+  if (campo === 'data') { // digitando a data, o navegador avisa a cada número: espera terminar
+    clearTimeout(esperaData);
+    if (x.value >= '2020') esperaData = setTimeout(() => agir('salvar_mensagens', corpo, x), 700);
+    return;
+  }
   if (campo !== 'mensagem') return void agir('salvar_mensagens', corpo, x);
   // salva sem redesenhar, para não perder o clique que tirou o foco do campo
   try {
@@ -3906,8 +4105,9 @@ document.addEventListener('change', async e => {
 });
 $('#ficha').addEventListener('close', () => {
   fichaId = null;
-  if (gravandoAudio) gravandoAudio.stop();
-  pendentesAnexo = [];
+  if (gravandoAudio) { gravandoAudio.fechou = true; gravandoAudio.stop(); }
+  pendentesAnexo = []; editarParte = null;
+  if (tocando) { tocando.som.pause(); tocando = null; }
   document.body.append($('#avisos'));
   $('#ficha').innerHTML = '';
   carregar(); // a ficha pode ter mudado o que a agenda mostra
