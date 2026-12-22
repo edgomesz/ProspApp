@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <!-- A página só pode falar com a API do Claude. Nenhum outro envio é permitido. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; connect-src https://api.anthropic.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; style-src 'unsafe-inline' https://accounts.google.com; img-src data: blob:; media-src blob:; connect-src https://api.anthropic.com https://www.googleapis.com https://accounts.google.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try { if (localStorage.getItem('prospeccao.tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'; } catch { /* sem armazenamento */ }</script>
 <title>Prospect App</title>
@@ -309,6 +309,7 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 .painel-filtros label { font-size: 12px; font-weight: 600; color: var(--suave); }
 .painel-filtros select { font-size: 14px; padding: 7px 10px; margin-top: 3px; }
 .busca { margin: 0 0 14px; max-width: 460px; }
+.passos-google { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 .busca input { margin: 0; }
 /* comentários: editar e excluir */
 .com-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
@@ -1556,18 +1557,17 @@ function excluirFluxo(b, id) {
 /* ---------- configuração e biblioteca ---------- */
 function lerNumero(v, nome, min, max, inteiro = false) {
   const n = Number(String(v ?? '').trim().replace(',', '.') || NaN);
-  if (Number.isNaN(n)) throw new Erro(`${nome}: digite um número.`);
+  if (!Number.isFinite(n)) throw new Erro(`${nome}: digite um número.`);
   if (n < min || n > max) throw new Erro(`${nome}: use um valor entre ${min} e ${max}.`);
   return inteiro ? Math.trunc(n) : n;
 }
 function salvarMetas(b, p) {
-  for (const [secao, min, max] of [['metas', 0, 1e6], ['taxas', 0.001, 1], ['regras', 1, 1000]]) {
+  for (const [secao, min, max] of [['metas', -Infinity, Infinity], ['taxas', -Infinity, Infinity], ['regras', 1, 1000]]) {
     for (const [k, v] of Object.entries(p[secao] || {})) {
       if (!(k in b.config[secao])) throw new Erro('Configuração desconhecida: ' + k);
       b.config[secao][k] = lerNumero(v, k.replace(/_/g, ' '), min, max, secao === 'regras' || k.startsWith('leads_') || k === 'clientes_desejados');
     }
   }
-  if (b.config.taxas.reuniao > b.config.taxas.qualificacao) throw new Erro('Qualificados precisa ser igual ou maior que reuniões, porque vem antes no funil.');
   return 'Plano salvo.';
 }
 function salvarPerfil(b, nome) {
@@ -1778,7 +1778,7 @@ function lerResposta(texto) {
 }
 
 return {
-  hoje, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
+  hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarFluxo, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
@@ -1823,15 +1823,26 @@ function abrirBanco() {
   banco ??= new Promise((ok, falha) => {
     const p = indexedDB.open('prospeccao', 1);
     p.onupgradeneeded = () => p.result.createObjectStore('base');
-    p.onsuccess = () => ok(p.result);
+    p.onsuccess = () => {
+      const db = p.result; // se o navegador fechar a conexão (aba parada muito tempo, outra aba atualizou), abre de novo na próxima vez
+      db.onclose = () => { banco = null; };
+      db.onversionchange = () => { db.close(); banco = null; };
+      ok(db);
+    };
     p.onerror = () => { banco = null; falha(new Error('Este navegador não deixou guardar os dados. Saia da janela anônima ou use o Chrome.')); };
   });
   return banco;
 }
 /* Lê, altera e grava em uma transação só. Se der erro no meio, nada muda. Vale também com duas abas abertas. */
 /* anexos (fotos, documentos, áudios): guardados à parte no banco do navegador, pela chave "anexo:<id>" */
+async function comBanco(fazer) { // tenta de novo uma vez se a conexão tinha sido fechada
+  try { return await fazer(await abrirBanco()); }
+  catch (e) { if (e?.name !== 'InvalidStateError') throw e; banco = null; return fazer(await abrirBanco()); }
+}
 async function guardarAnexo(id, blob) {
-  const db = await abrirBanco();
+  return comBanco(db => guardarAnexoEm(db, id, blob));
+}
+async function guardarAnexoEm(db, id, blob) {
   return new Promise((ok, falha) => {
     const tx = db.transaction('base', 'readwrite');
     tx.objectStore('base').put(blob, 'anexo:' + id);
@@ -1840,11 +1851,12 @@ async function guardarAnexo(id, blob) {
   });
 }
 async function lerAnexo(id) {
-  const db = await abrirBanco();
-  return new Promise(ok => { const r = db.transaction('base').objectStore('base').get('anexo:' + id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+  return comBanco(db => new Promise(ok => { const r = db.transaction('base').objectStore('base').get('anexo:' + id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }));
 }
 async function transacao(alterar, gravar) {
-  const db = await abrirBanco();
+  return comBanco(db => transacaoEm(db, alterar, gravar));
+}
+function transacaoEm(db, alterar, gravar) {
   return new Promise((ok, falha) => {
     const tx = db.transaction('base', gravar ? 'readwrite' : 'readonly'), loja = tx.objectStore('base');
     let r, erro;
@@ -2169,7 +2181,7 @@ function cartaoToque(t) {
 function avisoBackup() {
   const ultimo = guardado.ler('backup');
   if (!E.leads.length || (ultimo && ultimo >= N.somarDias(E.hoje, -7))) return '';
-  return `<section class="painel linha entre"><span>${ultimo ? `Seu último backup foi em ${dia(ultimo)}.` : 'Você ainda não fez backup.'} Seus leads ficam só neste navegador.</span><button data-a="baixar">Fazer backup</button></section>`;
+  return `<section class="painel linha entre"><span>${ultimo ? `Seu último backup foi em ${dia(ultimo)}.` : 'Você ainda não fez backup.'} Seus leads ficam só neste navegador.</span>${guardado.ler('google_id') ? '<button data-a="salvardrive">Salvar no Drive</button>' : '<button data-a="baixar">Fazer backup</button>'}</section>`;
 }
 
 /* ---------- agenda: hoje, próximos dias e calendário ---------- */
@@ -2595,7 +2607,8 @@ function ficha(l) {
 const METAS = [['leads_semana', 'Leads por semana'], ['leads_mes', 'Leads por mês'], ['ticket', 'Ticket mensal (R$)'],
   ['min_extracao', 'Minutos para achar e cadastrar um lead'], ['min_mensagens', 'Minutos para escrever as mensagens de um lead'], ['horas_dia', 'Horas por dia para prospectar']];
 const TAXAS = [['resposta', 'Contatados que respondem (%)'], ['reuniao', 'Respostas que viram reunião (%)'], ['fechamento', 'Reuniões que fecham (%)'],
-  ['fechamento_otimista', 'Reuniões que fecham, otimista (%)'], ['validos', 'Extraídos que são válidos (%)'],
+
+  ['validos', 'Extraídos que são válidos (%)'],
   ['contatados', 'Válidos que são contatados (%)'], ['qualificacao', 'Respostas que se qualificam (%)']];
 function progresso(titulo, p) {
   const barra = (n, t) => `<p>${n} de ${p.meta} ${t}</p><div class="trilho fino"><i style="width:${p.meta ? Math.min(100, n / p.meta * 100) : 0}%"></i></div>`;
@@ -2631,7 +2644,7 @@ function telaPainel() {
   <section class="duas">${progresso('Meta desta semana', s)}${progresso('Meta deste mês', m)}</section>
   <section><h2>Previsão</h2><div class="painel rolar"><table>
     <thead><tr><th></th><th class="num">Semana, até agora</th><th class="num">Semana, na meta</th><th class="num">Mês, até agora</th><th class="num">Mês, na meta</th></tr></thead>
-    <tbody>${linha('Leads', p => p.leads)}${linha('Respostas', p => p.respostas)}${linha('Reuniões', p => p.reunioes, duasCasas)}${linha('Fechamentos', p => p.fechamentos, duasCasas)}${linha('Fechamentos, otimista', p => p.fechamentos_otimista, duasCasas)}${linha('Receita mensal nova', p => p.fechamentos * c.metas.ticket, reais)}</tbody></table></div></section>
+    <tbody>${linha('Leads', p => p.leads)}${linha('Respostas', p => p.respostas)}${linha('Reuniões', p => p.reunioes, duasCasas)}${linha('Fechamentos', p => p.fechamentos, duasCasas)}${linha('Receita mensal nova', p => p.fechamentos * c.metas.ticket, reais)}</tbody></table></div></section>
   <section class="duas">
     <div class="painel pilha"><h2>Quantos leads preciso?</h2><label>Clientes que quero fechar<input type="number" min="1" id="clientes" value="${c.metas.clientes_desejados}"></label><div id="conta"></div></div>
     <div class="painel pilha"><h2>Taxas reais</h2><table><tbody>${[['Respondem', 'resposta'], ['Viram reunião', 'reuniao'], ['Fecham', 'fechamento']].map(([t, k]) => `<tr><td>${t}</td><td class="num">${pct(r[k])}</td><td class="num suave">estimativa ${pct(c.taxas[k])}</td></tr>`).join('')}</tbody></table>
@@ -2668,10 +2681,11 @@ function calcular() {
   const n = Math.max(1, Math.floor(+$('#clientes').value || 1)), t = E.config.taxas, m = E.config.metas;
   const conta = f => {
     const leads = Math.ceil(n / (t.resposta * t.reuniao * f) - 1e-9);
+    if (!Number.isFinite(leads) || leads < 0) return '<td class="num">–</td><td class="num">–</td><td class="num">–</td>';
     return `<td class="num">${num(leads)}</td><td class="num">${m.leads_semana ? num(leads / m.leads_semana) : '–'}</td><td class="num">${num(leads * (m.min_extracao + m.min_mensagens) / 60)} h</td>`;
   };
   $('#conta').innerHTML = `<table><thead><tr><th></th><th class="num">Leads</th><th class="num">Semanas</th><th class="num">Trabalho</th></tr></thead>
-    <tbody><tr><td>Conservador</td>${conta(t.fechamento)}</tr><tr><td>Otimista</td>${conta(t.fechamento_otimista)}</tr></tbody></table>
+    <tbody><tr><td>Precisa de</td>${conta(t.fechamento)}</tr></tbody></table>
     <p class="suave pequeno">${n} ${n > 1 ? 'clientes' : 'cliente'} = ${reais(n * m.ticket)} por mês. Conta leads contatados.</p>`;
 }
 
@@ -2763,7 +2777,7 @@ function formTipo(t) {
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
-  return `<div class="cab"><div><h1>Ajustes</h1><p>Seu nome, nichos, tipos de mensagem, backup e conexão com o Claude.</p></div></div>
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Nichos, tipos de mensagem, backup no Drive e conexão com o Claude.</p></div></div>
 
   <section class="painel pilha"><h2>Nichos</h2><p class="suave">Viram etiquetas nos leads e filtros na aba Leads. Um nicho novo digitado no cadastro entra aqui sozinho.</p>
     ${E.nichos.length ? `<div class="chips">${E.nichos.map(n => `<span class="chip">${esc(n)}<button class="x" data-a="tiranicho" data-v="${esc(n)}" aria-label="Tirar ${esc(n)}">×</button></span>`).join('')}</div>` : '<p class="suave">Nenhum nicho cadastrado ainda.</p>'}
@@ -2771,13 +2785,27 @@ const telaAjustes = () => {
   <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
     <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
+  <section class="painel pilha drive"><h2>Google Drive</h2>
+    ${guardado.ler('google_id') ? `<p>Um clique guarda tudo no seu Drive: leads, mensagens, fluxos, comentários e anexos. O app só enxerga o arquivo que ele mesmo cria, “${DRIVE_ARQ}”.</p>
+      <p class="suave">${quandoDrive() ? `Último backup no Drive: ${quandoDrive()}.` : 'Nenhum backup no Drive ainda.'}</p>
+      <div class="linha"><button class="forte" data-a="salvardrive">Salvar no Drive</button><button data-a="trazerdrive">Trazer do Drive</button><button class="texto" data-a="tirargoogle">Trocar o ID do Google</button></div>`
+    : `<p>Para salvar no Drive com um clique, o Google pede um “ID do cliente”, feito uma vez só, de graça, sem cartão. Ele fica guardado neste navegador.</p>
+      <details id="passos-google"><summary>Como criar o ID (uns 5 minutos)</summary><ol class="passos-google">
+        <li>Entre em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/projectcreate">console.cloud.google.com</a> com sua conta Google e crie um projeto chamado “Prospect App”.</li>
+        <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/apis/library/drive.googleapis.com">APIs › Google Drive API</a>, clique em <b>Ativar</b>.</li>
+        <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/overview">Google Auth Platform</a>, configure: nome do app, seu e-mail, público <b>Externo</b>. Em <b>Público-alvo</b>, adicione seu e-mail como usuário de teste.</li>
+        <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/clients">Clientes</a>, crie um cliente do tipo <b>Aplicativo da Web</b>. Em “Origens JavaScript autorizadas”, coloque <b>${esc(location.protocol === 'file:' ? 'https://SEU-USUARIO.github.io' : location.origin)}</b>.</li>
+        <li>Copie o “ID do cliente” (termina em .apps.googleusercontent.com) e cole aqui embaixo.</li></ol></details>
+      <form data-f="googleid" class="linha" style="align-items:end"><label style="flex:1 1 320px">ID do cliente do Google<input id="google-id" autocomplete="off" placeholder="123…apps.googleusercontent.com" required></label><button class="forte">Salvar ID</button></form>
+      ${location.protocol === 'file:' ? '<p class="suave pequeno">Você abriu pelo arquivo do computador. O Drive só funciona pelo link do GitHub.</p>' : ''}`}
+  </section>
   <section class="duas">
     <div class="painel pilha"><h2>Fazer backup</h2><p>Seus leads ficam só neste navegador, neste aparelho. Baixe o arquivo toda semana e guarde no Drive.</p>
       <p class="suave">${ultimo ? `Último backup: ${dia(ultimo)}.` : 'Nenhum backup feito ainda.'} O arquivo tem os contatos dos leads. Não coloque no GitHub.</p>
       <div class="linha"><button class="forte" data-a="baixar">Baixar meus dados</button><button data-a="copiardados">Copiar meus dados</button></div></div>
-    <div class="painel pilha"><h2>Restaurar backup</h2><label>Arquivo do backup<input type="file" id="bk-arquivo" accept=".json,application/json"></label>
+    <div class="painel pilha" id="restaurar-painel"><h2>Restaurar backup</h2><label>Arquivo do backup<input type="file" id="bk-arquivo" accept=".json,application/json"></label>
       <label>Ou cole os dados copiados<textarea id="bk-texto" rows="3"></textarea></label>
-      ${restaurar ? `<p>Este backup tem ${restaurar.leads} leads. Ele substitui os ${E.leads.length} leads que estão aqui agora.</p><div class="linha"><button class="forte" data-a="restaurarsim">Substituir pelos dados do backup</button><button data-a="restaurarnao">Cancelar</button></div>` : '<button data-a="restaurar">Ler backup</button>'}</div>
+      ${restaurar ? `<p>Este backup${restaurar.origem ? ` (${esc(restaurar.origem)})` : ''} tem ${restaurar.leads} leads. Ele substitui os ${E.leads.length} leads que estão aqui agora.</p><div class="linha"><button class="forte" data-a="restaurarsim">Substituir pelos dados do backup</button><button data-a="restaurarnao">Cancelar</button></div>` : '<button data-a="restaurar">Ler backup</button>'}</div>
   </section>
   <section class="painel pilha"><h2>Conexão com o Claude</h2>
     ${chave ? `<p>Conectado com a chave que termina em ${esc(chave.slice(-4))}. Os botões “com o Claude” respondem direto na página.</p><button data-a="desconectar">Desconectar</button>`
@@ -2925,8 +2953,79 @@ function baixarArquivo(nome, texto, tipo = 'application/json') {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
-async function lerParaRestaurar(texto) {
-  try { restaurar = { texto, leads: N.lerBackup(texto).dados.leads.length }; }
+/* ---------- backup no Google Drive (só o arquivo que o app criou; nada mais do seu Drive) ---------- */
+const DRIVE_ARQ = 'Prospect App - backup.json';
+let tokenDrive = null;
+const blobParaTexto = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+function textoParaBlob(u) {
+  const [cab, dados] = String(u).split(','), bin = atob(dados || ''), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: (/data:([^;]+)/.exec(cab) || [])[1] || '' });
+}
+async function backupCompleto() { // dados + fotos, arquivos e áudios dos comentários
+  const dados = await pedir('exportar'), anexos = {};
+  for (const l of dados.dados.leads) for (const c of l.comentarios || []) for (const a of c.anexos || []) {
+    const blob = await lerAnexo(a.id);
+    if (blob) anexos[a.id] = await blobParaTexto(blob);
+  }
+  return JSON.stringify({ ...dados, anexos });
+}
+function carregarGoogle() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  return new Promise((ok, falha) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://accounts.google.com/gsi/client';
+    sc.onload = ok; sc.onerror = () => falha(new Error('Não consegui falar com o Google. Confira a internet.'));
+    document.head.append(sc);
+  });
+}
+async function tokenGoogle() {
+  if (location.protocol === 'file:') throw new Error('O Drive só funciona com o app aberto pelo link do GitHub, não pelo arquivo do computador.');
+  const id = guardado.ler('google_id');
+  if (!id) throw new Error('Antes, cole o ID do cliente do Google em Ajustes › Google Drive.');
+  if (tokenDrive && tokenDrive.ate > Date.now()) return tokenDrive.token;
+  await carregarGoogle();
+  return new Promise((ok, falha) => {
+    google.accounts.oauth2.initTokenClient({
+      client_id: id, scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: r => { if (r.error) return falha(new Error('O Google não liberou o acesso.')); tokenDrive = { token: r.access_token, ate: Date.now() + (Number(r.expires_in) - 60) * 1000 }; ok(r.access_token); },
+      error_callback: e => falha(new Error(e?.type === 'popup_closed' ? 'A janela do Google foi fechada antes de terminar.' : 'A janela do Google não abriu. Libere pop-ups para este site.')),
+    }).requestAccessToken({ prompt: '' });
+  });
+}
+async function driveFetch(url, op = {}) {
+  const t = await tokenGoogle(), r = await fetch(url, { ...op, headers: { Authorization: 'Bearer ' + t, ...(op.headers || {}) } });
+  if (!r.ok) { if (r.status === 401) tokenDrive = null; throw new Error(`O Drive recusou (erro ${r.status}). Tente de novo.`); }
+  return r;
+}
+async function acharNoDrive() {
+  const q = encodeURIComponent(`name='${DRIVE_ARQ}' and trashed=false`);
+  return (await (await driveFetch(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)&spaces=drive`)).json()).files?.[0] || null;
+}
+async function salvarNoDrive() {
+  avisar('Salvando no Drive…');
+  const texto = await backupCompleto(), achado = await acharNoDrive();
+  if (achado) await driveFetch(`https://www.googleapis.com/upload/drive/v3/files/${achado.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: texto });
+  else {
+    const fronteira = 'prospect' + Date.now();
+    await driveFetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${fronteira}` },
+      body: `--${fronteira}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: DRIVE_ARQ, mimeType: 'application/json' })}\r\n--${fronteira}\r\nContent-Type: application/json\r\n\r\n${texto}\r\n--${fronteira}--` });
+  }
+  guardado.gravar('drive', N.agora()); guardado.gravar('backup', N.hoje());
+  desenhar();
+  avisar(`Backup salvo no seu Drive, no arquivo “${DRIVE_ARQ}”.`);
+}
+async function trazerDoDrive() {
+  const achado = await acharNoDrive();
+  if (!achado) throw new Error('Não achei nenhum backup deste app no seu Drive.');
+  const texto = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${achado.id}?alt=media`)).text();
+  await lerParaRestaurar(texto, `do Drive, salvo em ${hora(new Date(new Date(achado.modifiedTime) - new Date().getTimezoneOffset() * 6e4).toISOString())}`);
+  $('#restaurar-painel')?.scrollIntoView({ block: 'center' });
+}
+const quandoDrive = () => { const d = guardado.ler('drive'); return d ? hora(d) : ''; };
+async function lerParaRestaurar(texto, origem = '') {
+  try { let anexos = {}; try { anexos = JSON.parse(texto).anexos || {}; } catch { /* lerBackup avisa */ }
+    restaurar = { texto, origem, anexos, leads: N.lerBackup(texto).dados.leads.length }; }
   catch (e) { restaurar = null; avisar(e.message, true); }
   desenhar();
 }
@@ -3112,7 +3211,7 @@ const ACOES = {
   excluirtipo: async (d, b) => { if (confirmarDuasVezes(b, 'Excluir de vez? Clique de novo')) await agir('excluir_tipo', { id: d.v }); },
   copiarprompt: d => copiar(textoPrompt(d.v)),
   baixar: async () => {
-    baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, JSON.stringify(await pedir('exportar')));
+    baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, await backupCompleto());
     guardado.gravar('backup', N.hoje());
     desenhar();
     avisar('Backup baixado. Se o arquivo não apareceu em Downloads, use “Copiar meus dados” em Ajustes.');
@@ -3124,14 +3223,24 @@ const ACOES = {
   restaurar: () => $('#bk-texto').value.trim() ? lerParaRestaurar($('#bk-texto').value) : avisar('Escolha o arquivo ou cole os dados primeiro.', true),
   restaurarnao: () => { restaurar = null; desenhar(); },
   restaurarsim: async () => {
-    const { texto } = restaurar;
+    const { texto, anexos } = restaurar;
     restaurar = null;
     limparSujo($('#bk-texto'));
+    try { for (const [id, u] of Object.entries(anexos || {})) if (/^A[\w-]+$/.test(id)) await guardarAnexo(id, textoParaBlob(u)); }
+    catch { avisar('Alguns anexos não couberam no navegador. Os dados voltaram mesmo assim.', true); }
     await agir('restaurar', { texto });
   },
+  salvardrive: async (d, b) => { b.disabled = true; try { await salvarNoDrive(); } catch (e) { avisar(e.message, true); } finally { b.disabled = false; } },
+  trazerdrive: async (d, b) => { b.disabled = true; try { await trazerDoDrive(); } catch (e) { avisar(e.message, true); } finally { b.disabled = false; } },
+  tirargoogle: () => { guardado.gravar('google_id', ''); tokenDrive = null; desenhar(); },
   desconectar: () => { guardado.gravar('chave', ''); desenhar(); avisar('Claude desconectado. A chave foi apagada deste navegador.'); },
 };
 const FORMS = {
+  googleid: f => {
+    const v = $('#google-id').value.trim();
+    if (!/\.apps\.googleusercontent\.com$/.test(v)) return avisar('Esse não parece um ID do cliente. Ele termina em .apps.googleusercontent.com.', true);
+    limparSujo(f); guardado.gravar('google_id', v); desenhar(); avisar('ID salvo. Agora é só clicar em Salvar no Drive.');
+  },
   perfil: f => agir('salvar_perfil', { nome: $('#meu-nome').value }, f),
   chave: () => {
     const v = $('#chave').value.trim();
@@ -3197,7 +3306,7 @@ const FORMS = {
     const c = { metas: {}, taxas: {} };
     for (const [k, v] of new FormData(f)) {
       const [secao, nome] = k.split('.'), x = Number(v.trim().replace(',', '.'));
-      if (!v.trim() || Number.isNaN(x)) return avisar('Preencha todas as metas e taxas com números.', true);
+      if (!v.trim() || !Number.isFinite(x)) return avisar('Preencha todas as metas e taxas com números.', true);
       c[secao][nome] = secao === 'taxas' ? x / 100 : x;
     }
     agir('salvar_metas', c, f);
