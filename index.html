@@ -325,6 +325,17 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 .painel-filtros label { font-size: 12px; font-weight: 600; color: var(--suave); }
 .painel-filtros select { font-size: 14px; padding: 7px 10px; margin-top: 3px; }
 .busca { margin: 0 0 14px; max-width: 460px; }
+.recomenda { margin: 2px 0 0; font-size: 12.5px; color: var(--suave); background: var(--verde-claro); border-radius: 10px; padding: 7px 10px; }
+.recomenda button.texto { font-size: 12.5px; padding: 0 0 0 6px; }
+.etiqueta.sem-fluxo { background: #f2efe6; color: #6b5a2c; }
+[data-tema=escuro] .etiqueta.sem-fluxo { background: #2a2417; color: #e2c587; }
+[data-tema=escuro] .menu-texto > summary { background: var(--painel2); }
+.sem-fluxo-ficha { border: 1px dashed var(--borda); border-radius: 14px; padding: 14px; display: grid; gap: 10px; }
+.chip.opcao { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.chip.opcao input { width: auto; margin: 0; accent-color: var(--verde); }
+.chip.opcao:has(input:checked) { border-color: var(--verde); background: var(--verde-claro); color: var(--verde); font-weight: 600; }
+.menu-texto > summary { list-style: none; border: 1px solid var(--borda); border-radius: 12px; padding: 9px 14px; font-weight: 600; color: var(--texto); background: var(--painel); }
+.menu-texto > summary::-webkit-details-marker { display: none; }
 .passos-google { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 .busca input { margin: 0; }
 /* comentários: editar e excluir */
@@ -763,6 +774,26 @@ function somarUteis(d, n, cfg) {
   for (; n > 0; n--) d = proximoUtil(somarDias(d, 1), cfg);
   return d;
 }
+const DIAS_SEMANA = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+function permitidoNoFluxo(cfg, f) { // como o fluxo conta os dias: úteis, corridos ou só alguns dias da semana
+  const modo = f?.dias_modo || 'uteis';
+  if (modo === 'corridos') return () => true;
+  if (modo === 'semana') { const ok = new Set(f.dias_semana?.length ? f.dias_semana : [0, 2, 4]); return d => ok.has(diaSemana(d)); }
+  return d => diaUtil(d, cfg);
+}
+function somarFluxo(cfg, f, d, n) { // primeiro dia permitido a partir de d, depois anda n dias permitidos
+  const ok = permitidoNoFluxo(cfg, f), proximo = x => { for (let i = 0; i < 400 && !ok(x); i++) x = somarDias(x, 1); return x; };
+  d = proximo(d);
+  for (; n > 0; n--) d = proximo(somarDias(d, 1));
+  return d;
+}
+function dataSugerida(cfg, f, l, t) { // a data que o fluxo recomenda para esta mensagem
+  const h = hoje(), doFluxo = l.toques.filter(x => x.sequencia === t.sequencia && x.status !== 'cancelado').sort((a, b) => a.dia - b.dia);
+  const ref = doFluxo.filter(x => x !== t && x.dia < t.dia && (x.enviado_em || x.data)).at(-1);
+  let d = ref ? somarFluxo(cfg, f, ref.enviado_em || ref.data, t.dia - ref.dia) : somarFluxo(cfg, f, h, t.dia - (doFluxo[0]?.dia ?? t.dia));
+  if (d < h) d = somarFluxo(cfg, f, h, 0);
+  return d;
+}
 function uteisEntre(ini, fim, cfg) { // depois de ini, até fim
   let t = 0;
   for (let d = ini; d < fim;) { d = somarDias(d, 1); t += diaUtil(d, cfg); }
@@ -997,8 +1028,9 @@ function canalPossivel(l, canal) {
 const novoToque = (sequencia, numero, dia, tipo, canal) => ({ numero, sequencia, dia, tipo, canal, data: null, mensagem: '', avaliacao: null, status: 'pendente', agendado: false, enviado_em: null });
 const parar = (l, motivo) => pendentes(l).forEach(t => { t.status = 'cancelado'; t.motivo = motivo; });
 function datar(b, l, inicio) {
-  inicio = proximoUtil(inicio, b.config);
-  for (const t of pendentes(l)) if (t.sequencia === l.sequencia) t.data = somarUteis(inicio, t.dia - 1, b.config);
+  const f = b.config.sequencias.find(s => s.id === l.sequencia);
+  inicio = somarFluxo(b.config, f, inicio, 0);
+  for (const t of pendentes(l)) if (t.sequencia === l.sequencia) t.data = somarFluxo(b.config, f, inicio, t.dia - 1);
   return inicio;
 }
 function criarToques(b, l, seqId) {
@@ -1029,10 +1061,10 @@ function definirPrimeiroContato(b, id, data) {
 function reprogramar(b, id, data) { // o primeiro pendente cai na data; os outros mantêm o intervalo
   const l = acharLead(b, id), doFluxo = pendentes(l).filter(t => t.sequencia === l.sequencia), fila = doFluxo.length ? doFluxo : pendentes(l);
   if (!fila.length) throw new Erro('Este lead não tem mensagens pendentes.');
-  const inicio = proximoUtil(lerData(data), b.config);
+  const f = b.config.sequencias.find(s => s.id === l.sequencia), inicio = somarFluxo(b.config, f, lerData(data), 0);
   guardar(l, 'reprogramação');
   const aviso = desmarcarAgendados(l);
-  for (const t of fila) t.data = somarUteis(inicio, Math.max(0, t.dia - fila[0].dia), b.config);
+  for (const t of fila) t.data = somarFluxo(b.config, f, inicio, Math.max(0, t.dia - fila[0].dia));
   if (!l.toques.some(t => t.status === 'enviado')) l.primeiro_contato = inicio;
   evento(l, 'agenda', 'reprogramado', null, { nota: inicio });
   return `Mensagens de ${l.empresa} a partir de ${br(inicio)}.` + aviso;
@@ -1060,7 +1092,7 @@ function adicionarToque(b, id, tipo, canal, dia) {
   if (dia <= ultimo) throw new Erro(`A nova mensagem precisa vir depois do dia ${ultimo}.`);
   guardar(l, 'nova mensagem');
   const t = novoToque(l.sequencia, maiorNumero(l) + 1, dia, tipo, canal), ref = atuais.at(-1);
-  if (ref?.data) t.data = somarUteis(ref.data, dia - ref.dia, b.config);
+  if (ref?.data) t.data = somarFluxo(b.config, b.config.sequencias.find(s => s.id === l.sequencia), ref.data, dia - ref.dia);
   l.toques.push(t);
   return `Mensagem ${t.numero} adicionada em ${l.empresa}.`;
 }
@@ -1165,7 +1197,7 @@ function duplicado(b, d) {
     || (tem(d.instagram) && d.instagram.toLowerCase() === l.instagram.toLowerCase())
     || ['empresa', 'bairro', 'cidade'].every(c => simplificar(d[c]) === simplificar(l[c])));
 }
-function novoLead(b, entrada, forcar = false) {
+function novoLead(b, entrada, forcar = false, fluxo = '') { // sem fluxo: fica só na base, sem mensagens
   const d = lerCampos(entrada), data = hoje();
   if (!d.empresa) throw new Erro('Diga pelo menos o nome da empresa.');
   const rep = duplicado(b, d);
@@ -1173,11 +1205,11 @@ function novoLead(b, entrada, forcar = false) {
   const l = {
     id: 'L' + String(b.dados.proximo_id++).padStart(4, '0'), ...Object.fromEntries(CAMPOS_TEXTO.map(c => [c, ''])),
     google_nota: null, google_avaliacoes: null, valido: null, primeiro_contato: null, mensagens_ate: null, prioridade: 'normal', origem: 'manual', enriquecimento: {}, ...d,
-    criado_em: data, etapa: 'extraido', marcos: { extraido: data }, situacao: 'ativo', sequencia: b.config.sequencias[0].id, toques: [], mensagens_em: null,
+    criado_em: data, etapa: 'extraido', marcos: { extraido: data }, situacao: 'ativo', sequencia: '', toques: [], mensagens_em: null,
     lembrete: null, reuniao: null, historico: [], desfazer: null,
   };
   if (l.valido) marcarEtapa(l, 'valido', data);
-  criarToques(b, l, l.sequencia);
+  if (fluxo) { criarToques(b, l, acharSequencia(b, fluxo).id); l.fluxo_desde = data; }
   if (l.primeiro_contato) l.primeiro_contato = datar(b, l, l.primeiro_contato);
   evento(l, 'cadastro', l.origem);
   b.dados.leads.push(l);
@@ -1368,7 +1400,8 @@ function dicas(b, l) {
     const datas = l.historico.filter(e => e.tipo === 'feedback' || e.tipo === 'toque_enviado').map(e => e.data).sort();
     const parado = datas.length ? uteisEntre(datas.at(-1), hoje(), cfg) : 0;
     if (parado >= cfg.regras.dias_esfriou && fluxoExiste('esfriou')) dica(`Conversa parada há ${parado} dias úteis. Retome com o fluxo de reaquecimento.`, 'mover_fluxo', 'Mover para o fluxo', { destino: 'esfriou' });
-  } else if (enviados.length && fimDoFluxo(acharFluxoOuPrimeiro(b, l.sequencia)).acao === 'nada') dica('Todas as mensagens saíram sem resposta. Mova para outro fluxo ou registre como perdido.');
+  } else if (!l.sequencia) dica('Sem fluxo: coloque num fluxo para ele ganhar as mensagens.');
+  else if (enviados.length && fimDoFluxo(acharFluxoOuPrimeiro(b, l.sequencia)).acao === 'nada') dica('Todas as mensagens saíram sem resposta. Mova para outro fluxo ou registre como perdido.');
   return r;
 }
 
@@ -1471,7 +1504,7 @@ function migrar(b) { // dados de versões anteriores ganham os campos novos
     b.config.fluxos_v = 1;
   }
   for (const l of b.dados.leads) {
-    if (!fs.some(f => f.id === l.sequencia)) l.sequencia = fs[0].id;
+    if (l.sequencia && !fs.some(f => f.id === l.sequencia)) l.sequencia = fs[0].id;
     for (const t of l.toques) if (t.status === 'cancelado') { t.status = 'pendente'; delete t.motivo; } // mensagens canceladas por versões antigas voltam
   }
   return b;
@@ -1499,7 +1532,9 @@ function moverParaFluxo(b, ids, destino) {
   return n === 1 ? `Lead no fluxo ${f.nome}.` : `${n} leads no fluxo ${f.nome}.`;
 }
 function aplicarRegra(b, id, coluna) { // ao entrar numa coluna com automação
-  const l = acharLead(b, id), f = acharFluxoOuPrimeiro(b, l.sequencia);
+  const l = acharLead(b, id);
+  if (!l.sequencia) return null;
+  const f = acharFluxoOuPrimeiro(b, l.sequencia);
   const r = (f.regras || []).find(x => x.coluna === coluna && b.config.sequencias.some(s => s.id === x.destino));
   if (!r) return null;
   const destino = acharSequencia(b, r.destino);
@@ -1521,7 +1556,7 @@ function automatizar(b) { // roda quando o app abre: passa adiante quem terminou
       feitos.push(`${l.empresa} → ${acharSequencia(b, destino).nome}`);
       continue;
     }
-    if (l.situacao !== 'ativo' || l.proximo_fluxo) continue;
+    if (l.situacao !== 'ativo' || l.proximo_fluxo || !l.sequencia) continue;
     const f = acharFluxoOuPrimeiro(b, l.sequencia), fim = fimDoFluxo(f);
     if (fim.acao === 'nada') continue;
     const doFluxo = l.toques.filter(t => t.sequencia === l.sequencia && t.status !== 'cancelado');
@@ -1554,9 +1589,32 @@ function salvarFluxo(b, f) {
     if (!COLUNAS_FLUXO.includes(r.coluna) || !existe(r.destino) || r.destino === f.id) throw new Erro('Confira as automações: coluna e fluxo de destino.');
     return { coluna: r.coluna, destino: r.destino, dias: lerNumero(r.dias ?? 0, 'Dias da automação', 0, 365, true) };
   });
-  if (f.id) Object.assign(acharSequencia(b, f.id), { nome, passos, fim, regras });
-  else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos, fim, regras });
+  const dias_modo = ['uteis', 'corridos', 'semana'].includes(f.dias_modo) ? f.dias_modo : 'uteis';
+  const dias_semana = [...new Set((f.dias_semana || []).map(Number).filter(n => n >= 0 && n <= 6))].sort();
+  if (dias_modo === 'semana' && !dias_semana.length) throw new Erro('Marque pelo menos um dia da semana.');
+  if (f.id) Object.assign(acharSequencia(b, f.id), { nome, passos, fim, regras, dias_modo, dias_semana });
+  else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos, fim, regras, dias_modo, dias_semana });
   return f.id ? `Fluxo "${nome}" salvo. As mensagens novas valem para quem entrar daqui para frente.` : `Fluxo "${nome}" criado.`;
+}
+function exportarFluxo(b, id) {
+  const f = acharSequencia(b, id), nome = x => b.config.sequencias.find(s => s.id === x)?.nome || '';
+  return { app: 'prospect-fluxo', formato: 1, fluxo: { nome: f.nome, dias_modo: f.dias_modo || 'uteis', dias_semana: f.dias_semana || [],
+    passos: f.passos.map(p => ({ dia: p.dia, canal: p.canal, tipo: p.tipo ? (b.biblioteca.tipos.find(t => t.id === p.tipo)?.nome || '') : '' })),
+    fim: { ...fimDoFluxo(f), destino: nome(fimDoFluxo(f).destino) }, regras: (f.regras || []).map(r => ({ ...r, destino: nome(r.destino) })) } };
+}
+function importarFluxo(b, texto) { // ligações com outros fluxos só ficam se existir um fluxo com o mesmo nome aqui
+  let x; try { x = JSON.parse(texto); } catch { throw new Erro('Este arquivo não é um fluxo do app.'); }
+  const f = x?.fluxo;
+  if (x?.app !== 'prospect-fluxo' || !f || !Array.isArray(f.passos)) throw new Erro('Este arquivo não é um fluxo do app.');
+  const porNome = n => b.config.sequencias.find(s => simplificar(s.nome) === simplificar(n))?.id || '';
+  for (const p of f.passos) if (p.canal && !b.config.canais.includes(p.canal)) b.config.canais.push(String(p.canal));
+  const fim = f.fim?.acao === 'fluxo' ? (porNome(f.fim.destino) ? { ...f.fim, destino: porNome(f.fim.destino) } : { acao: 'nada', dias: f.fim.dias || 30, destino: '' }) : f.fim;
+  let nome = String(f.nome || 'Fluxo importado').trim();
+  while (porNome(nome)) nome += ' (importado)';
+  salvarFluxo(b, { nome, dias_modo: f.dias_modo, dias_semana: f.dias_semana, fim,
+    passos: f.passos.map(p => ({ dia: p.dia, canal: p.canal || 'WhatsApp', tipo: b.biblioteca.tipos.find(t => simplificar(t.nome) === simplificar(p.tipo || ''))?.id || '' })),
+    regras: (f.regras || []).map(r => ({ ...r, destino: porNome(r.destino) })).filter(r => r.destino) });
+  return `Fluxo "${nome}" importado.`;
 }
 function ordenarFluxo(b, id, pos) {
   const fs = b.config.sequencias, f = acharSequencia(b, id), de = fs.indexOf(f);
@@ -1789,13 +1847,20 @@ function lerLeads(texto) {
   if (!leads.length) throw new Erro('Não achei nenhum lead com o nome da empresa.');
   return leads;
 }
-function importarLeads(b, lista) { // um lead com problema não impede os outros
+function importarLeads(b, lista, fluxo = '', substituir = false) { // um lead com problema não impede os outros
   const feitos = [], avisos = [];
+  if (fluxo) acharSequencia(b, fluxo);
+  let tirados = 0;
+  if (substituir) { // apaga só a parte que está sendo trocada: os leads deste fluxo, ou os da base sem fluxo
+    const antes = b.dados.leads.length;
+    b.dados.leads = b.dados.leads.filter(l => fluxo ? l.sequencia !== fluxo : !!l.sequencia);
+    tirados = antes - b.dados.leads.length;
+  }
   for (const campos of lista) {
-    try { feitos.push(novoLead(b, campos).empresa); }
+    try { feitos.push(novoLead(b, campos, substituir, fluxo).empresa); }
     catch (e) { if (!(e instanceof Erro)) throw e; avisos.push(`${campos.empresa} não entrou. ${e.message}`); }
   }
-  return { mensagem: feitos.length === 1 ? '1 lead cadastrado.' : `${feitos.length} leads cadastrados.`, avisos };
+  return { mensagem: (feitos.length === 1 ? '1 lead cadastrado' : `${feitos.length} leads cadastrados`) + (fluxo ? ` no fluxo ${acharSequencia(b, fluxo).nome}` : ' na base, sem fluxo') + (tirados ? `, no lugar de ${tirados} que foram apagados.` : '.'), avisos };
 }
 function lerResposta(texto) {
   const s = String(texto ?? ''), a = s.indexOf('{'), z = s.lastIndexOf('}');
@@ -1807,7 +1872,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -1836,7 +1901,7 @@ let E = null; // estado lido do banco
 const pedida = location.hash.slice(1);
 let aba = ABAS[pedida] ? pedida : ANTIGAS[pedida] || 'agenda';
 let fichaId = null, reuniaoDe = null, repetido = false;
-let novoAberto = false, diaSel = null, mesCal = null;
+let novoAberto = false, novoFluxo = '', diaSel = null, mesCal = null;
 let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
@@ -1903,11 +1968,12 @@ const CONSULTAS = {
   versao: c => ({ versao: N.hoje() + '-' + c.versao }),
   interpretar: (c, p) => N.interpretarTexto(p.texto),
   exportar: c => N.exportar(c.base),
+  exportar_fluxo: (c, p) => N.exportarFluxo(c.base, p.id),
   pedido: (c, p) => N.PEDIDOS[p.tipo](c.base, p),
 };
 const GRAVACOES = {
-  importar_leads: (b, p) => N.importarLeads(b, p.leads),
-  novo_lead: (b, p) => { const l = N.novoLead(b, p.campos, p.forcar); return { mensagem: `${l.empresa}: cadastro salvo.`, lead: l.id }; },
+  importar_leads: (b, p) => N.importarLeads(b, p.leads, p.fluxo, p.substituir),
+  novo_lead: (b, p) => { const l = N.novoLead(b, p.campos, p.forcar, p.fluxo); return { mensagem: `${l.empresa}: cadastro salvo.`, lead: l.id }; },
   editar_lead: (b, p) => N.editarLead(b, p.lead, p.campos),
   apagar_lead: (b, p) => N.apagarLead(b, p.lead),
   marcar_valido: (b, p) => N.marcarValido(b, p.lead, p.valor),
@@ -1920,6 +1986,7 @@ const GRAVACOES = {
   excluir_fluxo: (b, p) => N.excluirFluxo(b, p.id),
   arquivar: (b, p) => N.arquivarLead(b, p.lead, p.valor),
   comentar: (b, p) => N.comentar(b, p.lead, p.texto, p.anexos),
+  importar_fluxo: (b, p) => N.importarFluxo(b, p.texto),
   editar_comentario: (b, p) => N.editarComentario(b, p.lead, p.i, p.texto),
   apagar_comentario: (b, p) => N.apagarComentario(b, p.lead, p.i),
   salvar_canal: (b, p) => N.salvarCanal(b, p.nome),
@@ -2260,7 +2327,7 @@ function telaAgenda() {
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
   const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
-  return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo">+ Novo lead</button></div>${avisoBackup()}
+  return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
   <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
   ${pend.length || semData.length ? `<section class="esperando"><h2>Esperando você <span>${pend.length + semData.length}</span></h2>
     <ul>${pend.map(l => `<li><button class="esperando-item" data-a="ficha" data-lead="${l.id}"><span class="ponto"></span><span class="quem"><strong>${esc(l.empresa)}</strong>${l.nicho ? `<small>${esc(l.nicho)}</small>` : ''}</span><span class="acao">Escrever mensagens →</span></button></li>`).join('')}
@@ -2294,13 +2361,15 @@ function camposLead(l, pre, simples = false) {
 }
 let importar = null; // vários leads esperando confirmação
 const blocoNovo = () => `<section class="painel pilha novo">
-  <div class="linha entre"><h2>Novo lead</h2><button class="texto" data-a="fecharnovo">Fechar</button></div>
+  <div class="linha entre"><div><h2>${novoFluxo ? `Novo lead no fluxo ${esc(nomeFluxo(novoFluxo))}` : 'Novo lead na base'}</h2>
+    <p class="suave pequeno">${novoFluxo ? 'Ele já entra com as mensagens e os canais deste fluxo, e aparece na Agenda em “Esperando você”.' : 'Fica só na base, sem fluxo e sem mensagens. Para trabalhar com ele, coloque num fluxo depois.'}</p></div><button class="texto" data-a="fecharnovo">Fechar</button></div>
   ${importar ? `<p>${importar.length} leads nos arquivos:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
-    <div class="linha"><button class="forte" data-a="importarsim">Cadastrar os ${importar.length} leads</button><button data-a="importarnao">Cancelar</button></div>`
+    <div class="linha"><button class="forte" data-a="importarsim" data-v="manter">Adicionar aos que já tem</button><button data-a="importarsim" data-v="substituir">Substituir os ${novoFluxo ? 'deste fluxo' : 'sem fluxo'} por estes</button><button class="texto" data-a="importarnao">Cancelar</button></div>
+    <p class="suave pequeno">Substituir apaga só ${novoFluxo ? 'os leads deste fluxo' : 'os leads da base que estão sem fluxo'}. O resto do app fica como está.</p>`
   : `<div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,application/json" multiple hidden></div>`}
   <form class="pilha" data-f="novo">${camposLead({}, 'n', true)}
     <div class="campos"><label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label></div>
-    <p class="suave pequeno">Mensagens e datas você faz depois, na ficha do lead. Até lá, ele aparece na Agenda em “Esperando você”.</p>
+
     <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
   </form></section>`;
 
@@ -2362,7 +2431,7 @@ function linhasLeads() {
     return `<tr>
       <td>${marca(x)}</td>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div>${linkInsta(x) ? `<div style="margin-top:8px">${linkInsta(x)}</div>` : ''}</td>
-      <td><span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span><div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
+      <td>${x.sequencia ? `<span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span>` : '<span class="etiqueta sem-fluxo">Sem fluxo</span>'}<div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Mensagem ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
@@ -2377,7 +2446,7 @@ function chipsNicho() {
 const reais0 = v => reais(v || 0);
 const colunaDe = l => N.colunaDoLead(l);
 const COLUNAS = () => N.COLUNAS_FLUXO.map(c => [c, N.NOME_COLUNA(c)]);
-const nomeFluxo = id => E.config.sequencias.find(s => s.id === id)?.nome || id;
+const nomeFluxo = id => id ? E.config.sequencias.find(s => s.id === id)?.nome || id : 'Sem fluxo';
 const marca = l => `<input type="checkbox" class="marca" data-sel="${l.id}" ${sel.has(l.id) ? 'checked' : ''} aria-label="Selecionar ${esc(l.empresa)}">`;
 let modoSel = false; // seleção de vários cartões, ligada pelo menu ⋯ do pipeline
 const linksLead = l => [[tem(l.instagram) && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
@@ -2413,9 +2482,10 @@ function barraMassa(lugar) { // ações para os leads marcados
 }
 function pipeline(fluxoId) {
   const geral = fluxoId === 'todos';
-  const leads = E.leads.filter(x => !x.arquivado && (geral || x.sequencia === fluxoId) && filtroTexto(x));
+  const leads = E.leads.filter(x => !x.arquivado && x.sequencia && (geral || x.sequencia === fluxoId) && filtroTexto(x));
   return `<div class="linha entre" style="margin-bottom:8px"><p class="suave pequeno">Arraste os cartões entre as colunas. Mais opções nos três pontinhos.</p>
-    ${menu('Opções do pipeline', `<button data-a="selecionar">${modoSel ? 'Sair da seleção' : 'Selecionar vários'}</button>`)}</div>
+    <div class="linha" style="gap:6px">${geral ? '' : `<button class="mini" data-a="importarleads" data-v="${fluxoId}">Importar</button><button class="mini" data-a="exportarfluxoleads" data-v="${fluxoId}">Exportar</button><button class="mini forte" data-a="novo" data-v="${fluxoId}">+ Novo lead</button>`}
+    ${menu('Opções do pipeline', `<button data-a="selecionar">${modoSel ? 'Sair da seleção' : 'Selecionar vários'}</button>`)}</div></div>
   ${barraMassa('pipeline')}
   <div class="pipeline">${COLUNAS().map(([k, n]) => {
     const aqui = leads.filter(l => colunaDe(l) === k);
@@ -2432,21 +2502,23 @@ function pipeline(fluxoId) {
 const conteudoLeads = () => aba === 'fluxos' ? pipeline(fluxoAberto) : linhasLeads();
 function telaLeads() {
   return `<div class="cab"><div><h1>Leads</h1><p>Sua base: ${E.leads.length === 1 ? '1 lead' : `${E.leads.length} leads`}. O dia a dia de cada um acontece em Fluxos.</p></div>
-    <div class="linha"><button data-a="exportar" data-v="csv">Exportar planilha</button><button data-a="exportar" data-v="json">Exportar para IA</button>${novoAberto ? '' : '<button class="forte" data-a="novo">+ Novo lead</button>'}</div></div>
-  ${novoAberto ? blocoNovo() : ''}
+    <div class="linha"><button data-a="importarleads" data-v="">Importar leads</button>${menuExportar('Exportar', `<button data-a="exportar" data-v="json">Arquivo de leads (.json)</button><button data-a="exportar" data-v="csv">Planilha (.csv)</button>`)}${novoAberto ? '' : '<button class="forte" data-a="novo" data-v="">+ Novo lead</button>'}</div></div>
+  ${novoAberto && !novoFluxo ? blocoNovo() : ''}
   <div id="filtros">${painelFiltros(true)}</div>
   <div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar nos meus leads"></div><div id="barra-massa">${barraMassa('leads')}</div><div id="linhas" class="rolar painel">${conteudoLeads()}</div>`;
 }
-function exportarLeads(formato) { // os marcados, ou os que aparecem com o filtro atual
-  const lista = sel.size ? E.leads.filter(l => sel.has(l.id)) : filtrados();
+const menuExportar = (rot, itens) => `<details class="menu menu-texto"><summary>${rot} ▾</summary><div class="menu-lista">${itens}</div></details>`;
+function exportarLeads(formato, so = null, nome = '') { // os marcados, ou os que aparecem com o filtro atual
+  const lista = so || (sel.size ? E.leads.filter(l => sel.has(l.id)) : filtrados());
   if (!lista.length) return avisar('Nenhum lead para exportar com esse filtro.', true);
   const linhas = lista.map(l => ({ empresa: l.empresa, nicho: l.nicho, bairro: l.bairro, cidade: l.cidade, decisor: l.decisor, whatsapp: l.whatsapp, instagram: l.instagram, site: l.site, maps: l.maps,
     google_nota: l.google_nota, google_avaliacoes: l.google_avaliacoes, contexto: l.contexto, gancho: l.gancho, etapa: E.etapas[l.etapa], situacao: l.arquivado ? 'Arquivado' : SITUACOES[l.situacao],
     fluxo: nomeFluxo(l.sequencia), contato_valido: l.valido === null ? '' : l.valido ? 'sim' : 'não', cadastrado_em: l.criado_em, valor_mensal: l.venda?.mensal ?? '', implantacao: l.venda?.implantacao ?? '' }));
-  if (formato === 'json') return baixarArquivo(`leads-${N.hoje()}.json`, JSON.stringify({ leads: linhas }, null, 1));
+  const arq = `leads${nome ? '-' + semAcento(nome).replace(/[^a-z0-9]+/g, '-') : ''}-${N.hoje()}`;
+  if (formato === 'json') { baixarArquivo(`${arq}.json`, JSON.stringify({ app: 'prospect-leads', leads: linhas }, null, 1)); return avisar(`${linhas.length} ${linhas.length === 1 ? 'lead exportado' : 'leads exportados'}, sem as mensagens. Serve para importar em outro app ou mandar para a IA.`); }
   const cel = v => { const x = String(v ?? ''); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
   const csv = [Object.keys(linhas[0]).join(';'), ...linhas.map(r => Object.values(r).map(cel).join(';'))].join('\r\n');
-  baixarArquivo(`leads-${N.hoje()}.csv`, '\ufeff' + csv, 'text/csv');
+  baixarArquivo(`${arq}.csv`, '\ufeff' + csv, 'text/csv');
 }
 
 /* ---------- mover no pipeline ---------- */
@@ -2497,6 +2569,13 @@ function linkSeguro(u) {
 function seloToque(t) { // usado também ao salvar
   return t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : '';
 }
+function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
+  const f = E.config.sequencias.find(s => s.id === t.sequencia), p = f?.passos.find(x => x.dia === t.dia);
+  if (!f) return '';
+  const sug = N.dataSugerida(E.config, f, l, t), canal = p?.canal || t.canal;
+  return `<p class="recomenda">Este fluxo recomenda: <b>${esc(canal)}</b>, ${f.dias_modo === 'semana' ? `${t.dia}º dia marcado` : `dia ${t.dia}`}, sugestão <b>${N.DIAS_SEMANA[(new Date(sug + 'T12:00').getDay() + 6) % 7].toLowerCase()}, ${dia(sug)}</b>.
+    ${t.data === sug ? '' : `<button type="button" class="texto" data-a="usardata" data-lead="${l.id}" data-n="${t.numero}" data-v="${sug}">Usar esta data</button>`}</p>`;
+}
 function mensagemFicha(l, t) {
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`;
   if (t.status === 'enviado') return `<div class="msg-ficha enviada"><div class="linha entre"><h3>Mensagem ${t.numero}</h3><span class="etiqueta bom">Enviada em ${dia(t.enviado_em)} por ${esc(t.canal)}</span></div>${t.mensagem ? `<div class="msg">${esc(t.mensagem)}</div>` : ''}</div>`;
@@ -2509,7 +2588,7 @@ function mensagemFicha(l, t) {
     <div class="campos">
       <label>Data de envio<input type="date" id="td-${k}" data-msg value="${t.data || ''}"></label>
       <label>Onde enviar<select id="tc-${k}" data-msg data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
-    </div>
+    </div>${recomendacao(l, t)}
     <div class="linha"><button class="forte" data-a="salvarmsg" ${attr}>Salvar mensagem</button>${pronta ? `<button data-a="copiar" ${attr}>Copiar</button><button data-a="enviado" ${attr}>Enviada</button>${botaoAgendado(t, attr)}` : ''}</div>
   </div>`;
 }
@@ -2597,7 +2676,9 @@ function ficha(l) {
   </section>
   <section class="pilha"><div class="linha entre"><h2>Mensagens</h2>${pend.length ? `<button data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
     ${pend.some(t => !t.mensagem || !t.data) ? '<p class="suave">Escreva cada mensagem e escolha a data de envio. Só com data ela entra na Agenda.</p>' : ''}
-    ${msgs.map(t => mensagemFicha(l, t)).join('') || vazio('Nenhuma mensagem neste lead.')}
+    ${!l.sequencia ? `<div class="sem-fluxo-ficha"><p>Este lead está na base, <b>sem fluxo</b>. Coloque num fluxo para ele ganhar as mensagens.</p>
+      <div class="linha"><select id="ficha-fluxo" aria-label="Fluxo" style="width:auto;margin:0"><option value="">Escolha o fluxo…</option>${opcoes(E.config.sequencias.map(s => [s.id, s.nome]), '')}</select><button class="forte" data-a="colocarfluxo" data-lead="${l.id}">Colocar no fluxo</button></div></div>` : ''}
+    ${msgs.map(t => mensagemFicha(l, t)).join('') || (l.sequencia ? vazio('Nenhuma mensagem neste lead.') : '')}
   </section>
   <section><details id="dados-lead" class="dobra"><summary>Dados do lead</summary>
     ${editarDados === l.id ? `<form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
@@ -2738,28 +2819,36 @@ function telaFluxos() {
     const i = pos.get(f.id), ativos = E.leads.filter(l => l.sequencia === f.id && !l.arquivado), espera = E.leads.filter(l => l.proximo_fluxo?.destino === f.id).length;
     const contatados = ativos.filter(l => l.marcos?.contatado).length, resp = ativos.filter(l => l.marcos?.respondeu).length;
     const regras = (f.regras || []).map(r => `${N.NOME_COLUNA(r.coluna)} → <strong>${esc(nomeFluxo(r.destino))}</strong>${r.dias ? ` em ${r.dias} dias` : ''}`);
-    return `<li class="camada" draggable="true" data-fluxo="${f.id}"><span class="no${i ? '' : ' entrada'}">${i + 1}</span>
+    return `<li class="camada" draggable="true" data-fluxo="${f.id}"><span class="no">${i + 1}</span>
       <div class="trilha-corpo"><div class="cartao-fluxo">
-        <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}"><span class="linha" style="gap:8px"><strong>${esc(f.nome)}</strong>${i ? '' : '<span class="etiqueta bom">Entrada</span>'}</span>
-          <span class="suave pequeno">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} em ${f.passos.at(-1).dia} dias úteis${espera ? ` · ${espera} a caminho` : ''}</span></button>
+        <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}"><span class="linha" style="gap:8px"><strong>${esc(f.nome)}</strong></span>
+          <span class="suave pequeno">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} · ${textoDias(f)}${espera ? ` · ${espera} a caminho` : ''}</span></button>
         <div class="numeros"><div><b>${ativos.length}</b><span>leads</span></div><div><b>${resp}</b><span>responderam</span></div><div><b>${contatados ? Math.round(resp / contatados * 100) + '%' : '–'}</b><span>resposta</span></div></div>
-        <div class="acoes-fluxo"><button class="mini" data-a="abrirfluxo" data-v="${f.id}">Abrir ${IC.seta}</button>
+        <div class="acoes-fluxo"><button class="mini" data-a="abrirfluxo" data-v="${f.id}">Abrir ${IC.seta}</button>${menu('Opções do fluxo ' + f.nome, `<button data-a="exportarfluxo" data-v="${f.id}">Exportar fluxo</button><button data-a="exportarfluxoleads" data-v="${f.id}">Exportar os leads deste fluxo</button>`)}
           <span class="ordem"><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i - 1}" aria-label="Subir ${esc(f.nome)}" title="Subir" ${i ? '' : 'disabled'}>↑</button><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i + 1}" aria-label="Descer ${esc(f.nome)}" title="Descer" ${i < fs.length - 1 ? '' : 'disabled'}>↓</button></span></div>
       </div><p class="regra-fluxo">${resumoFim(f)}${regras.length ? ` · ⚡ ${regras.join(' · ')}` : ''}</p></div></li>`;
   };
-  return `<div class="cab"><div><h1>Fluxos</h1><p>O caminho do lead, de cima para baixo. Todo lead novo entra no fluxo 1. Arraste ou use as setas para mudar a ordem.</p></div>
-    <div class="linha"><button data-a="abrirfluxo" data-v="todos">Pipeline geral</button><button class="forte" data-a="abrirfluxo" data-v="novo">+ Novo fluxo</button></div></div>
+  return `<div class="cab"><div><h1>Fluxos</h1><p>O caminho do lead, de cima para baixo. Crie o lead dentro do fluxo para ele já nascer com as mensagens. Arraste ou use as setas para mudar a ordem.</p></div>
+    <div class="linha"><button data-a="importarfluxo">Importar fluxo</button><input type="file" id="imp-fluxo" accept=".json,application/json" hidden><button data-a="abrirfluxo" data-v="todos">Pipeline geral</button><button class="forte" data-a="abrirfluxo" data-v="novo">+ Novo fluxo</button></div></div>
   ${ligados.map(g => `<section class="grupo-fluxos"><p class="rotulo-grupo">Conectados · ${g.length} fluxos</p><ol class="camadas trilha">${g.map(no).join('')}</ol></section>`).join('')}
   ${soltos.length ? `${ligados.length ? '<h2 class="titulo-soltos">Fluxos soltos</h2><p class="suave pequeno" style="margin:-4px 0 10px">Sem automação ligando a outro fluxo. Você move os leads à mão.</p>' : ''}<ol class="camadas trilha soltos">${soltos.map(no).join('')}</ol>` : ''}
   <p class="suave pequeno">A automação roda quando você abre o app: quem terminou um fluxo sem responder, ou tem passagem marcada para hoje, vai para a próxima camada.</p>`;
 }
-const passoHtml = p => `<div class="passo"><label>Dia útil<input type="number" min="1" name="dia" value="${p.dia}"></label><label>Tipo<select name="tipo">${opTipos(p.tipo)}</select></label><label>Canal<select name="canal">${opCanais(p.canal)}</select></label><button type="button" data-a="tirarlinha">Remover</button></div>`;
+const passoHtml = p => `<div class="passo"><label><span class="rot-dia">Dia</span><input type="number" min="1" name="dia" value="${p.dia}"></label><label>Tipo<select name="tipo">${opTipos(p.tipo)}</select></label><label>Canal<select name="canal">${opCanais(p.canal)}</select></label><button type="button" data-a="tirarlinha">Remover</button></div>`;
 const regraHtml = (r, fluxoId) => `<div class="passo regra"><label>Quando entrar em<select name="coluna">${opcoes(COLUNAS(), r.coluna)}</select></label><label>Mandar para o fluxo<select name="destino">${opcoes(E.config.sequencias.filter(s => s.id !== fluxoId).map(s => [s.id, s.nome]), r.destino)}</select></label><label>Depois de (dias)<input type="number" min="0" name="dias" value="${r.dias ?? 0}"></label><button type="button" data-a="tirarlinha">Remover</button></div>`;
+const explicaDias = m => m === 'corridos' ? 'Conta todos os dias, com sábado, domingo e feriado. Dia 1 é o dia do 1º envio, dia 3 é dois dias depois.'
+  : m === 'semana' ? 'As mensagens só caem nos dias marcados. Dia 1 é o primeiro dia marcado, dia 2 é o próximo dia marcado, e assim por diante.'
+  : 'Pula sábado, domingo e feriado. Dia 1 é o dia do 1º envio, dia 3 é dois dias úteis depois.';
+const textoDias = f => (f.dias_modo === 'corridos' ? `em ${f.passos.at(-1).dia} dias corridos` : f.dias_modo === 'semana' ? `só ${(f.dias_semana?.length ? f.dias_semana : [0, 2, 4]).map(i => N.DIAS_SEMANA[i].toLowerCase()).join(', ')}` : `em ${f.passos.at(-1).dia} dias úteis`);
 function configFluxo(f) {
   const fim = N.fimDoFluxo(f), outros = E.config.sequencias.filter(s => s.id !== f.id).map(s => [s.id, s.nome]);
   return `<form data-f="fluxo" data-id="${f.id || ''}" class="pilha">
     <section class="painel pilha"><label>Nome do fluxo<input name="nome" id="fx-nome" required value="${esc(f.nome)}"></label></section>
-    <section class="painel pilha"><h2>Mensagens</h2><p class="suave">Os dias contam a partir do 1º envio, só em dias úteis. Mudanças valem para quem entrar no fluxo daqui para frente.</p>
+    <section class="painel pilha"><h2>Como contar os dias</h2>
+      <div class="chips" role="radiogroup" aria-label="Como contar os dias">${[['uteis', 'Só dias úteis'], ['corridos', 'Dias corridos'], ['semana', 'Dias fixos da semana']].map(([k, n]) => `<label class="chip opcao"><input type="radio" name="dias_modo" value="${k}" ${(f.dias_modo || 'uteis') === k ? 'checked' : ''}>${n}</label>`).join('')}</div>
+      <div class="dias-semana chips" ${(f.dias_modo || 'uteis') === 'semana' ? '' : 'hidden'}>${N.DIAS_SEMANA.map((n, i) => `<label class="chip opcao"><input type="checkbox" name="dias_semana" value="${i}" ${(f.dias_semana?.length ? f.dias_semana : [0, 2, 4]).includes(i) ? 'checked' : ''}>${n}</label>`).join('')}</div>
+      <p class="suave pequeno" id="explica-dias">${explicaDias(f.dias_modo || 'uteis')}</p></section>
+    <section class="painel pilha"><h2>Mensagens</h2><p class="suave">Cada mensagem tem o dia e o canal onde ela vai. Mudanças valem para quem entrar no fluxo daqui para frente.</p>
       <div class="passos">${f.passos.map(passoHtml).join('')}</div><button type="button" data-a="maispasso">+ Adicionar mensagem</button></section>
     <section class="painel pilha"><h2>Quando o fluxo terminar sem resposta</h2>
       <div class="campos"><label>O que fazer<select name="fim_acao">${opcoes(ACOES_FIM, fim.acao)}</select></label>
@@ -2775,11 +2864,12 @@ function telaFluxo() {
   const f = novo ? { nome: '', passos: [{ dia: 1, tipo: '', canal: 'WhatsApp' }], fim: { acao: 'nada', dias: 30, destino: '' }, regras: [] } : E.config.sequencias.find(s => s.id === fluxoAberto);
   const pos = !geral && !novo ? E.config.sequencias.indexOf(f) : -1;
   if (novo) fluxoAba = 'config';
-  const ativos = E.leads.filter(l => (geral || l.sequencia === fluxoAberto) && !l.arquivado).length;
+  const ativos = E.leads.filter(l => l.sequencia && (geral || l.sequencia === fluxoAberto) && !l.arquivado).length;
   return `<div class="cab"><div><button class="texto" data-a="voltarfluxos" style="padding-left:0">← Todos os fluxos</button>
     <h1>${geral ? 'Pipeline geral' : novo ? 'Novo fluxo' : esc(f.nome)}</h1>
-    <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte as mensagens e diga o que acontece no fim.' : `${pos === 0 ? 'Primeiro fluxo: leads novos entram aqui. ' : ''}${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
+    <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte as mensagens e diga o que acontece no fim.' : `${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
     ${geral || novo ? '' : `<div class="linha" role="group" aria-label="Ver">${[['pipeline', 'Pipeline'], ['config', 'Configurar']].map(([k, n]) => `<button data-a="fluxoaba" data-v="${k}" aria-pressed="${fluxoAba === k}">${n}</button>`).join('')}</div>`}</div>
+  ${!novo && !geral && fluxoAba === 'pipeline' && novoAberto && novoFluxo === fluxoAberto ? blocoNovo() : ''}
   ${!novo && (geral || fluxoAba === 'pipeline') ? `<div id="filtros">${painelFiltros(false)}</div><div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar"></div><div id="linhas">${pipeline(fluxoAberto)}</div>` : configFluxo(f)}`;
 }
 
@@ -2899,10 +2989,11 @@ function irPara(a) {
   desenhar();
   scrollTo(0, 0);
 }
-function abrirNovo() {
+function abrirNovo(fluxo = '') {
   if ($('#ficha').open) $('#ficha').close();
-  if (aba !== 'leads') irPara('leads');
-  if (!novoAberto) { novoAberto = true; desenhar(); }
+  if (fluxo) { if (aba !== 'fluxos') irPara('fluxos'); fluxoAberto = fluxo; fluxoAba = 'pipeline'; }
+  else if (aba !== 'leads') irPara('leads');
+  if (!novoAberto || novoFluxo !== fluxo) { novoAberto = true; novoFluxo = fluxo; importar = null; $('#tela').innerHTML = ''; desenhar(); }
   $('.novo')?.scrollIntoView({ block: 'start' });
 }
 /* ---------- falar: transcrição feita pelo próprio navegador ---------- */
@@ -3087,7 +3178,7 @@ async function salvarNovo(forcar) {
   if ($('#n-nicho')) $('#n-nicho').value = nicho;
   campos.valido = { '': null, 1: true, 0: false }[campos.valido];
   try {
-    const r = await pedir('novo_lead', { campos, forcar });
+    const r = await pedir('novo_lead', { campos, forcar, fluxo: novoFluxo });
     $('#tela').innerHTML = '';
     repetido = false;
     novoAberto = false;
@@ -3122,8 +3213,14 @@ function confirmarDuasVezes(b, texto) { // primeiro clique pede confirmação
 }
 const ACOES = {
   aba: d => irPara(d.v),
-  novo: () => abrirNovo(),
-  fecharnovo: () => { pararDeFalar(); novoAberto = false; importar = null; textoOriginal = ''; repetido = false; $('#tela').innerHTML = ''; desenhar(); },
+  novo: d => abrirNovo(d.v === 'primeiro' ? E.config.sequencias[0].id : d.v || ''),
+  importarleads: d => { abrirNovo(d.v || ''); setTimeout(() => $('#im-arquivo')?.click(), 30); },
+  exportarfluxoleads: d => exportarLeads('json', E.leads.filter(l => l.sequencia === d.v && !l.arquivado), nomeFluxo(d.v)),
+  exportarfluxo: async d => { const x = await pedir('exportar_fluxo', { id: d.v }); baixarArquivo(`fluxo-${semAcento(x.fluxo.nome).replace(/[^a-z0-9]+/g, '-')}.json`, JSON.stringify(x, null, 1)); avisar(`Fluxo "${x.fluxo.nome}" exportado. Em outro app, use Importar fluxo.`); },
+  importarfluxo: () => $('#imp-fluxo').click(),
+  usardata: d => { const x = $(`#td-${d.lead}-${d.n}`); if (x) { x.value = d.v; x.dataset.sujo = 1; avisar(`Data ${dia(d.v)} colocada. Clique em Salvar mensagem.`); } },
+  colocarfluxo: d => { const v = $('#ficha-fluxo')?.value; if (!v) return avisar('Escolha o fluxo.', true); agir('mover_fluxo', { lead: d.lead, destino: v }); },
+  fecharnovo: () => { pararDeFalar(); novoAberto = false; novoFluxo = ''; importar = null; textoOriginal = ''; repetido = false; $('#tela').innerHTML = ''; desenhar(); },
   dia: d => { diaSel = d.v; if (d.v.slice(0, 7) !== (mesCal || E.hoje.slice(0, 7))) mesCal = d.v.slice(0, 7); desenhar(); },
   mes: d => {
     const [a, m] = (mesCal || E.hoje.slice(0, 7)).split('-').map(Number), x = new Date(a, m - 1 + Number(d.v), 1);
@@ -3219,15 +3316,20 @@ const ACOES = {
   falar,
   arquivoleads: () => $('#im-arquivo').click(),
   importarnao: () => { importar = null; desenhar(); },
-  importarsim: async () => {
+  importarsim: async (d, b) => {
+    const substituir = d.v === 'substituir', fluxo = novoFluxo;
+    if (substituir) {
+      const n = E.leads.filter(l => fluxo ? l.sequencia === fluxo : !l.sequencia).length;
+      if (n && !confirmarDuasVezes(b, `Apagar os ${n} leads ${fluxo ? 'deste fluxo' : 'sem fluxo'}? Clique de novo`)) return;
+    }
     const leads = [];
     for (const l of importar) {
       const nicho = await ajustarNicho(l.nicho);
       if (nicho === null) return; // cancelou: nada é cadastrado
       leads.push({ ...l, nicho });
     }
-    const r = await agir('importar_leads', { leads });
-    if (r) irPara('leads');
+    const r = await agir('importar_leads', { leads, fluxo, substituir });
+    if (r) { importar = null; novoAberto = false; novoFluxo = ''; $('#tela').innerHTML = ''; desenhar(); }
   },
   forcar: () => salvarNovo(true),
   periodo: d => { verFunil.tipo = d.v; verFunil.indice = 0; desenhar(); },
@@ -3294,7 +3396,8 @@ const FORMS = {
     const passos = $$('.passos .passo', f).map(p => Object.fromEntries($$('[name]', p).map(x => [x.name, x.value])));
     const regras = $$('.regras .passo', f).map(p => Object.fromEntries($$('[name]', p).map(x => [x.name, x.value])));
     const v = n => f.elements[n].value, id = f.dataset.id || null;
-    const r = await agir('salvar_fluxo', { fluxo: { id, nome: v('nome'), passos, regras, fim: { acao: v('fim_acao'), dias: v('fim_dias') || 0, destino: v('fim_destino') } } }, f);
+    const dias_modo = f.querySelector('[name=dias_modo]:checked')?.value || 'uteis', dias_semana = $$('[name=dias_semana]:checked', f).map(x => +x.value);
+    const r = await agir('salvar_fluxo', { fluxo: { id, nome: v('nome'), passos, regras, dias_modo, dias_semana, fim: { acao: v('fim_acao'), dias: v('fim_dias') || 0, destino: v('fim_destino') } } }, f);
     if (!r) return;
     editandoSeq = false;
     if (!id) { fluxoAberto = E.config.sequencias.at(-1).id; fluxoAba = 'pipeline'; }
@@ -3369,6 +3472,7 @@ document.addEventListener('input', e => {
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT' && $('#filtros')) $('#filtros').innerHTML = painelFiltros(aba === 'leads'); }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
+  if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
   if (x.id === 'clientes') calcular();
   if (x.id?.startsWith('vd-') && $('#vd-total')) $('#vd-total').innerHTML = resumoContrato();
   if (x.id === 'confirma-apagar') $('#btn-apagar').disabled = x.value !== 'DELETE';
@@ -3403,6 +3507,7 @@ document.addEventListener('change', async e => {
     return desenhar();
   }
   if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
+  if (x.id === 'imp-fluxo') { const f = x.files[0]; x.value = ''; if (f) await agir('importar_fluxo', { texto: await f.text() }); return; }
   if (x.id === 'dr-arquivo') { const f = x.files[0]; x.value = ''; if (f) { irPara('ajustes'); await lerParaRestaurar(await f.text(), 'arquivo ' + f.name); $('#restaurar-painel')?.scrollIntoView({ block: 'center' }); } return; }
   if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
   if (x.id === 'clientes') {
