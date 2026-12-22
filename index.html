@@ -303,7 +303,23 @@ details.dobra[open] > summary::before { transform: rotate(90deg); }
 .massa .texto { color: #9fd8bf; }
 .regra-col { margin: -4px 0 8px; font-size: 12.5px; color: #7a5200; }
 .cartao.marcado { box-shadow: 0 0 0 2px var(--verde); }
-input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0; padding: 0; border-radius: 4px; flex: none; accent-color: var(--verde); box-shadow: none; }
+input.marca { appearance: none; -webkit-appearance: none; display: inline-grid; place-items: center; width: 18px; height: 18px; margin: 2px 0 0; padding: 0; border-radius: 50%; border: 1.5px solid var(--borda); background: var(--campo); flex: none; box-shadow: none; cursor: pointer; transition: background .15s, border-color .15s; }
+input.marca::before { content: none; display: none; }
+input.marca:hover { border-color: var(--verde); }
+input.marca:checked { background: var(--verde); border-color: var(--verde); }
+input.marca:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E"); background-size: 70%; background-position: center; background-repeat: no-repeat; }
+[data-tema=escuro] input.marca:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317130a' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E"); }
+input.marca:focus { box-shadow: 0 0 0 3px var(--verde-claro); outline: none; }
+.acoes-leads { display: grid; justify-items: end; gap: 6px; position: relative; }
+.mais-leads > summary { list-style: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--borda); background: var(--painel); color: var(--suave); cursor: pointer; transition: transform .2s, background .15s; }
+.mais-leads > summary::-webkit-details-marker { display: none; }
+.mais-leads > summary:hover { background: var(--verde-claro); color: var(--verde); border-color: var(--verde); }
+.mais-leads[open] > summary { transform: rotate(180deg); background: var(--verde-claro); color: var(--verde); }
+.mais-leads { position: relative; }
+.mais-lista { position: absolute; right: 0; top: 36px; z-index: 15; margin: 0 !important; background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; box-shadow: 0 12px 32px rgba(20, 32, 27, .16); padding: 6px; display: grid; min-width: 250px; }
+.mais-lista button { border: 0; background: none; text-align: left; padding: 9px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--texto); }
+.mais-lista button:hover { background: var(--verde-claro); color: var(--verde); }
+[data-tema=escuro] .mais-lista button, [data-tema=escuro] .mais-leads > summary { background: none; }
 .coluna select.mover { margin: 0 0 8px; }
 
 .pipeline { cursor: grab; }
@@ -355,7 +371,7 @@ input.marca { display: inline-block; width: 20px; height: 20px; margin: 2px 0 0;
 #linhas td .etiqueta { font-size: 11.5px; padding: 2px 8px; }
 #linhas td .botao, #linhas td a.botao { font-size: 12.5px; padding: 3px 10px; }
 #linhas td.pequeno, #linhas .pequeno { font-size: 12px; }
-#linhas input.marca { width: 15px; height: 15px; margin-top: 3px; }
+#linhas input.marca { width: 16px; height: 16px; margin-top: 3px; }
 .pipeline.movendo { cursor: grabbing; user-select: none; }
 .pipeline .cartao { cursor: grab; }
 .chave { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 4px; font-size: 13px; color: var(--suave); }
@@ -2502,7 +2518,9 @@ function pipeline(fluxoId) {
 const conteudoLeads = () => aba === 'fluxos' ? pipeline(fluxoAberto) : linhasLeads();
 function telaLeads() {
   return `<div class="cab"><div><h1>Leads</h1><p>Sua base: ${E.leads.length === 1 ? '1 lead' : `${E.leads.length} leads`}. O dia a dia de cada um acontece em Fluxos.</p></div>
-    <div class="linha"><button data-a="importarleads" data-v="">Importar leads</button>${menuExportar('Exportar', `<button data-a="exportar" data-v="json">Arquivo de leads (.json)</button><button data-a="exportar" data-v="csv">Planilha (.csv)</button>`)}${novoAberto ? '' : '<button class="forte" data-a="novo" data-v="">+ Novo lead</button>'}</div></div>
+    <div class="acoes-leads">${novoAberto ? '' : '<button class="forte" data-a="novo" data-v="">+ Novo lead</button>'}
+      <details class="mais-leads"><summary aria-label="Importar e exportar" title="Importar e exportar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+        <div class="mais-lista"><button data-a="importarleads" data-v="">Importar leads</button><button data-a="exportar" data-v="json">Exportar arquivo de leads (.json)</button><button data-a="exportar" data-v="csv">Exportar planilha (.csv)</button></div></details></div></div>
   ${novoAberto && !novoFluxo ? blocoNovo() : ''}
   <div id="filtros">${painelFiltros(true)}</div>
   <div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar nos meus leads"></div><div id="barra-massa">${barraMassa('leads')}</div><div id="linhas" class="rolar painel">${conteudoLeads()}</div>`;
@@ -3461,6 +3479,7 @@ const FORMS = {
 };
 document.addEventListener('click', e => {
   $$('details.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); // fecha o ⋯ ao clicar fora
+  if (!e.target.closest?.('.mais-leads > summary')) $$('details.mais-leads[open]').forEach(m => { m.open = false; });
   if (!e.target.closest?.('.atalho-bolinha')) { const m = $('#atalho-menu'); if (m && !m.hidden) { m.hidden = true; $('.atalho-bolinha').setAttribute('aria-expanded', 'false'); } }
   const b = e.target.closest('[data-a]');
   if (b) ACOES[b.dataset.a](b.dataset, b);
