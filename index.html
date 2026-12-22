@@ -125,7 +125,18 @@ details > :not(summary) { margin-top: 12px; }
 .historico time { color: var(--suave); }
 .lista8 li { display: grid; grid-template-columns: 28px 1fr; padding: 7px 0; }
 
-#avisos { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
+#atalho-dados { position: fixed; right: 20px; bottom: 20px; z-index: 21; display: grid; justify-items: end; gap: 10px; }
+.atalho-bolinha { width: 52px; height: 52px; border-radius: 50%; padding: 0; display: grid; place-items: center; background: var(--verde); color: #fff; border: 0; box-shadow: 0 6px 18px rgba(20, 32, 27, .25); transition: transform .15s; }
+.atalho-bolinha:hover { background: var(--verde2); color: #fff; transform: scale(1.06); }
+.atalho-bolinha[aria-expanded=true] { transform: rotate(-8deg) scale(1.04); }
+.atalho-menu { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; box-shadow: 0 12px 32px rgba(20, 32, 27, .18); padding: 6px; display: grid; min-width: 220px; }
+.atalho-menu[hidden] { display: none; }
+.atalho-menu button { display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 10px 12px; border-radius: 10px; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--texto); }
+.atalho-menu button:hover { background: var(--verde-claro); color: var(--verde); }
+.atalho-menu button svg { color: var(--verde); flex: none; }
+[data-tema=escuro] .atalho-bolinha { color: #17130a; }
+dialog[open] ~ #atalho-dados { display: none; }
+#avisos { position: fixed; right: 20px; bottom: 86px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
 #avisos div { background: var(--texto); color: #fff; border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(20, 32, 27, .2); }
 #avisos .erro { background: var(--ruim); }
 .passo { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
@@ -508,6 +519,16 @@ details.menu > .menu-lista { margin-top: 0; }
 <dialog id="claude" aria-label="Pedir ao Claude"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
+<div id="atalho-dados">
+  <div class="atalho-menu" id="atalho-menu" hidden>
+    <button data-a="salvardrive"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7z"/><path d="M12 11v5M9.8 13.2L12 11l2.2 2.2"/></svg>Salvar no Drive</button>
+    <button data-a="trazerdrive"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7z"/><path d="M12 11v5M9.8 13.8L12 16l2.2-2.2"/></svg>Trazer do Drive</button>
+    <button data-a="baixar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Baixar meus dados</button>
+    <button data-a="importardados"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg>Importar meus dados</button>
+    <input type="file" id="dr-arquivo" accept=".json,application/json" hidden>
+  </div>
+  <button class="atalho-bolinha" data-a="atalho" aria-expanded="false" aria-controls="atalho-menu" aria-label="Backup dos dados" title="Backup dos dados"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg></button>
+</div>
 <script id="nucleo">
 'use strict';
 const N = (() => {
@@ -2788,15 +2809,17 @@ const telaAjustes = () => {
   <section class="painel pilha drive"><h2>Google Drive</h2>
     ${guardado.ler('google_id') ? `<p>Um clique guarda tudo no seu Drive: leads, mensagens, fluxos, comentários e anexos. O app só enxerga o arquivo que ele mesmo cria, “${DRIVE_ARQ}”.</p>
       <p class="suave">${quandoDrive() ? `Último backup no Drive: ${quandoDrive()}.` : 'Nenhum backup no Drive ainda.'}</p>
-      <div class="linha"><button class="forte" data-a="salvardrive">Salvar no Drive</button><button data-a="trazerdrive">Trazer do Drive</button><button class="texto" data-a="tirargoogle">Trocar o ID do Google</button></div>`
+      <div class="linha"><button class="forte" data-a="salvardrive">Salvar no Drive</button><button data-a="trazerdrive">Trazer do Drive</button><button class="texto" data-a="tirargoogle">Trocar o ID do Google</button></div>${ajudaGoogle()}`
     : `<p>Para salvar no Drive com um clique, o Google pede um “ID do cliente”, feito uma vez só, de graça, sem cartão. Ele fica guardado neste navegador.</p>
       <details id="passos-google"><summary>Como criar o ID (uns 5 minutos)</summary><ol class="passos-google">
         <li>Entre em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/projectcreate">console.cloud.google.com</a> com sua conta Google e crie um projeto chamado “Prospect App”.</li>
         <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/apis/library/drive.googleapis.com">APIs › Google Drive API</a>, clique em <b>Ativar</b>.</li>
-        <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/overview">Google Auth Platform</a>, configure: nome do app, seu e-mail, público <b>Externo</b>. Em <b>Público-alvo</b>, adicione seu e-mail como usuário de teste.</li>
+        <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/overview">Google Auth Platform</a>, configure: nome do app, seu e-mail, público <b>Externo</b>. Não precisa publicar: deixe em teste.</li>
+        <li><b>Importante:</b> em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/audience">Público-alvo › Usuários de teste</a>, clique em <b>+ Add users</b> e coloque <b>cada conta Google que vai salvar no Drive</b> (a sua e a de quem mais for usar). Só essas contas conseguem entrar.</li>
         <li>Em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/clients">Clientes</a>, crie um cliente do tipo <b>Aplicativo da Web</b>. Em “Origens JavaScript autorizadas”, coloque <b>${esc(location.protocol === 'file:' ? 'https://SEU-USUARIO.github.io' : location.origin)}</b>.</li>
         <li>Copie o “ID do cliente” (termina em .apps.googleusercontent.com) e cole aqui embaixo.</li></ol></details>
       <form data-f="googleid" class="linha" style="align-items:end"><label style="flex:1 1 320px">ID do cliente do Google<input id="google-id" autocomplete="off" placeholder="123…apps.googleusercontent.com" required></label><button class="forte">Salvar ID</button></form>
+      ${ajudaGoogle()}
       ${location.protocol === 'file:' ? '<p class="suave pequeno">Você abriu pelo arquivo do computador. O Drive só funciona pelo link do GitHub.</p>' : ''}`}
   </section>
   <section class="duas">
@@ -3019,9 +3042,13 @@ async function trazerDoDrive() {
   const achado = await acharNoDrive();
   if (!achado) throw new Error('Não achei nenhum backup deste app no seu Drive.');
   const texto = await (await driveFetch(`https://www.googleapis.com/drive/v3/files/${achado.id}?alt=media`)).text();
+  if (aba !== 'ajustes') irPara('ajustes');
   await lerParaRestaurar(texto, `do Drive, salvo em ${hora(new Date(new Date(achado.modifiedTime) - new Date().getTimezoneOffset() * 6e4).toISOString())}`);
   $('#restaurar-painel')?.scrollIntoView({ block: 'center' });
 }
+const ajudaGoogle = () => `<details id="ajuda-google"><summary>Apareceu “Acesso bloqueado” ou “Erro 403: access_denied”?</summary>
+  <p>A conta escolhida na janela do Google não está na lista de testadores. Entre em <a target="_blank" rel="noreferrer" href="https://console.cloud.google.com/auth/audience">Google Auth Platform › Público-alvo</a>, em <b>Usuários de teste</b> clique em <b>+ Add users</b>, coloque esse e-mail e salve. Espere uns minutos e clique em Salvar no Drive de novo. Ou, na janela do Google, escolha a conta que já está na lista.</p>
+  <p class="suave pequeno">Se aparecer “O Google não verificou este app”, é normal: clique em Continuar. O app é seu e fica em teste, sem precisar publicar.</p></details>`;
 const quandoDrive = () => { const d = guardado.ler('drive'); return d ? hora(d) : ''; };
 async function lerParaRestaurar(texto, origem = '') {
   try { let anexos = {}; try { anexos = JSON.parse(texto).anexos || {}; } catch { /* lerBackup avisa */ }
@@ -3230,6 +3257,8 @@ const ACOES = {
     catch { avisar('Alguns anexos não couberam no navegador. Os dados voltaram mesmo assim.', true); }
     await agir('restaurar', { texto });
   },
+  atalho: (d, b) => { const m = $('#atalho-menu'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', !m.hidden); },
+  importardados: () => $('#dr-arquivo').click(),
   salvardrive: async (d, b) => { b.disabled = true; try { await salvarNoDrive(); } catch (e) { avisar(e.message, true); } finally { b.disabled = false; } },
   trazerdrive: async (d, b) => { b.disabled = true; try { await trazerDoDrive(); } catch (e) { avisar(e.message, true); } finally { b.disabled = false; } },
   tirargoogle: () => { guardado.gravar('google_id', ''); tokenDrive = null; desenhar(); },
@@ -3324,6 +3353,7 @@ const FORMS = {
 };
 document.addEventListener('click', e => {
   $$('details.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); // fecha o ⋯ ao clicar fora
+  if (!e.target.closest?.('.atalho-bolinha')) { const m = $('#atalho-menu'); if (m && !m.hidden) { m.hidden = true; $('.atalho-bolinha').setAttribute('aria-expanded', 'false'); } }
   const b = e.target.closest('[data-a]');
   if (b) ACOES[b.dataset.a](b.dataset, b);
 });
@@ -3368,6 +3398,7 @@ document.addEventListener('change', async e => {
     return desenhar();
   }
   if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
+  if (x.id === 'dr-arquivo') { const f = x.files[0]; x.value = ''; if (f) { irPara('ajustes'); await lerParaRestaurar(await f.text(), 'arquivo ' + f.name); $('#restaurar-painel')?.scrollIntoView({ block: 'center' }); } return; }
   if (x.id === 'bk-arquivo') { if (x.files[0]) lerParaRestaurar(await x.files[0].text()); return; }
   if (x.id === 'clientes') {
     try {
