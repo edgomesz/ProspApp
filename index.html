@@ -267,7 +267,8 @@ button.mini { padding: 5px 12px; font-size: 13px; border-radius: 99px; display: 
 .ic-ficha { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--suave); padding: 7px 10px; border-radius: 10px; font-size: 13.5px; font-weight: 600; transition: background .15s, color .15s; }
 .ic-ficha:hover { background: var(--verde-claro); color: var(--verde); }
 .ic-ficha.fechar-x { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
-.ic-ficha.fechar-x:hover { background: #fbe4df; color: #b3321a; }
+.ic-ficha.fechar-x:hover, .ic-ficha.lixeira:hover { background: #fbe4df; color: #b3321a; }
+.ic-ficha.lixeira { width: 34px; height: 34px; padding: 0; justify-content: center; border-radius: 50%; }
 /* contato: selo */
 .selo-contato { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 99px; font-size: 14px; font-weight: 600; }
 .selo-contato i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
@@ -337,6 +338,33 @@ input.marca:focus { box-shadow: 0 0 0 3px var(--verde-claro); outline: none; }
 .barra-filtros button.mini { color: var(--suave); }
 .barra-filtros button.com-filtro { color: var(--verde); border-color: var(--verde); background: var(--verde-claro); }
 .barra-filtros b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 11px; padding: 0 5px; }
+.grupos-filtro { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; background: var(--painel); border: 1px solid var(--linha); border-radius: 18px; padding: 14px; margin: 0 0 12px; box-shadow: var(--sombra); }
+.grupos-filtro.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .grupos-filtro, .grupos-filtro.tres { grid-template-columns: 1fr 1fr; } }
+.grupo-f { background: var(--painel2); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.titulo-f { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--suave); }
+.sub-f { font-size: 12.5px; font-weight: 600; color: var(--texto); margin-top: 2px; }
+select.sel-filtro { margin: 0; font-size: 13.5px; padding: 7px 10px; border-radius: 10px; background-color: var(--campo); }
+select.sel-filtro:has(option[value=""]:checked) { color: var(--suave); }
+select.sel-filtro:not(:has(option[value=""]:checked)) { border-color: var(--verde); color: var(--texto); font-weight: 600; }
+.seg-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+.seg-f { display: inline-flex; background: var(--fundo); border: 1px solid var(--linha); border-radius: 99px; padding: 2px; }
+.seg-f button, .chips-f button { border: 0; background: none; border-radius: 99px; padding: 4px 11px; font-size: 12.5px; color: var(--suave); }
+.seg-f button[aria-pressed=true] { background: var(--painel); color: var(--verde); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.chips-f { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips-f button { border: 1px solid var(--linha); background: var(--painel); color: var(--texto); }
+.chips-f button[aria-pressed=true] { border-color: var(--verde); background: var(--verde-claro); color: var(--verde); font-weight: 700; }
+.chips-f button.bandeira-f { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; }
+.grupos-filtro .chips-f button.bandeira-f.b-alta, .grupos-filtro .chips-f button.bandeira-f.b-alta:hover { color: #d64532; }
+.grupos-filtro .chips-f button.bandeira-f.b-media, .grupos-filtro .chips-f button.bandeira-f.b-media:hover { color: #d49a00; }
+.grupos-filtro .chips-f button.bandeira-f.b-baixa, .grupos-filtro .chips-f button.bandeira-f.b-baixa:hover { color: #2f6fd6; }
+.grupos-filtro .chips-f button.bandeira-f.b-normal, .grupos-filtro .chips-f button.bandeira-f.b-normal:hover { color: #9aa39f; }
+.chips-f button.bandeira-f[aria-pressed=true] { background: var(--painel); box-shadow: 0 0 0 2px currentColor inset; border-color: transparent; }
+.nota-f { display: flex; align-items: center; gap: 6px; border: 1px solid var(--linha); background: var(--painel); border-radius: 99px; padding: 3px 12px; font-size: 12.5px; color: var(--suave); }
+.nota-f.on { border-color: var(--verde); color: var(--verde); }
+.nota-f input { border: 0; box-shadow: none !important; background: none; width: 42px; margin: 0; padding: 3px 0; font-size: 13px; color: var(--texto); }
+.limpar-f { margin-top: auto; align-self: flex-start; padding: 0; }
+[data-tema=escuro] .seg-f button, [data-tema=escuro] .chips-f button:not([aria-pressed=true]) { background: none; }
 .painel-filtros { background: var(--painel); border: 1px solid var(--linha); border-radius: 16px; padding: 14px; margin: 0 0 12px; gap: 10px 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .painel-filtros label { font-size: 12px; font-weight: 600; color: var(--suave); }
 .painel-filtros select { font-size: 14px; padding: 7px 10px; margin-top: 3px; }
@@ -352,6 +380,11 @@ input.marca:focus { box-shadow: 0 0 0 3px var(--verde-claro); outline: none; }
 .chip.opcao:has(input:checked) { border-color: var(--verde); background: var(--verde-claro); color: var(--verde); font-weight: 600; }
 .menu-texto > summary { list-style: none; border: 1px solid var(--borda); border-radius: 12px; padding: 9px 14px; font-weight: 600; color: var(--texto); background: var(--painel); }
 .menu-texto > summary::-webkit-details-marker { display: none; }
+button.perigo svg { vertical-align: -3px; margin-right: 2px; }
+button.forte-perigo { background: #b3321a; border-color: #b3321a; color: #fff; }
+button.forte-perigo:hover:not(:disabled) { background: #8f2713; color: #fff; }
+button.forte-perigo:disabled { opacity: .45; }
+[data-tema=escuro] button.forte-perigo { background: #b3321a; color: #fff; }
 .passos-google { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 .busca input { margin: 0; }
 /* comentários: editar e excluir */
@@ -427,7 +460,7 @@ input.marca:focus { box-shadow: 0 0 0 3px var(--verde-claro); outline: none; }
 [data-tema=escuro] .trilha .no.entrada { background: var(--verde); }
 [data-tema=escuro] .trilha:not(.soltos) .camada:not(:last-child)::after { background: #3a3428; }
 [data-tema=escuro] .grupo-fluxos { background: #16161a; border-color: #2a2a30; box-shadow: 0 12px 28px rgba(0,0,0,.4); }
-[data-tema=escuro] .ic-ficha.fechar-x:hover, [data-tema=escuro] .selo-contato.ruim { background: #3a1d17; color: #f0a593; }
+[data-tema=escuro] .ic-ficha.lixeira:hover, [data-tema=escuro] .ic-ficha.fechar-x:hover, [data-tema=escuro] .selo-contato.ruim { background: #3a1d17; color: #f0a593; }
 [data-tema=escuro] .camada-corpo:hover { background: var(--painel2); }
 [data-tema=escuro] .massa { background: #2a2417; color: var(--texto); }
 [data-tema=escuro] .massa .texto, [data-tema=escuro] .regra-col { color: #e2c587; }
@@ -1252,6 +1285,12 @@ function apagarLead(b, id) {
   b.dados.leads.splice(b.dados.leads.indexOf(l), 1);
   return `${l.empresa}: lead apagado.`;
 }
+function apagarVarios(b, ids) {
+  const alvo = new Set([].concat(ids)), antes = b.dados.leads.length;
+  b.dados.leads = b.dados.leads.filter(l => !alvo.has(l.id));
+  const n = antes - b.dados.leads.length;
+  return n === 1 ? '1 lead apagado.' : `${n} leads apagados.`;
+}
 const agendadosOrfaos = l => l.toques.filter(t => t.status === 'cancelado' && t.agendado).map(t => `${t.numero} (${t.canal})`).join(', ');
 function registrarFeedback(b, id, tipo, nota, data, reuniao) {
   if (!(tipo in FEEDBACKS)) throw new Erro('Feedback desconhecido.');
@@ -1887,7 +1926,7 @@ function lerResposta(texto) {
 return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
+  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
@@ -1921,7 +1960,7 @@ let novoAberto = false, novoFluxo = '', diaSel = null, mesCal = null;
 let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
-const filtro = { busca: '', etapa: '', situacao: 'ativo', nicho: '', cidade: '', insta: '', whats: '', nota: '' };
+const filtro = { busca: '', etapa: '', situacao: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '' };
 const verFunil = { tipo: 'semanas', indice: 0 };
 
 /* ---------- gravação: tudo fica no IndexedDB deste navegador ---------- */
@@ -2003,6 +2042,7 @@ const GRAVACOES = {
   arquivar: (b, p) => N.arquivarLead(b, p.lead, p.valor),
   comentar: (b, p) => N.comentar(b, p.lead, p.texto, p.anexos),
   importar_fluxo: (b, p) => N.importarFluxo(b, p.texto),
+  apagar_varios: (b, p) => N.apagarVarios(b, p.leads),
   editar_comentario: (b, p) => N.editarComentario(b, p.lead, p.i, p.texto),
   apagar_comentario: (b, p) => N.apagarComentario(b, p.lead, p.i),
   salvar_canal: (b, p) => N.salvarCanal(b, p.nome),
@@ -2409,30 +2449,45 @@ const seloPrio = p => p && p !== 'normal' ? `<span class="prio prio-${p}" title=
 const BANDEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 21V4h1.5v1H19l-2.5 4.5L19 14H6.5v7z"/></svg>';
 const SITUACOES = { ativo: 'Ativo', adiado: 'Falar depois', sem_interesse: 'Sem interesse', perdido: 'Perdido', fechado: 'Fechado' };
 const PESO = { alta: 0, media: 1, baixa: 2, normal: 3 }; // prioridade 1, 2, 3 e 4
+const NOTAS = [['4.5', '4,5+'], ['4', '4+'], ['3', '3+'], ['sem', 'Sem nota']];
 function filtroExtra(x) {
   const sim = (v, f) => !f || (f === 'sim') === !!tem(v);
-  const nota = Number(String(x.google_nota ?? '').replace(',', '.'));
-  return (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho)) && (!filtro.cidade || semAcento(x.cidade) === semAcento(filtro.cidade))
-    && sim(x.instagram, filtro.insta) && sim(x.whatsapp || x.telefone, filtro.whats)
-    && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : nota >= Number(filtro.nota)));
+  const nota = Number(String(x.google_nota ?? '').replace(',', '.')), minimo = Number(String(filtro.nota).replace(',', '.'));
+  const igual = (k, v) => !filtro[k] || semAcento(v) === semAcento(filtro[k]);
+  return igual('nicho', x.nicho) && igual('cidade', x.cidade) && igual('bairro', x.bairro)
+    && sim(x.instagram, filtro.insta) && sim(x.whatsapp || x.telefone, filtro.whats) && sim(x.site, filtro.site)
+    && (!filtro.prio || x.prioridade === filtro.prio)
+    && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : !Number.isFinite(minimo) || nota >= minimo));
 }
-function painelFiltros(leads) { // botão "Filtros" que abre os campos; fica acima do buscar
-  const ativos = ['nicho', 'cidade', 'insta', 'whats', 'nota', ...(leads ? ['etapa', 'situacao'] : [])].filter(k => filtro[k] && !(k === 'situacao' && filtro[k] === 'ativo')).length;
-  const cidades = [...new Map(E.leads.filter(l => l.cidade).map(l => [semAcento(l.cidade), l.cidade])).values()].sort();
-  const simNao = (k, rot) => `<label>${rot}<select data-filtro="${k}">${opcoes([['', 'Tanto faz'], ['sim', 'Tem'], ['nao', 'Não tem']], filtro[k])}</select></label>`;
+const CHAVES_FILTRO = ['nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'prio', 'etapa', 'situacao'];
+function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
+  const ativos = CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
+  const lista = c => [...new Map(E.leads.filter(l => l[c]).map(l => [semAcento(l[c]), l[c]])).values()].sort((x, y) => x.localeCompare(y));
+  const caixa = (k, rot, ops) => `<select class="sel-filtro" data-filtro="${k}" aria-label="${rot}">${opcoes([['', rot], ...ops], filtro[k])}</select>`;
+  const seg = (k, rot) => `<div class="seg-linha"><span>${rot}</span><span class="seg-f" role="group" aria-label="${rot}">${[['sim', 'Tem'], ['nao', 'Não']].map(([v, t]) => `<button data-a="filtroval" data-k="${k}" data-v="${v}" aria-pressed="${filtro[k] === v}">${t}</button>`).join('')}</span></div>`;
+  const notaDigitada = NOTAS.some(([v]) => v === filtro.nota) ? '' : filtro.nota;
   return `<div class="barra-filtros"><button class="mini${ativos ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${ativos ? ` <b>${ativos}</b>` : ''}</button>${ativos ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>
-  ${filtrosAbertos ? `<div class="painel-filtros campos">
-    <label>Nicho<select data-filtro="nicho">${opcoes([['', 'Todos'], ...E.nichos.map(n => [n, n])], filtro.nicho)}</select></label>
-    <label>Cidade<select data-filtro="cidade">${opcoes([['', 'Todas'], ...cidades.map(c => [c, c])], filtro.cidade)}</select></label>
-    ${simNao('insta', 'Instagram')}${simNao('whats', 'WhatsApp')}
-    <label>Nota no Google<select data-filtro="nota">${opcoes([['', 'Qualquer'], ['4.5', '4,5 ou mais'], ['4', '4 ou mais'], ['3', '3 ou mais'], ['sem', 'Sem nota']], filtro.nota)}</select></label>
-    ${leads ? `<label>Etapa do funil<select id="f-etapa" data-filtro="etapa">${opcoes([['', 'Todas'], ...Object.entries(E.etapas)], filtro.etapa)}</select></label>
-    <label>Situação<select id="f-situacao" data-filtro="situacao">${opcoes([['', 'Todas'], ['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']], filtro.situacao)}</select></label>` : ''}
+  ${filtrosAbertos ? `<div class="grupos-filtro${leads ? '' : ' tres'}">
+    <div class="grupo-f"><span class="titulo-f">Onde está</span>${caixa('nicho', 'Nicho', E.nichos.map(n => [n, n]))}${caixa('cidade', 'Cidade', lista('cidade').map(c => [c, c]))}${caixa('bairro', 'Bairro', lista('bairro').map(c => [c, c]))}</div>
+    <div class="grupo-f"><span class="titulo-f">Contatos</span>${seg('insta', 'Instagram')}${seg('whats', 'WhatsApp')}${seg('site', 'Site')}</div>
+    <div class="grupo-f"><span class="titulo-f">Qualidade</span><span class="sub-f">Nota no Google</span>
+      <div class="chips-f">${NOTAS.map(([v, t]) => `<button data-a="filtroval" data-k="nota" data-v="${v}" aria-pressed="${filtro.nota === v}">${t}</button>`).join('')}</div>
+      <label class="nota-f${notaDigitada ? ' on' : ''}">ou <input id="f-nota" data-filtro="nota" inputmode="decimal" placeholder="4,2" value="${esc(notaDigitada)}" aria-label="Nota mínima"> ou mais</label>
+      <span class="sub-f">Prioridade</span>
+      <div class="chips-f">${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira-f b-${v}" data-a="filtroval" data-k="prio" data-v="${v}" aria-pressed="${filtro.prio === v}" aria-label="${rot}" title="${rot}">${BANDEIRA}</button>`).join('')}</div></div>
+    ${leads ? `<div class="grupo-f"><span class="titulo-f">No funil</span>${caixa('etapa', 'Etapa', Object.entries(E.etapas))}
+      ${caixa('situacao', 'Situação', [['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']])}
+      ${ativos ? '<button class="texto limpar-f" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>` : ''}
   </div>` : ''}`;
+}
+function atualizarFiltros() {
+  $('#linhas').innerHTML = conteudoLeads();
+  if ($('#filtros')) $('#filtros').innerHTML = painelFiltros(aba === 'leads');
+  if ($('#barra-massa')) $('#barra-massa').innerHTML = barraMassa('leads');
 }
 function filtrados() {
   const b = semAcento(filtro.busca);
-  const naSituacao = x => !filtro.situacao || (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.valido === false
+  const naSituacao = x => !filtro.situacao ? !x.arquivado : (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.valido === false
     : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
   return E.leads
     .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
@@ -2442,7 +2497,8 @@ function filtrados() {
 function linhasLeads() {
   const l = filtrados();
   if (!l.length) return vazio(E.leads.length ? 'Nenhum lead com esse filtro.' : 'Nenhum lead ainda. Clique em Novo lead.');
-  return `<table><thead><tr><th><span class="sr">Selecionar</span></th><th>Lead</th><th>Fluxo e etapa</th><th>Próxima mensagem</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
+  const todos = l.every(x => sel.has(x.id));
+  return `<table><thead><tr><th><input type="checkbox" class="marca" data-todos ${todos ? 'checked' : ''} aria-label="Selecionar todos" title="Selecionar todos"></th><th>Lead</th><th>Fluxo e etapa</th><th>Próxima mensagem</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td>${marca(x)}</td>
@@ -2494,7 +2550,7 @@ function barraMassa(lugar) { // ações para os leads marcados
   return `<div class="massa painel linha"><strong>${ids.length} ${ids.length === 1 ? 'selecionado' : 'selecionados'}</strong>
     ${lugar === 'pipeline' ? `<label class="sr" for="massa-coluna">Mover selecionados para a coluna</label><select id="massa-coluna" data-massa="coluna"><option value="">Mover para a coluna…</option>${COLUNAS().filter(([k]) => k !== 'fechado').map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>` : ''}
     <label class="sr" for="massa-fluxo">Transferir selecionados para o fluxo</label><select id="massa-fluxo" data-massa="fluxo"><option value="">Transferir para o fluxo…</option>${opcoes(fluxos, '')}</select>
-    <button data-a="arquivarsel">Arquivar</button><button class="texto" data-a="limparsel">Limpar seleção</button>${lugar === 'pipeline' ? '<button class="texto" data-a="selecionar">Sair da seleção</button>' : ''}</div>`;
+    <button data-a="arquivarsel">Arquivar</button><button class="perigo" data-a="apagarsel">${IC.lixo} Apagar</button>${lugar === 'leads' ? `<button class="texto" data-a="selecionartodos">${filtrados().every(l => sel.has(l.id)) ? 'Desmarcar todos' : `Selecionar todos (${filtrados().length})`}</button>` : ''}<button class="texto" data-a="limparsel">Limpar seleção</button>${lugar === 'pipeline' ? '<button class="texto" data-a="selecionar">Sair da seleção</button>' : ''}</div>`;
 }
 function pipeline(fluxoId) {
   const geral = fluxoId === 'todos';
@@ -2680,6 +2736,7 @@ function ficha(l) {
   if (editarDados && editarDados !== l.id) editarDados = null;
   return `<div class="faixa-ficha"><span>Lead</span><div class="linha" style="gap:4px;flex-wrap:nowrap">
     <button class="ic-ficha" data-a="modoficha" title="${cheia ? 'Ver na lateral' : 'Ver em tela cheia'}">${cheia ? IC.lateral + 'Lateral' : IC.expandir + 'Expandir'}</button>
+    <button class="ic-ficha lixeira" data-a="apagar" data-lead="${l.id}" aria-label="Apagar lead" title="Apagar lead">${IC.lixo}</button>
     <button class="ic-ficha fechar-x" data-a="fechar" aria-label="Fechar" title="Fechar">${IC.x}</button></div></div>
   <h1>${esc(l.empresa)}</h1>
   ${l.decisor ? `<p class="decisor">${esc(l.decisor)}</p>` : ''}
@@ -3007,6 +3064,17 @@ function irPara(a) {
   desenhar();
   scrollTo(0, 0);
 }
+function abrirApagar(ids) {
+  if (!ids.length) return avisar('Marque os leads que quer apagar.', true);
+  reuniaoDe = ids;
+  const nome = ids.length === 1 ? esc(lead(ids[0]).empresa) : `${ids.length} leads`;
+  $('#reuniao').innerHTML = `<form data-f="apagar" class="pilha"><h2>Tem certeza que deseja apagar ${nome}?</h2>
+    <p>${ids.length === 1 ? 'O lead, as mensagens, os comentários e o histórico' : 'Esses leads, com mensagens, comentários e histórico,'} somem de vez. Para confirmar, escreva <strong>DELETE</strong>, em maiúsculas.</p>
+    <label>Confirmação<input id="confirma-apagar" autocomplete="off" placeholder="DELETE"></label>
+    <div class="linha"><button class="perigo forte-perigo" id="btn-apagar" disabled>Quero apagar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
+  $('#reuniao').showModal();
+  $('#confirma-apagar').focus();
+}
 function abrirNovo(fluxo = '') {
   if ($('#ficha').open) $('#ficha').close();
   if (fluxo) { if (aba !== 'fluxos') irPara('fluxos'); fluxoAberto = fluxo; fluxoAba = 'pipeline'; }
@@ -3315,22 +3383,19 @@ const ACOES = {
     editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
-  limparfiltros: () => { Object.assign(filtro, { nicho: '', cidade: '', insta: '', whats: '', nota: '', etapa: '', situacao: 'ativo' }); desenhar(); },
+  limparfiltros: () => { Object.assign(filtro, { nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '', etapa: '', situacao: '' }); desenhar(); },
+  filtroval: d => { filtro[d.k] = filtro[d.k] === d.v ? '' : d.v; atualizarFiltros(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
   dica: d => { const x = lead(d.lead).dicas[+d.v]; if (x.acao === 'claude_toques') pedirClaude({ tipo: 'toques', lead: d.lead }); else agir(x.acao, { lead: d.lead, ...x.params }); },
   inicio: d => { const data = $('#inicio').value; limparSujo($('#inicio')); agir(d.v, { lead: d.lead, data }); },
   maistoque: d => agir('adicionar_toque', { lead: d.lead, tipo: $('#nt-tipo').value, canal: $('#nt-canal').value, dia: $('#nt-dia').value }, $('#mais-toque')),
   sequencia: d => { const v = $('#nova-seq').value; if (!v) return avisar('Escolha o fluxo.', true); agir('mover_fluxo', { lead: d.lead, destino: v }, $('#mais-toque')); },
-  apagar: d => {
-    reuniaoDe = d.lead;
-    $('#reuniao').innerHTML = `<form data-f="apagar" class="pilha"><h2>Apagar ${esc(lead(d.lead).empresa)}?</h2>
-      <p>Tem certeza? O lead, as mensagens e o histórico somem de vez. Para confirmar, escreva <strong>DELETE</strong>.</p>
-      <label>Confirmação<input id="confirma-apagar" autocomplete="off" placeholder="DELETE"></label>
-      <div class="linha"><button class="perigo" id="btn-apagar" disabled>Apagar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
-    $('#reuniao').showModal();
-    $('#confirma-apagar').focus();
-  },
+  apagarsel: () => abrirApagar([...sel].filter(id => lead(id))),
+  selecionartodos: () => { const ids = (aba === 'fluxos' ? [] : filtrados()).map(l => l.id); const todos = ids.every(id => sel.has(id)); ids.forEach(id => todos ? sel.delete(id) : sel.add(id)); desenhar(); },
+  apagar: d => abrirApagar([d.lead]),
+
+
   falar,
   arquivoleads: () => $('#im-arquivo').click(),
   importarnao: () => { importar = null; desenhar(); },
@@ -3425,7 +3490,10 @@ const FORMS = {
   apagar: async f => {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para apagar.', true);
     $('#reuniao').close();
-    await agir('apagar_lead', { lead: reuniaoDe });
+    const ids = [].concat(reuniaoDe);
+    if (ids.length === 1) { if ($('#ficha').open && fichaId === ids[0]) $('#ficha').close(); await agir('apagar_lead', { lead: ids[0] }); }
+    else { ids.forEach(id => sel.delete(id)); await agir('apagar_varios', { leads: ids }); }
+    ids.forEach(id => sel.delete(id));
   },
   editarcom: async f => {
     if (await agir('editar_comentario', { lead: f.dataset.lead, i: f.dataset.i, texto: f.elements.texto.value }, f)) { editarComent = null; desenhar(); }
@@ -3489,7 +3557,7 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
-  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT' && $('#filtros')) $('#filtros').innerHTML = painelFiltros(aba === 'leads'); }
+  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$('[data-k=nota]').forEach(b => b.setAttribute('aria-pressed', 'false')); } }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
   if (x.id === 'clientes') calcular();
@@ -3509,6 +3577,7 @@ document.addEventListener('change', async e => {
     $('#novo-canal').focus();
     return;
   }
+  if ('todos' in x.dataset) { filtrados().forEach(l => x.checked ? sel.add(l.id) : sel.delete(l.id)); return desenhar(); }
   if (x.dataset.sel) { if (x.checked) sel.add(x.dataset.sel); else sel.delete(x.dataset.sel); delete x.dataset.sujo; return desenhar(); }
   if (x.dataset.transferir) { const v = x.value; x.value = ''; if (v) await agir('mover_fluxo', { leads: x.dataset.transferir.split(','), destino: v }); return; }
   if (x.dataset.massa) {
