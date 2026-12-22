@@ -385,6 +385,26 @@ button.forte-perigo { background: #b3321a; border-color: #b3321a; color: #fff; }
 button.forte-perigo:hover:not(:disabled) { background: #8f2713; color: #fff; }
 button.forte-perigo:disabled { opacity: .45; }
 [data-tema=escuro] button.forte-perigo { background: #b3321a; color: #fff; }
+
+/* caixinhas de escolha desenhadas pelo app (o select de verdade fica escondido por baixo) */
+select.sel-oculto { position: absolute !important; opacity: 0 !important; pointer-events: none !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: 0 !important; border: 0 !important; }
+.sel-botao { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; margin-top: 5px; font: inherit; font-weight: 500; color: var(--texto); background: var(--campo); border: 1px solid var(--borda); border-radius: 12px; padding: 9px 12px; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; min-width: 0; }
+.sel-botao > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-botao svg { flex: none; color: var(--suave); transition: transform .2s; }
+.sel-botao:hover { border-color: var(--verde); color: var(--texto); }
+.sel-botao[aria-expanded=true] { border-color: var(--verde); box-shadow: 0 0 0 3px var(--verde-claro); }
+.sel-botao[aria-expanded=true] svg { transform: rotate(180deg); color: var(--verde); }
+.sel-botao:disabled { opacity: .5; cursor: default; }
+.sel-botao.sel-filtro { margin: 0; font-size: 13.5px; padding: 7px 10px; border-radius: 10px; }
+.sel-botao.sel-filtro.vazio { color: var(--suave); }
+.sel-botao.sel-filtro:not(.vazio) { border-color: var(--verde); font-weight: 600; }
+#sel-pop { position: fixed; z-index: 1000; background: var(--painel); border: 1px solid var(--linha); border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(20, 32, 27, .2); max-height: 300px; overflow-y: auto; display: grid; gap: 1px; }
+#sel-pop button { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: none; color: var(--texto); text-align: left; padding: 8px 10px; border-radius: 9px; font-size: 14px; font-weight: 500; cursor: pointer; }
+#sel-pop button:hover, #sel-pop button.foco { background: var(--painel2); color: var(--texto); }
+#sel-pop button[aria-selected=true] { background: var(--verde-claro); color: var(--verde); font-weight: 600; }
+#sel-pop button svg { flex: none; }
+[data-tema=escuro] #sel-pop { box-shadow: 0 14px 34px rgba(0, 0, 0, .55); }
+[data-tema=escuro] .sel-botao { background: var(--campo); }
 .passos-google { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
 .busca input { margin: 0; }
 /* comentários: editar e excluir */
@@ -3746,5 +3766,97 @@ async function rodarAutomacao() {
   try { const r = await pedir('automatizar'); if (r.n) { await carregar(); avisar(r.mensagem); } } catch (e) { avisar(e.message, true); }
 }
 carregar().then(rodarAutomacao).catch(e => { $('#tela').innerHTML = vazio(esc(e.message)); });
+
+/* ---------- caixinhas de escolha bonitas: o select continua no formulário, escondido; o botão mostra e escolhe ---------- */
+const SETA_SEL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+const CHECK_SEL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+let selAberto = null;
+function rotuloSel(sel) { return sel.options[sel.selectedIndex]?.text ?? ''; }
+function atualizarBotaoSel(sel) {
+  const b = sel._botao;
+  if (!b) return;
+  const t = rotuloSel(sel);
+  if (b.firstElementChild.textContent !== t) b.firstElementChild.textContent = t;
+  if (b.disabled !== sel.disabled) b.disabled = sel.disabled;
+  if (b.classList.contains('vazio') !== !sel.value) b.classList.toggle('vazio', !sel.value);
+}
+function enfeitarSelect(sel) {
+  if (sel._botao || sel.multiple || sel.closest('#sel-pop')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sel-botao ' + [...sel.classList].filter(c => c !== 'sel-oculto').join(' ');
+  if (sel.getAttribute('style')) b.setAttribute('style', sel.getAttribute('style'));
+  b.setAttribute('aria-haspopup', 'listbox');
+  b.setAttribute('aria-expanded', 'false');
+  const rot = sel.getAttribute('aria-label') || sel.closest('label')?.firstChild?.textContent?.trim() || '';
+  if (rot) b.setAttribute('aria-label', rot);
+  b.innerHTML = `<span></span>${SETA_SEL}`;
+  b._sel = sel; sel._botao = b;
+  sel.classList.add('sel-oculto');
+  sel.tabIndex = -1;
+  sel.after(b);
+  atualizarBotaoSel(sel);
+}
+function enfeitarTudo(raiz = document) { $$('select', raiz).forEach(enfeitarSelect); }
+function fecharSel() {
+  if (!selAberto) return;
+  selAberto.b.setAttribute('aria-expanded', 'false');
+  selAberto.pop.remove();
+  selAberto = null;
+}
+function abrirSel(b) {
+  const sel = b._sel;
+  fecharSel();
+  const pop = document.createElement('div');
+  pop.id = 'sel-pop';
+  pop.setAttribute('role', 'listbox');
+  pop.innerHTML = [...sel.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${i === sel.selectedIndex}" ${o.disabled ? 'disabled' : ''}><span>${esc(o.text)}</span>${i === sel.selectedIndex ? CHECK_SEL : ''}</button>`).join('');
+  (b.closest('dialog[open]') || document.body).append(pop);
+  const r = b.getBoundingClientRect(), alto = Math.min(pop.scrollHeight, 300), embaixo = innerHeight - r.bottom - 12;
+  pop.style.minWidth = r.width + 'px';
+  pop.style.left = Math.min(r.left, innerWidth - pop.offsetWidth - 8) + 'px';
+  pop.style.top = (embaixo < alto && r.top > embaixo ? r.top - alto - 6 : r.bottom + 6) + 'px';
+  b.setAttribute('aria-expanded', 'true');
+  selAberto = { b, pop, foco: sel.selectedIndex };
+  pop.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+}
+function escolherSel(i) {
+  const { b } = selAberto, sel = b._sel;
+  fecharSel();
+  b.focus();
+  if (sel.selectedIndex === i) return;
+  sel.selectedIndex = i;
+  atualizarBotaoSel(sel);
+  sel.dispatchEvent(new Event('input', { bubbles: true }));
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+}
+document.addEventListener('click', e => {
+  const op = e.target.closest?.('#sel-pop button');
+  if (op) { e.stopPropagation(); return escolherSel(+op.dataset.i); }
+  const b = e.target.closest?.('.sel-botao');
+  if (b) { e.stopPropagation(); return selAberto?.b === b ? fecharSel() : abrirSel(b); }
+  fecharSel();
+}, true);
+document.addEventListener('keydown', e => {
+  if (!selAberto) {
+    if (e.target.classList?.contains('sel-botao') && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); abrirSel(e.target); }
+    return;
+  }
+  const ops = $$('button:not(:disabled)', selAberto.pop);
+  let i = ops.findIndex(o => o.classList.contains('foco'));
+  if (i < 0) i = ops.findIndex(o => o.getAttribute('aria-selected') === 'true');
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); const b = selAberto.b; fecharSel(); b.focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); i = Math.max(0, Math.min(ops.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); ops.forEach(o => o.classList.remove('foco')); ops[i].classList.add('foco'); ops[i].scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (ops[i]) escolherSel(+ops[i].dataset.i); }
+  else if (e.key === 'Tab') fecharSel();
+}, true);
+document.addEventListener('scroll', e => { if (selAberto && !selAberto.pop.contains(e.target)) fecharSel(); }, true);
+addEventListener('resize', fecharSel);
+document.addEventListener('change', e => { if (e.target.tagName === 'SELECT') atualizarBotaoSel(e.target); }, true);
+const sincronizarSels = () => $$('select.sel-oculto').forEach(atualizarBotaoSel); // o app às vezes muda o valor por código
+['change', 'click', 'input'].forEach(t => document.addEventListener(t, () => setTimeout(sincronizarSels, 0)));
+new MutationObserver(ms => { ms = ms.filter(m => !m.target.closest?.('.sel-botao, #sel-pop')); if (!ms.length) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.tagName === 'SELECT') enfeitarSelect(n); else if (n.querySelector) enfeitarTudo(n); } queueMicrotask(sincronizarSels); })
+  .observe(document.body, { childList: true, subtree: true });
+enfeitarTudo();
 navigator.storage?.persist?.(); // pede ao navegador para não apagar os dados sozinho
 </script></body></html>
