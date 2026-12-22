@@ -585,6 +585,21 @@ button.estrela.zap:hover, button.estrela.zap[aria-pressed=true] { color: var(--v
 .dono.principal small { font-size: 12px; font-weight: 600; margin-left: 4px; }
 .dono-principal { color: #7a5200; }
 .outros-donos { margin: 5px 0 4px; font-size: 14.5px; color: var(--suave); }
+/* inválidos, embaixo do quadro */
+.invalidos { margin-top: 16px; display: grid; gap: 12px; justify-items: center; }
+.invalidos > .painel { width: 100%; }
+button.pilula-inv { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 99px; padding: 10px 20px; background: #b3321a; color: #fff; font-weight: 700; }
+button.pilula-inv:hover, [data-tema=escuro] button.pilula-inv, [data-tema=escuro] button.pilula-inv:hover { background: #8f2713; color: #fff; }
+.pilula-inv b { background: #fff; color: #8f2713; border-radius: 99px; min-width: 22px; padding: 0 7px; font-size: 13px; line-height: 22px; text-align: center; }
+.pilula-inv svg { transition: transform .2s; }
+.pilula-inv[aria-expanded=true] svg { transform: rotate(180deg); }
+.lista-inv { list-style: none; margin: 0; padding: 0; }
+.lista-inv li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.lista-inv li > div { flex: 1; min-width: 0; }
+.lista-inv button.nome { font-size: 15px; }
+label.todos-inv { font-size: 14px; color: var(--texto); cursor: pointer; }
+.selo-invalido { margin-top: 12px; display: inline-block; background: #fde8e2; color: var(--ruim); border-radius: 99px; padding: 5px 14px; font-size: 14px; font-weight: 600; }
+[data-tema=escuro] .selo-invalido { background: #3a1f1b; }
 /* mensagem em balões */
 details.msg-ficha { display: block; border-radius: 20px; padding: 10px 16px; }
 details.msg-ficha[open] { padding-bottom: 18px; }
@@ -1204,7 +1219,7 @@ function desfazer(b, id) {
 const pendentes = l => l.toques.filter(t => t.status === 'pendente');
 const maiorNumero = l => Math.max(0, ...l.toques.map(t => t.numero));
 function canalPossivel(l, canal) {
-  const ha = { Instagram: tem(l.instagram), WhatsApp: tem(l.whatsapp) };
+  const ha = { Instagram: tem(l.instagram), WhatsApp: tem(l.whatsapp) && l.valido !== false };
   if (canal in ha && !ha[canal]) {
     const outro = canal === 'Instagram' ? 'WhatsApp' : 'Instagram';
     if (ha[outro]) return outro;
@@ -1255,7 +1270,27 @@ function reprogramar(b, id, data) { // o primeiro pendente cai na data; os outro
   evento(l, 'agenda', 'reprogramado', null, { nota: inicio });
   return `Mensagens de ${l.empresa} a partir de ${br(inicio)}.` + aviso;
 }
-function exigirValido(l) { if (l.valido === false) throw new Erro(`${l.empresa} está marcado como inválido. Corrija o contato e marque como válido.`); }
+/* inválido = não há por onde falar: sem Instagram e sem WhatsApp que funcione. Quem já respondeu, ou já recebeu por outro canal, não conta */
+function motivoInvalido(l) {
+  if (tem(l.instagram) || (tem(l.whatsapp) && l.valido !== false)) return '';
+  if (ETAPAS.indexOf(l.etapa) >= ETAPAS.indexOf('respondeu') || ['perdido', 'sem_interesse', 'fechado'].includes(l.situacao)) return '';
+  if (l.toques.some(t => t.status === 'enviado' && !['WhatsApp', 'Instagram'].includes(t.canal))) return '';
+  return tem(l.whatsapp) ? 'O WhatsApp não funciona e não tem Instagram' : 'Sem WhatsApp e sem Instagram';
+}
+const invalido = l => !!motivoInvalido(l);
+const contatoFunciona = l => { if (tem(l.instagram)) l.valido ??= tem(l.whatsapp) ? true : null; else l.valido = true; }; // com Instagram, a resposta não prova que o WhatsApp funciona
+function ignorarLeads(b, ids) { // sai do fluxo e fica só na base
+  ids = [].concat(ids);
+  for (const id of ids) {
+    const l = acharLead(b, id), nome = b.config.sequencias.find(s => s.id === l.sequencia)?.nome || '';
+    guardar(l, 'ignorar');
+    l.toques = l.toques.filter(t => t.status !== 'pendente');
+    l.sequencia = ''; l.proximo_fluxo = null;
+    evento(l, 'ignorado', nome);
+  }
+  return ids.length === 1 ? '1 lead saiu do fluxo. Ele continua em Leads.' : `${ids.length} leads saíram do fluxo. Eles continuam em Leads.`;
+}
+function exigirValido(l) { if (invalido(l)) throw new Erro(`${l.empresa} está marcado como inválido. Corrija o contato e marque como válido.`); }
 function iniciarSequencia(b, id, seqId, data) {
   const l = acharLead(b, id), seq = acharSequencia(b, seqId);
   exigirValido(l);
@@ -1345,13 +1380,13 @@ function dataPassada(data) {
 }
 function marcarEnviado(b, id, numero, data) {
   const l = acharLead(b, id);
-  exigirValido(l);
   const t = acharToque(l, numero);
+  if (t.canal === 'WhatsApp' && l.valido === false) throw new Erro(`O WhatsApp de ${l.empresa} está marcado como não funciona. Troque o número ou o lugar de envio.`);
   if (t.status !== 'pendente') throw new Erro(`A mensagem ${numero} já foi enviada.`);
   data = dataPassada(data);
   guardar(l, `mensagem ${numero} enviada`);
   Object.assign(t, { status: 'enviado', enviado_em: data, agendado: false });
-  l.valido ??= true;
+  if (t.canal === 'WhatsApp') l.valido ??= true;
   marcarEtapa(l, 'contatado', data);
   if (!l.primeiro_contato) { // sugere data só para quem está sem; as que você escolheu ficam
     const escolhidas = pendentes(l).filter(x => x.data).map(x => [x, x.data]);
@@ -1481,7 +1516,7 @@ function marcarValido(b, id, valor) {
   l.valido = !!valor;
   if (valor) marcarEtapa(l, 'valido', hoje());
   evento(l, 'validade', valor ? 'valido' : 'invalido');
-  return `${l.empresa}: contato ${valor ? 'válido' : 'inválido'}.`;
+  return `${l.empresa}: WhatsApp ${valor ? 'funciona' : 'não funciona'}.${invalido(l) ? ' Sem Instagram, o lead foi para Inválidos.' : ''}`;
 }
 function apagarLead(b, id) {
   const l = acharLead(b, id);
@@ -1501,7 +1536,7 @@ function registrarFeedback(b, id, tipo, nota, data, reuniao) {
   data = dataPassada(data);
   if (reuniao && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(reuniao)) throw new Erro('Confira o dia e a hora da reunião.');
   guardar(l, FEEDBACKS[tipo]);
-  if (ETAPA_DO_FEEDBACK[tipo]) { l.valido = true; marcarEtapa(l, ETAPA_DO_FEEDBACK[tipo], data); } // se respondeu, o contato funciona
+  if (ETAPA_DO_FEEDBACK[tipo]) { contatoFunciona(l); marcarEtapa(l, ETAPA_DO_FEEDBACK[tipo], data); } // se respondeu, o contato funciona
   if (!['nao_respondeu', 'visualizou', 'sem_verba'].includes(tipo)) { l.situacao = 'ativo'; l.lembrete = null; } // as mensagens continuam: nada é cancelado
   if (tipo !== 'perdido' && tipo !== 'sem_interesse') l.arquivado = null; // respondeu depois: volta a aparecer
   if (tipo === 'sem_interesse' || tipo === 'perdido') l.situacao = tipo;
@@ -1533,7 +1568,7 @@ function concluirLembrete(b, id) {
 function marcarContatado(b, id) { // contato feito fora do app, sem toque registrado
   const l = acharLead(b, id);
   guardar(l, 'contatado');
-  l.valido = true;
+  contatoFunciona(l);
   marcarEtapa(l, 'contatado', hoje());
   evento(l, 'etapa', 'contatado');
   return `${l.empresa}: contatado.`;
@@ -1549,7 +1584,7 @@ function voltarEtapa(b, id, etapa) { // corrige a etapa: volta, ou tira de "perd
   l.arquivado = null;
   l.venda = null;
   if (alvo < ETAPAS.indexOf('reuniao')) l.reuniao = null;
-  if (alvo >= ETAPAS.indexOf('valido')) l.valido = true;
+  if (alvo >= ETAPAS.indexOf('valido')) contatoFunciona(l);
   evento(l, 'etapa', etapa);
   return `${l.empresa}: movido para ${NOMES_ETAPAS[etapa]}.`;
 }
@@ -1621,7 +1656,7 @@ function dicas(b, l) {
   const dica = (texto, acao, rotulo, params = {}) => r.push({ texto, acao, rotulo, params });
   const orfaos = agendadosOrfaos(l);
   if (orfaos) dica(`Cancele no aplicativo as mensagens agendadas: ${orfaos}.`, 'confirmar_cancelamento', 'Já cancelei');
-  if (l.valido === false) { dica('Contato inválido. Procure outro número ou o Instagram antes de insistir.'); return r; }
+  if (invalido(l)) { dica(`${motivoInvalido(l)}. Procure outro contato${l.sequencia ? ' ou ignore, para ele sair do fluxo' : ''}.`); return r; }
   if (['fechado', 'perdido', 'sem_interesse'].includes(l.situacao)) return r;
 
   const desde = l.historico.findLastIndex(e => e.tipo === 'feedback' && ETAPA_DO_FEEDBACK[e.valor]) + 1;
@@ -1634,7 +1669,8 @@ function dicas(b, l) {
   if (!tem(l.whatsapp) && !tem(l.instagram)) dica('Falta um contato: cadastre WhatsApp ou Instagram.');
   else for (const [canal, campo, outro] of [['Instagram', 'instagram', 'WhatsApp'], ['WhatsApp', 'whatsapp', 'Instagram']]) {
     const nums = fila.filter(t => t.canal === canal).map(t => t.numero);
-    if (nums.length && !tem(l[campo])) dica(`Mensagem ${nums.join(', ')} é por ${canal}, mas esse contato não está cadastrado.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
+    const quebrado = canal === 'WhatsApp' && l.valido === false;
+    if (nums.length && (!tem(l[campo]) || quebrado)) dica(`Mensagem ${nums.join(', ')} é por ${canal}, mas ${quebrado ? 'esse número não funciona' : 'esse contato não está cadastrado'}.`, 'trocar_canal', `Passar para ${outro}`, { canal: outro });
   }
   if (l.prioridade === 'baixa') dica('Baixa prioridade: parece sem verba. Cuide dos outros primeiro.');
   if (l.lembrete) { dica(`Falar de novo em ${br(l.lembrete.data)}.`); return r; }
@@ -1651,7 +1687,7 @@ function dicas(b, l) {
     if (vazias.length) dica(`Falta escrever a mensagem ${vazias.join(', ')}${l.mensagens_ate ? ` (até ${br(l.mensagens_ate)})` : ''}.`, 'claude_toques', 'Escrever com o Claude');
     if (!l.gancho) dica('Falta o gancho da abordagem.');
     if (fila.some(t => t.mensagem) && fila.some(t => !t.data)) dica('Mensagens prontas: defina a data de envio para montar a agenda.');
-    if (l.valido === null) dica('Confira se o contato funciona e marque como válido ou inválido.');
+    if (l.valido === null && tem(l.whatsapp)) dica('Confira se o WhatsApp funciona e marque na ficha.');
     return r;
   }
   if (ETAPAS.indexOf(l.etapa) >= ETAPAS.indexOf('respondeu')) {
@@ -1669,7 +1705,7 @@ function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
   const ehHoje = dia === hoje(), cabe = d => d && (d === dia || (ehHoje && d < dia));
   const toques = [], reunioes = [], lembretes = [];
   for (const l of b.dados.leads) {
-    if (l.valido === false || l.arquivado) continue;
+    if (invalido(l) || l.arquivado) continue;
     const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, outros_donos: l.outros_donos, decisor_provavel: l.decisor_provavel, outros_instagrams: l.outros_instagrams, prioridade: l.prioridade };
     for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: tem(l.whatsapp) ? telefone(l.whatsapp) : '', instagram: tem(l.instagram) ? l.instagram : '', atrasado: t.data < dia });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === dia) reunioes.push({ ...ref, quando: l.reuniao.quando });
@@ -1681,7 +1717,7 @@ function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
 }
 
 /* ---------- funil ---------- */
-const alcancou = (l, e) => l.valido === false ? e === 'extraido' : e in l.marcos;
+const alcancou = (l, e) => invalido(l) ? e === 'extraido' : e === 'valido' || e in l.marcos; // todo extraído com contato conta como válido
 const divide = (a, b) => b ? a / b : null;
 function taxasReais(b) {
   const n = Object.fromEntries(ETAPAS.map(e => [e, b.dados.leads.filter(l => alcancou(l, e)).length]));
@@ -1703,7 +1739,7 @@ function funil(b, ini = '0000', fim = '9999') { // dos leads cadastrados no per�
       if (!gargalo || razao < gargalo.razao) gargalo = { etapa: e, nome: NOMES_ETAPAS[e], razao, taxa, esperada, de: anterior, passaram: n };
     }
     anterior = n;
-    return { id: e, nome: NOMES_ETAPAS[e], quantidade: n, taxa, esperada, do_total: divide(n, grupo.length), movimento: b.dados.leads.filter(l => alcancou(l, e) && l.marcos[e] >= ini && l.marcos[e] <= fim).length };
+    return { id: e, nome: NOMES_ETAPAS[e], quantidade: n, taxa, esperada, do_total: divide(n, grupo.length), movimento: b.dados.leads.filter(l => alcancou(l, e) && (l.marcos[e] ?? l.criado_em) >= ini && (l.marcos[e] ?? l.criado_em) <= fim).length };
   });
   return { etapas, gargalo, total: grupo.length, amostra_pequena: grupo.length * t.validos < 2 };
 }
@@ -1746,7 +1782,7 @@ function usarTaxasReais(b) {
 }
 
 /* ---------- fluxos: camadas de toques com automação ---------- */
-const COLUNAS_FLUXO = [...ETAPAS, 'perdido'];
+const COLUNAS_FLUXO = [...ETAPAS.filter(e => e !== 'valido'), 'perdido']; // extraído já conta como válido
 const NOME_COLUNA = c => c === 'perdido' ? 'Perdidos' : NOMES_ETAPAS[c];
 const fimDoFluxo = f => ({ acao: 'nada', dias: 30, destino: '', ...(f?.fim || {}) });
 const acharFluxoOuPrimeiro = (b, id) => b.config.sequencias.find(s => s.id === id) || b.config.sequencias[0];
@@ -1754,7 +1790,7 @@ function migrar(b) { // dados de versões anteriores ganham os campos novos
   const fs = b.config.sequencias;
   b.config.conjuntos ??= [];
   b.config.notas_nicho ??= {};
-  for (const f of fs) { f.fim ??= { acao: 'nada', dias: 30, destino: '' }; f.regras ??= []; }
+  for (const f of fs) { f.fim ??= { acao: 'nada', dias: 30, destino: '' }; f.regras = (f.regras ?? []).filter(r => r.coluna !== 'valido'); }
   if (!b.config.fluxos_v) {
     if (!fs.some(f => f.id === 'followup')) {
       fs.splice(1, 0, { id: 'followup', nome: 'Follow-up', fim: { acao: 'arquivar', dias: 30, destino: '' }, regras: [], passos: [{ dia: 1, tipo: '', canal: 'WhatsApp' }, { dia: 5, tipo: '', canal: 'WhatsApp' }] });
@@ -1771,7 +1807,7 @@ function migrar(b) { // dados de versões anteriores ganham os campos novos
   }
   return b;
 }
-const colunaDoLead = l => ['perdido', 'sem_interesse'].includes(l.situacao) ? 'perdido' : l.etapa;
+const colunaDoLead = l => ['perdido', 'sem_interesse'].includes(l.situacao) ? 'perdido' : l.etapa === 'valido' ? 'extraido' : l.etapa;
 function entrarNoFluxo(b, l, destino, motivo) { // sem datas: primeiro as mensagens, depois a data
   const f = acharSequencia(b, destino);
   criarToques(b, l, destino);
@@ -1810,7 +1846,7 @@ function respondeuDesde(l, data) {
 function automatizar(b) { // roda quando o app abre: passa adiante quem terminou o fluxo ou tem passagem marcada
   const feitos = [], h = hoje();
   for (const l of b.dados.leads) {
-    if (l.arquivado || l.valido === false || ['fechado'].includes(l.situacao)) continue;
+    if (l.arquivado || invalido(l) || ['fechado'].includes(l.situacao)) continue;
     if (l.proximo_fluxo && l.proximo_fluxo.data <= h) {
       if (!b.config.sequencias.some(s => s.id === l.proximo_fluxo.destino)) { l.proximo_fluxo = null; continue; }
       const { destino, motivo } = l.proximo_fluxo;
@@ -2018,8 +2054,9 @@ function montarEstado(b, versao) {
     versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
     nichos: listaNichos(b),
     leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: tem(l.whatsapp) ? telefone(l.whatsapp) : '',
-      msg_pendente: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
-      sem_data: l.valido !== false && l.situacao === 'ativo' && pendentes(l).some(t => !t.data) })),
+      motivo_invalido: motivoInvalido(l), invalido: invalido(l),
+      msg_pendente: !invalido(l) && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
+      sem_data: !invalido(l) && l.situacao === 'ativo' && pendentes(l).some(t => !t.data) })),
     agenda: { hoje: agenda(b, h), amanha: agenda(b, somarDias(h, 1)) },
     funil: { semanas: periodos(b, 'semana', 8), meses: periodos(b, 'mes', 6), tudo: funil(b) }, plano: plano(b),
   };
@@ -2139,7 +2176,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, salvarNicho, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, salvarNicho, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -2258,6 +2295,7 @@ const GRAVACOES = {
   editar_comentario: (b, p) => N.editarComentario(b, p.lead, p.i, p.texto),
   apagar_comentario: (b, p) => N.apagarComentario(b, p.lead, p.i),
   salvar_canal: (b, p) => N.salvarCanal(b, p.nome),
+  ignorar: (b, p) => N.ignorarLeads(b, p.leads),
   arquivar_varios: (b, p) => N.arquivarVarios(b, p.leads),
   voltar_etapa: (b, p) => N.voltarEtapa(b, p.lead, p.etapa),
   fechar_venda: (b, p) => N.fecharVenda(b, p.lead, p),
@@ -2671,7 +2709,7 @@ function itensDoDia(iso) { // o que já passou e ficou pendente aparece em hoje
   if (iso < E.hoje) return r;
   const ehHoje = iso === E.hoje, cabe = d => d && (d === iso || (ehHoje && d < iso));
   for (const l of E.leads) {
-    if (l.valido === false || l.arquivado) continue;
+    if (l.invalido || l.arquivado) continue;
     for (const t of l.toques) if (t.status === 'pendente' && cabe(t.data)) r.toques.push({ l, t });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === iso) r.reunioes.push(l);
     if (l.lembrete && cabe(l.lembrete.data)) r.lembretes.push(l);
@@ -2777,7 +2815,7 @@ const blocoNovo = () => `<section class="painel pilha novo">
     <p class="suave pequeno">Substituir apaga só ${novoFluxo ? 'os leads deste fluxo' : 'os leads da base que estão sem fluxo'}. O resto do app fica como está.</p>`
   : `<div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,application/json" multiple hidden></div>`}
   <form class="pilha" data-f="novo">${camposLead({}, 'n', true)}
-    <div class="campos"><label>O contato funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, válido</option><option value="0">Não, inválido</option></select></label></div>
+    <div class="campos"><label>O WhatsApp funciona?<select id="n-valido" name="valido"><option value="">Não conferi</option><option value="1">Sim, funciona</option><option value="0">Não funciona</option></select></label></div>
 
     <div class="linha"><button class="forte">Salvar lead</button>${repetido ? '<button type="button" data-a="forcar">Cadastrar mesmo assim</button>' : ''}</div>
   </form></section>`;
@@ -2829,6 +2867,7 @@ function filtroExtra(x) {
     && (!filtro.prio || x.prioridade === filtro.prio)
     && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : !Number.isFinite(minimo) || nota >= minimo));
 }
+const etapaVista = l => l.etapa === 'valido' ? 'extraido' : l.etapa;
 const CHAVES_FILTRO = ['conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'aval', 'prio', 'etapa', 'situacao'];
 function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
   const ativos = CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
@@ -2849,8 +2888,8 @@ function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica aci
       <label class="nota-f${avalDigitada ? ' on' : ''}">ou <input id="f-aval" data-filtro="aval" inputmode="numeric" placeholder="30" value="${esc(avalDigitada)}" aria-label="Mínimo de avaliações"> ou mais</label>
       <span class="sub-f">Prioridade</span>
       <div class="chips-f">${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira-f b-${v}" data-a="filtroval" data-k="prio" data-v="${v}" aria-pressed="${filtro.prio === v}" aria-label="${rot}" title="${rot}">${BANDEIRA}</button>`).join('')}</div></div>
-    ${leads ? `<div class="grupo-f"><span class="titulo-f">No funil</span>${caixa('etapa', 'Etapa', Object.entries(E.etapas))}
-      ${caixa('situacao', 'Situação', [['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Contato inválido'], ['arquivado', 'Arquivados']])}
+    ${leads ? `<div class="grupo-f"><span class="titulo-f">No funil</span>${caixa('etapa', 'Etapa', Object.entries(E.etapas).filter(([k]) => k !== 'valido'))}
+      ${caixa('situacao', 'Situação', [['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Inválidos (sem contato)'], ['arquivado', 'Arquivados']])}
       ${ativos ? '<button class="texto limpar-f" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>` : ''}
   </div>` : ''}`;
 }
@@ -2861,10 +2900,10 @@ function atualizarFiltros() {
 }
 function filtrados() {
   const b = semAcento(filtro.busca);
-  const naSituacao = x => !filtro.situacao ? !x.arquivado : (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.valido === false
-    : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
+  const naSituacao = x => !filtro.situacao ? !x.arquivado : (filtro.situacao === 'arquivado' ? !!x.arquivado : x.arquivado ? false : filtro.situacao === 'invalido' ? x.invalido
+    : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && !x.invalido);
   return E.leads
-    .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
+    .filter(x => (!filtro.etapa || etapaVista(x) === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
       && filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, ...donos(x), x.contexto].join(' ')).includes(b))
     .sort((x, y) => PESO[x.prioridade] - PESO[y.prioridade] || y.id.localeCompare(x.id));
 }
@@ -2873,11 +2912,11 @@ function linhasLeads() {
   if (!l.length) return vazio(E.leads.length ? 'Nenhum lead com esse filtro.' : 'Nenhum lead ainda. Clique em Novo lead.');
   const todos = l.every(x => sel.has(x.id));
   return `<table><thead><tr><th><input type="checkbox" class="marca" data-todos ${todos ? 'checked' : ''} aria-label="Selecionar todos" title="Selecionar todos"></th><th>Lead</th><th>Fluxo e etapa</th><th>Próxima mensagem</th><th>Dica</th></tr></thead><tbody>${l.map(x => {
-    const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
+    const p = !x.invalido && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td>${marca(x)}</td>
       <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc([x.bairro || x.cidade, textoGoogle(x)].filter(Boolean).join(' · '))}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div><div class="linha" style="margin-top:8px;gap:6px">${botoesContato(x, 'botao insta', ['Instagram', 'WhatsApp', 'Site'])}</div></td>
-      <td>${x.sequencia ? `<span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span>` : '<span class="etiqueta sem-fluxo">Sem fluxo</span>'}<div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
+      <td>${x.sequencia ? `<span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span>` : '<span class="etiqueta sem-fluxo">Sem fluxo</span>'}<div style="margin-top:4px">${E.etapas[etapaVista(x)]}</div><div class="suave pequeno">${x.invalido ? 'Inválido, sem contato' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Mensagem ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
   }).join('')}</tbody></table><p class="suave pequeno">${l.length} de ${E.leads.length} leads</p>`;
@@ -2924,9 +2963,23 @@ function barraMassa(lugar) { // ações para os leads marcados
     <label class="sr" for="massa-fluxo">Transferir selecionados para o fluxo</label><select id="massa-fluxo" data-massa="fluxo"><option value="">Transferir para o fluxo…</option>${opcoes(fluxos, '')}</select>
     <button data-a="arquivarsel">Arquivar</button><button class="perigo" data-a="apagarsel">${IC.lixo} Apagar</button>${lugar === 'leads' ? `<button class="texto" data-a="selecionartodos">${filtrados().every(l => sel.has(l.id)) ? 'Desmarcar todos' : `Selecionar todos (${filtrados().length})`}</button>` : ''}<button class="texto" data-a="limparsel">Limpar seleção</button>${lugar === 'pipeline' ? '<button class="texto" data-a="selecionar">Sair da seleção</button>' : ''}</div>`;
 }
+let invAberto = false; // lista de inválidos embaixo do quadro
+const selInv = new Set();
+function blocoInvalidos(ruins, geral) {
+  [...selInv].forEach(id => { if (!ruins.some(l => l.id === id)) selInv.delete(id); });
+  if (!ruins.length) return '';
+  const n = selInv.size, todos = n === ruins.length;
+  return `<div class="invalidos"><button class="pilula-inv" data-a="verinvalidos" aria-expanded="${invAberto}">Inválidos <b>${ruins.length}</b>${SETA_BAIXO}</button>
+    ${invAberto ? `<div class="painel pilha"><p class="suave">Não dá para falar com estes leads. Clique no nome para colocar um contato, ou ignore: ele sai do fluxo e continua em Leads.</p>
+      <div class="linha entre"><label class="linha todos-inv"><input type="checkbox" class="marca" data-todosinv ${todos ? 'checked' : ''}>Marcar todos</label>
+        <button class="forte" data-a="ignorar" data-v="${esc(ruins.map(l => l.id).join(','))}">${n ? `Ignorar ${n === 1 ? '1 marcado' : `${n} marcados`}` : 'Ignorar'}</button></div>
+      <ul class="lista-inv">${ruins.map(l => `<li><input type="checkbox" class="marca" data-inv="${l.id}" ${selInv.has(l.id) ? 'checked' : ''} aria-label="Marcar ${esc(l.empresa)}"><div><button class="nome" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button>
+        <p class="suave pequeno">${esc([l.motivo_invalido, l.nicho, geral ? nomeFluxo(l.sequencia) : ''].filter(Boolean).join(' · '))}</p></div><span class="mini-links">${botoesContato(l, 'mini', ['Site', 'Maps'])}</span></li>`).join('')}</ul></div>` : ''}</div>`;
+}
 function pipeline(fluxoId) {
   const geral = fluxoId === 'todos';
-  const leads = E.leads.filter(x => !x.arquivado && x.sequencia && (geral || x.sequencia === fluxoId) && filtroTexto(x));
+  const todos = E.leads.filter(x => !x.arquivado && x.sequencia && (geral || x.sequencia === fluxoId) && filtroTexto(x));
+  const leads = todos.filter(x => !x.invalido), ruins = todos.filter(x => x.invalido);
   return `<div class="linha entre" style="margin-bottom:8px"><p class="suave pequeno">Arraste os cartões entre as colunas. Mais opções nos três pontinhos.</p>
     <div class="linha" style="gap:6px">${geral ? '' : `<button class="mini" data-a="importarleads" data-v="${fluxoId}">Importar</button><button class="mini" data-a="exportarfluxoleads" data-v="${fluxoId}">Exportar</button><button class="mini forte" data-a="novo" data-v="${fluxoId}">+ Novo lead</button>`}
     ${menu('Opções do pipeline', `<button data-a="selecionar">${modoSel ? 'Sair da seleção' : 'Selecionar vários'}</button>`)}</div></div>
@@ -2941,7 +2994,7 @@ function pipeline(fluxoId) {
       ${total ? `<p class="soma">${reais0(total)} em contratos</p>` : ''}
       ${regra ? `<p class="regra-col">⚡ Vai para ${esc(nomeFluxo(regra.destino))}${regra.dias ? ` em ${regra.dias} dias` : ' na hora'}</p>` : ''}
       <div class="cartoes">${aqui.map(l => cartaoPipeline(l, k, geral)).join('') || '<p class="suave pequeno vazio-col">Solte um lead aqui</p>'}</div></section>`;
-  }).join('')}</div>`;
+  }).join('')}</div>${blocoInvalidos(ruins, geral)}`;
 }
 const conteudoLeads = () => aba === 'fluxos' ? pipeline(fluxoAberto) : linhasLeads();
 function telaLeads() {
@@ -2958,7 +3011,7 @@ function exportarLeads(formato, so = null, nome = '') { // os marcados, ou os qu
   const lista = so || (sel.size ? E.leads.filter(l => sel.has(l.id)) : filtrados());
   if (!lista.length) return avisar('Nenhum lead para exportar com esse filtro.', true);
   const linhas = lista.map(l => ({ empresa: l.empresa, nicho: l.nicho, bairro: l.bairro, cidade: l.cidade, decisor: l.decisor, outros_donos: l.outros_donos || [], decisor_provavel: !!l.decisor_provavel, whatsapp: l.whatsapp, outros_telefones: l.outros_telefones || [], instagram: l.instagram, outros_instagrams: l.outros_instagrams || [], site: l.site, outros_sites: l.outros_sites || [], maps: l.maps,
-    google_nota: l.google_nota, google_avaliacoes: l.google_avaliacoes, contexto: l.contexto, gancho: l.gancho, etapa: E.etapas[l.etapa], situacao: l.arquivado ? 'Arquivado' : SITUACOES[l.situacao],
+    google_nota: l.google_nota, google_avaliacoes: l.google_avaliacoes, contexto: l.contexto, gancho: l.gancho, etapa: E.etapas[etapaVista(l)], situacao: l.arquivado ? 'Arquivado' : SITUACOES[l.situacao],
     fluxo: nomeFluxo(l.sequencia), contato_valido: l.valido === null ? '' : l.valido ? 'sim' : 'não', cadastrado_em: l.criado_em, valor_mensal: l.venda?.mensal ?? '', implantacao: l.venda?.implantacao ?? '' }));
   const arq = `leads${nome ? '-' + semAcento(nome).replace(/[^a-z0-9]+/g, '-') : ''}-${N.hoje()}`;
   if (formato === 'json') { baixarArquivo(`${arq}.json`, JSON.stringify({ app: 'prospect-leads', leads: linhas }, null, 1)); return avisar(`${linhas.length} ${linhas.length === 1 ? 'lead exportado' : 'leads exportados'}, sem as mensagens. Serve para importar em outro app ou mandar para a IA.`); }
@@ -2975,7 +3028,6 @@ async function mover(id, destino, emMassa = false) {
   if (destino === 'perdido') return feedback(id, 'perdido');
   const ETAPAS = Object.keys(E.etapas);
   if (atual === 'perdido' || atual === 'fechado' || ETAPAS.indexOf(destino) < ETAPAS.indexOf(l.etapa)) return agir('voltar_etapa', { lead: id, etapa: destino });
-  if (destino === 'valido') return agir('marcar_valido', { lead: id, valor: true });
   if (destino === 'contatado') return agir('marcar_contatado', { lead: id });
   if (destino === 'respondeu' || destino === 'qualificado') return feedback(id, destino === 'respondeu' ? 'respondeu' : 'qualificado');
   if (destino === 'reuniao') return ACOES.feedback({ lead: id, v: 'agendou' });
@@ -3056,7 +3108,8 @@ function textoEvento(e) {
     case 'fluxo': return 'Entrou no fluxo ' + nomeFluxo(e.valor);
     case 'agenda_msg': return 'Mensagem agendada';
     case 'arquivo': return e.valor === 'arquivado' ? 'Arquivado' : 'Tirado do arquivo';
-    case 'validade': return 'Contato ' + { valido: 'válido', invalido: 'inválido', nao_conferido: 'não conferido' }[e.valor];
+    case 'validade': return 'WhatsApp ' + { valido: 'funciona', invalido: 'não funciona', nao_conferido: 'não conferido' }[e.valor];
+    case 'ignorado': return `Ignorado${e.valor ? `: saiu do fluxo ${e.valor}` : ''}`;
     default: return e.tipo;
   }
 }
@@ -3109,7 +3162,7 @@ function ficha(l) {
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
   const pend = l.toques.filter(t => t.status === 'pendente'), coms = (l.comentarios || []).map((c, i) => ({ ...c, i })).reverse();
   const cheia = fichaCheia(), gravaComentario = gravandoAudio && !gravandoAudio.destino;
-  const sit = l.valido === true ? ['ok', 'Contato válido'] : l.valido === false ? ['ruim', 'Contato inválido'] : null;
+  const sit = l.valido === true ? ['ok', 'WhatsApp funciona'] : l.valido === false ? ['ruim', 'WhatsApp não funciona'] : null;
   const escolher = !sit || mudarContato === l.id;
   if (editarDados && editarDados !== l.id) editarDados = null;
   return `<div class="faixa-ficha"><span>Lead</span><div class="linha" style="gap:4px;flex-wrap:nowrap">
@@ -3122,8 +3175,9 @@ function ficha(l) {
   ${l.nicho || textoGoogle(l) ? `<div class="linha" style="margin-top:8px">${etiquetaNicho(l)}<span class="suave">${textoGoogle(l)}</span></div>` : ''}
   ${links ? `<div class="linha" style="margin-top:14px">${links}</div>` : ''}
   <p class="aviso-espera" style="margin-top:12px">O Claude está escrevendo as mensagens. Pode levar um minuto.</p>
-  <section class="linha contato">${escolher ? `<span class="suave">O contato funciona?</span>
-    ${[[true, 'Válido'], [false, 'Inválido']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}${sit ? '<button class="texto" data-a="mudarcontato" data-v="">Cancelar</button>' : ''}`
+  ${l.invalido ? `<p class="selo-invalido">Inválido: ${esc(l.motivo_invalido[0].toLowerCase() + l.motivo_invalido.slice(1))}</p>` : ''}
+  <section class="linha contato">${!tem(l.whatsapp) ? '' : escolher ? `<span class="suave">O WhatsApp funciona?</span>
+    ${[[true, 'Sim'], [false, 'Não']].map(([v, t]) => `<button data-a="valido" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.valido === v}">${t}</button>`).join('')}${sit ? '<button class="texto" data-a="mudarcontato" data-v="">Cancelar</button>' : ''}`
     : `<span class="selo-contato ${sit[0]}"><i></i>${sit[1]}</span><button class="texto" data-a="mudarcontato" data-v="${l.id}">Mudar</button>`}
     ${l.pode_desfazer ? `<button class="texto" data-a="desfazer" data-lead="${l.id}">Desfazer: ${esc(l.pode_desfazer.toLowerCase())}</button>` : ''}
     ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ''}
@@ -3730,7 +3784,7 @@ const ACOES = {
     mesCal = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
     desenhar();
   },
-  abrirfluxo: d => { fluxoAberto = d.v; fluxoAba = 'pipeline'; editandoSeq = false; sel.clear(); modoSel = false; $('#tela').innerHTML = ''; desenhar(); scrollTo(0, 0); },
+  abrirfluxo: d => { invAberto = false; selInv.clear(); fluxoAberto = d.v; fluxoAba = 'pipeline'; editandoSeq = false; sel.clear(); modoSel = false; $('#tela').innerHTML = ''; desenhar(); scrollTo(0, 0); },
   voltarfluxos: () => { fluxoAberto = null; editandoSeq = false; sel.clear(); $('#tela').innerHTML = ''; desenhar(); },
   fluxoaba: d => { fluxoAba = d.v; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); },
   ordemfluxo: d => agir('ordenar_fluxo', { id: d.v, pos: +d.pos }),
@@ -3758,6 +3812,14 @@ const ACOES = {
   moverpara: d => mover(d.lead, d.v),
   transferir: d => agir('mover_fluxo', { lead: d.lead, destino: d.v }),
   transferirtodos: d => agir('mover_fluxo', { leads: d.ids.split(','), destino: d.v }),
+  verinvalidos: () => { invAberto = !invAberto; if (!invAberto) selInv.clear(); desenhar(); if (invAberto) $('.invalidos')?.scrollIntoView({ block: 'nearest' }); },
+  ignorar: async (d, b) => {
+    const ids = [...selInv];
+    if (!ids.length) return avisar('Marque os leads que quer ignorar, ou use Marcar todos.', true);
+    if (ids.some(id => lead(id).toques.some(t => t.status === 'pendente' && t.mensagem)) && !confirmarDuasVezes(b, 'Apaga mensagens já escritas. Clique de novo')) return;
+    selInv.clear();
+    await agir('ignorar', { leads: ids });
+  },
   selecionar: () => { modoSel = !modoSel; if (!modoSel) sel.clear(); desenhar(); },
   modoficha: () => { guardado.gravar('ficha', fichaCheia() ? '' : 'cheia'); desenhar(); },
   prioridade: d => agir('editar_lead', { lead: d.lead, campos: { prioridade: d.v } }),
@@ -4052,6 +4114,8 @@ document.addEventListener('change', async e => {
     $('#novo-canal').focus();
     return;
   }
+  if (x.dataset.inv) { if (x.checked) selInv.add(x.dataset.inv); else selInv.delete(x.dataset.inv); return desenhar(); }
+  if ('todosinv' in x.dataset) { $$('[data-inv]').forEach(c => x.checked ? selInv.add(c.dataset.inv) : selInv.delete(c.dataset.inv)); return desenhar(); }
   if ('todos' in x.dataset) { filtrados().forEach(l => x.checked ? sel.add(l.id) : sel.delete(l.id)); return desenhar(); }
   if (x.dataset.sel) { if (x.checked) sel.add(x.dataset.sel); else sel.delete(x.dataset.sel); delete x.dataset.sujo; return desenhar(); }
   if (x.dataset.transferir) { const v = x.value; x.value = ''; if (v) await agir('mover_fluxo', { leads: x.dataset.transferir.split(','), destino: v }); return; }
