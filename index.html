@@ -2042,6 +2042,10 @@ Responda sempre com um único bloco de código JSON, para eu copiar com um cliqu
 {"leads": [{"empresa": "", "nicho": "", "cidade": "", "bairro": "", "decisor": "", "instagram": "", "site": "", "whatsapp": "", "maps": "", "google_nota": null, "google_avaliacoes": null, "contexto": "", "gancho": "", "texto_original": ""}]}
 
 Vários negócios vão na mesma lista. Se eu pedir o arquivo, gere o mesmo JSON em um arquivo leads.json para baixar. Depois do bloco, diga em uma linha o que ficou faltando ou duvidoso. Não faça perguntas antes de entregar o JSON.`;
+function validadeImportada(l) { // true/false do prompt; "sim"/"não" da exportação do app
+  const v = l.contato_valido;
+  return v === true || simplificar(v) === 'sim' ? { valido: true } : v === false || simplificar(v) === 'nao' ? { valido: false } : {};
+}
 function lerLeads(texto) {
   const s = String(texto ?? ''), a = s.search(/[{[]/), z = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
   let x;
@@ -2049,8 +2053,8 @@ function lerLeads(texto) {
   if (x?.app === 'prospeccao') throw new Erro('Este arquivo é um backup. Restaure em Ajustes.');
   const lista = Array.isArray(x) ? x : Array.isArray(x?.leads) ? x.leads : [x];
   const leads = lista.filter(l => l && typeof l === 'object' && String(l.empresa ?? '').trim())
-    .map(l => separarVarios(Object.fromEntries(CAMPOS_IMPORTAR.filter(c => (['string', 'number'].includes(typeof l[c]) && l[c] !== '') || (c === 'decisor_provavel' && l[c] === true)
-      || (Array.isArray(l[c]) && (c in VARIOS || c.startsWith('outros_')))).map(c => [c, l[c]]))));
+    .map(l => ({ ...validadeImportada(l), ...separarVarios(Object.fromEntries(CAMPOS_IMPORTAR.filter(c => (['string', 'number'].includes(typeof l[c]) && l[c] !== '') || (c === 'decisor_provavel' && l[c] === true)
+      || (Array.isArray(l[c]) && (c in VARIOS || c.startsWith('outros_')))).map(c => [c, l[c]]))) }));
   if (!leads.length) throw new Erro('Não achei nenhum lead com o nome da empresa.');
   return leads;
 }
@@ -2112,7 +2116,7 @@ let novoAberto = false, novoFluxo = '', diaSel = null, mesCal = null;
 let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
-const filtro = { busca: '', etapa: '', situacao: '', conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '' };
+const filtro = { busca: '', etapa: '', situacao: '', conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', aval: '', prio: '' };
 const verFunil = { tipo: 'semanas', indice: 0 };
 
 /* ---------- gravação: tudo fica no IndexedDB deste navegador ---------- */
@@ -2249,7 +2253,7 @@ Como entender a minha fala:
 - Eu falo pensando alto e às vezes fico indeciso. Se eu pender para um lado, mesmo com "talvez", "acho que", "pode ser" ou "parece ser", isso já é a minha decisão: preencha com esse lado. Vale para o decisor, para qual número é o WhatsApp e para qualquer outro campo. Não escreva no contexto que falta confirmar, nem me avise que ficou duvidoso.
 - Conserte erros claros de transcrição. Números falados viram algarismos ("oitenta e um" = 81). Se você não entender direito um nome, telefone ou @, escreva como entendeu e me avise.
 - Não invente e não pesquise nada. A única coisa que você pode deduzir é o nicho, pelo nome da empresa.
-- Cada informação vai no seu campo. O contexto fica só com o que não cabe em nenhum outro: nunca repita lá telefone, Instagram, site, link do Maps ou nota. Única exceção: se eu disser de quem ou de que é cada número, Instagram ou site, anote isso (ex.: "@clinicaviva é da clínica, @drasuzana é da Suzana").
+- Cada informação vai no seu campo. O contexto fica só com o que não cabe em nenhum outro: nunca repita lá telefone, Instagram, site, link do Maps, nota ou número de avaliações. Única exceção: se eu disser de quem ou de que é cada número, Instagram ou site, anote isso (ex.: "@clinicaviva é da clínica, @drasuzana é da Suzana").
 
 Campos do lead:
 - empresa: nome do negócio, como eu falei
@@ -2257,24 +2261,47 @@ Campos do lead:
 - bairro
 - cidade
 - decisor: lista com todos os donos ou responsáveis que eu falar, um nome por item (ex.: ["Márcia", "Suzana"]). Se for um só, a lista tem um nome.
-- decisor_provavel: só quando houver mais de um nome e eu pender para um deles, mesmo sem certeza. É com essa pessoa que eu vou tentar falar. Escreva o nome igual ao da lista. Exemplo: "pode ser a Márcia ou a Suzana, mas parece ser a Suzana" = decisor ["Márcia", "Suzana"], decisor_provavel "Suzana", e nada sobre isso no contexto. Se eu não pender para ninguém, deixe "" e não pergunte.
+- decisor_provavel: só quando houver mais de um nome e eu pender para um deles, mesmo sem certeza. É com essa pessoa que eu vou tentar falar. Escreva o nome igual ao da lista. Exemplo: "pode ser a Márcia ou a Suzana, mas parece ser a Suzana" = decisor ["Márcia", "Suzana"], decisor_provavel "Suzana", e nada sobre isso no contexto. Se eu não pender para ninguém, deixe "" e não pergunte quem é.
 - whatsapp: lista com todos os telefones que eu falar, WhatsApp ou fixo, só números com DDD. O que eu disser que é o WhatsApp vem primeiro (ex.: "tem o 81 3333-4444, mas o WhatsApp é 81 99999-8888" = ["81999998888", "8133334444"]). Se eu não disser qual é, ponha um celular antes do fixo, sem perguntar. Se for um só, a lista tem um número. Se eu disser que não tem e não der nenhum número, escreva ["não tem"].
 - instagram: lista com todos os Instagrams que eu falar, inclusive o pessoal de um dono. Todo @ vai nesta lista, nunca só no contexto. Escreva só o usuário, sem @ e sem espaços. O principal do negócio vem primeiro. Se eu disser que não tem, escreva ["não tem"].
 - site: lista com todos os sites que eu falar, nunca só no contexto. Se eu disser que não tem, escreva ["não tem"].
-- maps: o link do Google Maps, se eu colar ou falar
+- maps: o link do Google Maps
 - google_nota: número com ponto, como 4.8
-- contexto: o resto que for útil, em frases curtas: número de avaliações no Google e o que elas dizem, se anuncia ou não, como está o Instagram e qualquer observação. Nunca escreva "precisa confirmar" nem a minha indecisão
+- google_avaliacoes: quantas avaliações tem no Google, só o número inteiro, como 127. Ex.: "nota 5, mas só tem 5 avaliações" = google_nota 5, google_avaliacoes 5
+- contexto: o resto que for útil, em frases curtas: o que as avaliações do Google dizem, se anuncia ou não, como está o Instagram e qualquer observação. Nunca escreva "precisa confirmar" nem a minha indecisão
+- contato_valido: true se eu disser que o WhatsApp funciona, false se eu disser que não funciona, null se eu não testei ou se não tem WhatsApp
 
-Campo que eu não falei fica "" (texto), [] (lista) ou null (nota). Use "não tem" só quando eu disser que não tem.
+O que eu preciso responder em cada lead:
+1. Nome da empresa
+2. Nicho (só cobre se não der para deduzir pelo nome)
+3. Bairro
+4. Cidade
+5. Dono ou decisor
+6. WhatsApp ou telefone
+7. Se o WhatsApp está funcionando (só cobre se tiver número)
+8. Instagram
+9. Site
+10. Link do Google Maps
+11. Nota no Google
+12. Quantas avaliações tem no Google
+
+O que conta como respondido:
+- A informação, em qualquer ordem e do jeito que eu falar.
+- "Não tem": escreva "não tem" no campo, como explicado acima. No Maps, também "não tem". Se não tem nota ou avaliação, use google_nota null e google_avaliacoes 0.
+- "Não achei", "não sei", "não testei" ou "pula": o campo fica "" (texto), [] (lista) ou null (número), e você não cobra de novo.
+O que eu simplesmente não falei não conta como "não tem": você precisa me perguntar.
+O contexto é opcional: nunca cobre.
 
 Como funciona:
-1. Agora responda só "Pode falar." e espere.
-2. Quando eu falar um lead, crie um arquivo para eu baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
-{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": [], "decisor_provavel": "", "whatsapp": [], "instagram": [], "site": [], "maps": "", "google_nota": null, "contexto": ""}
+1. Agora responda "Pode falar." e, embaixo, a lista dos 12 itens em poucas palavras, para eu saber o que dizer. Depois espere.
+2. Quando eu falar um lead, confira os 12 itens antes de gerar qualquer coisa. Se faltar algum, não gere o arquivo. Responda só com "Falta:" e a lista do que falta, uma pergunta curta por linha (ex.: "Tem site?", "Esse WhatsApp está funcionando?", "Quantas avaliações tem no Google?"). Cobre tudo de uma vez, nunca um item por mensagem, e não repita o que eu já respondi.
+3. Se eu responder só uma parte, cobre só o que ainda falta. Se eu disser "gera assim mesmo", gere com o que tem.
+4. Com os 12 itens respondidos, crie na hora, sem pedir confirmação, um arquivo para eu baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
+{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": [], "decisor_provavel": "", "whatsapp": [], "contato_valido": null, "instagram": [], "site": [], "maps": "", "google_nota": null, "google_avaliacoes": null, "contexto": ""}
 Entregue sempre como arquivo para baixar. Nunca escreva o JSON na conversa, nem em bloco de código.
-3. Depois do arquivo, diga em uma linha o que ficou faltando ou o que você não entendeu direito (a minha indecisão não conta) e pergunte: "Quer mandar mais um ou posso encerrar?"
-4. Se eu mandar mais um, faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, gere um arquivo para cada.
-5. Não faça outras perguntas.`;
+5. Depois do arquivo, diga em uma linha se houve algo que você não entendeu direito, como um nome ou número (a minha indecisão não conta), e pergunte: "Quer mandar mais um ou posso encerrar?"
+6. Se eu mandar mais um, confira os 12 itens de novo, do zero, e faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, cobre o que falta separado por empresa e gere um arquivo para cada.
+7. Fora isso, não faça outras perguntas.`;
 }
 function promptAvaliar() {
   const nome = E.config.perfil.nome, limite = E.config.regras.limite_palavras;
@@ -2474,6 +2501,8 @@ const htmlDicas = (l, comNome) => l.dicas.map((d, i) => comNome && !d.acao ? '' 
   <span>${comNome ? `<button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button> ` : ''}${esc(d.texto)}</span>
   ${d.acao ? `<button data-a="dica" data-lead="${l.id}" data-v="${i}">${esc(d.rotulo)}</button>` : ''}</div>`).join('');
 const botaoAgendado = (t, attr) => `<button data-a="agendado" ${attr} data-v="${t.agendado ? 0 : 1}" aria-pressed="${t.agendado}">${t.agendado ? 'Desmarcar agendado' : 'Já agendei no app'}</button>`;
+const textoGoogle = l => { const n = l.google_nota, q = l.google_avaliacoes; // "Google 5,0 · 5 avaliações"
+  return n == null && q == null ? '' : 'Google ' + [n == null ? '' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 1 }), q == null ? '' : `${num(q, 0)} ${q === 1 ? 'avaliação' : 'avaliações'}`].filter(Boolean).join(' · '); };
 const etiquetaNicho = l => l.nicho ? `<button type="button" class="etiqueta nicho" data-a="abrirnicho" data-v="${esc(l.nicho)}" title="Ver anotações e conjuntos deste nicho">${esc(l.nicho)}</button>` : '';
 
 function cartaoToque(t) {
@@ -2575,8 +2604,8 @@ function telaAgenda() {
 /* ---------- leads e novo lead ---------- */
 const CAMPOS = [['empresa', 'Empresa'], ['nicho', 'Nicho'], ['bairro', 'Bairro'], ['cidade', 'Cidade'], ['decisor', 'Dono ou decisor'],
   ['whatsapp', 'WhatsApp ou telefone'], ['instagram', 'Instagram'], ['site', 'Site'], ['google_nota', 'Nota no Google'],
-  ['google_avaliacoes', 'Avaliações no Google'], ['maps', 'Link do Maps']];
-const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'maps', 'google_nota']; // o resto se preenche depois, na ficha
+  ['google_avaliacoes', 'Quantas avaliações no Google'], ['maps', 'Link do Maps']];
+const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'maps', 'google_nota', 'google_avaliacoes']; // o resto se preenche depois, na ficha
 const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replace('.', ',') : v;
 const ROTULO_MAIS = { decisor: 'Outro dono', instagram: 'Outro Instagram', site: 'Outro site', whatsapp: 'Outro número' };
 const MARCAS = { decisor: ['Provável decisor', 'Marque a estrela de quem provavelmente decide.'], whatsapp: ['Este é o WhatsApp', 'Marque qual número é o WhatsApp.'] };
@@ -2642,7 +2671,14 @@ const seloPrio = p => p && p !== 'normal' ? `<span class="prio prio-${p}" title=
 const BANDEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 21V4h1.5v1H19l-2.5 4.5L19 14H6.5v7z"/></svg>';
 const SITUACOES = { ativo: 'Ativo', adiado: 'Falar depois', sem_interesse: 'Sem interesse', perdido: 'Perdido', fechado: 'Fechado' };
 const PESO = { alta: 0, media: 1, baixa: 2, normal: 3 }; // prioridade 1, 2, 3 e 4
+const AVALS = [['poucas', 'Menos de 10'], ['10', '10+'], ['50', '50+'], ['100', '100+']];
 const NOTAS = [['4.5', '4,5+'], ['4', '4+'], ['3', '3+'], ['sem', 'Sem nota']];
+function filtroAval(q) {
+  if (!filtro.aval) return true;
+  if (filtro.aval === 'poucas') return q != null && q < 10;
+  const minimo = Number(String(filtro.aval).replace(/\D/g, ''));
+  return !minimo || (q != null && q >= minimo);
+}
 function filtroExtra(x) {
   const sim = (v, f) => !f || (f === 'sim') === !!tem(v);
   const nota = Number(String(x.google_nota ?? '').replace(',', '.')), minimo = Number(String(filtro.nota).replace(',', '.'));
@@ -2650,15 +2686,17 @@ function filtroExtra(x) {
   const conj = filtro.conjunto && E.config.conjuntos.find(c => c.id === filtro.conjunto);
   return (!conj || N.noConjunto(conj, x.nicho)) && igual('nicho', x.nicho) && igual('cidade', x.cidade) && igual('bairro', x.bairro)
     && sim(x.instagram, filtro.insta) && sim(x.whatsapp || x.telefone, filtro.whats) && sim(x.site, filtro.site)
+    && filtroAval(x.google_avaliacoes)
     && (!filtro.prio || x.prioridade === filtro.prio)
     && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : !Number.isFinite(minimo) || nota >= minimo));
 }
-const CHAVES_FILTRO = ['conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'prio', 'etapa', 'situacao'];
+const CHAVES_FILTRO = ['conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'aval', 'prio', 'etapa', 'situacao'];
 function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
   const ativos = CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
   const lista = c => [...new Map(E.leads.filter(l => l[c]).map(l => [semAcento(l[c]), l[c]])).values()].sort((x, y) => x.localeCompare(y));
   const caixa = (k, rot, ops) => `<select class="sel-filtro" data-filtro="${k}" aria-label="${rot}">${opcoes([['', rot], ...ops], filtro[k])}</select>`;
   const seg = (k, rot) => `<div class="seg-linha"><span>${rot}</span><span class="seg-f" role="group" aria-label="${rot}">${[['sim', 'Tem'], ['nao', 'Não']].map(([v, t]) => `<button data-a="filtroval" data-k="${k}" data-v="${v}" aria-pressed="${filtro[k] === v}">${t}</button>`).join('')}</span></div>`;
+  const avalDigitada = AVALS.some(([v]) => v === filtro.aval) ? '' : filtro.aval;
   const notaDigitada = NOTAS.some(([v]) => v === filtro.nota) ? '' : filtro.nota;
   return `<div class="barra-filtros"><button class="mini${ativos ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${ativos ? ` <b>${ativos}</b>` : ''}</button>${ativos ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>
   ${filtrosAbertos ? `<div class="grupos-filtro${leads ? '' : ' tres'}">
@@ -2667,6 +2705,9 @@ function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica aci
     <div class="grupo-f"><span class="titulo-f">Qualidade</span><span class="sub-f">Nota no Google</span>
       <div class="chips-f">${NOTAS.map(([v, t]) => `<button data-a="filtroval" data-k="nota" data-v="${v}" aria-pressed="${filtro.nota === v}">${t}</button>`).join('')}</div>
       <label class="nota-f${notaDigitada ? ' on' : ''}">ou <input id="f-nota" data-filtro="nota" inputmode="decimal" placeholder="4,2" value="${esc(notaDigitada)}" aria-label="Nota mínima"> ou mais</label>
+      <span class="sub-f">Quantas avaliações</span>
+      <div class="chips-f">${AVALS.map(([v, t]) => `<button data-a="filtroval" data-k="aval" data-v="${v}" aria-pressed="${filtro.aval === v}">${t}</button>`).join('')}</div>
+      <label class="nota-f${avalDigitada ? ' on' : ''}">ou <input id="f-aval" data-filtro="aval" inputmode="numeric" placeholder="30" value="${esc(avalDigitada)}" aria-label="Mínimo de avaliações"> ou mais</label>
       <span class="sub-f">Prioridade</span>
       <div class="chips-f">${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira-f b-${v}" data-a="filtroval" data-k="prio" data-v="${v}" aria-pressed="${filtro.prio === v}" aria-label="${rot}" title="${rot}">${BANDEIRA}</button>`).join('')}</div></div>
     ${leads ? `<div class="grupo-f"><span class="titulo-f">No funil</span>${caixa('etapa', 'Etapa', Object.entries(E.etapas))}
@@ -2696,7 +2737,7 @@ function linhasLeads() {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td>${marca(x)}</td>
-      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div><div class="linha" style="margin-top:8px;gap:6px">${botoesContato(x, 'botao insta', ['Instagram', 'WhatsApp', 'Site'])}</div></td>
+      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc([x.bairro || x.cidade, textoGoogle(x)].filter(Boolean).join(' · '))}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div><div class="linha" style="margin-top:8px;gap:6px">${botoesContato(x, 'botao insta', ['Instagram', 'WhatsApp', 'Site'])}</div></td>
       <td>${x.sequencia ? `<span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span>` : '<span class="etiqueta sem-fluxo">Sem fluxo</span>'}<div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Mensagem ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
@@ -2931,7 +2972,7 @@ function ficha(l) {
   <h1>${esc(l.empresa)}</h1>
   ${l.decisor ? `<p class="decisor">${l.decisor_provavel ? `<span class="dono principal">★ ${esc(l.decisor)} <small>Provável decisor</small></span>` : donos(l).map(n => `<span class="dono">${esc(n)}</span>`).join('')}</p>${l.decisor_provavel ? `<p class="outros-donos">Também: ${esc(l.outros_donos.join(', '))}</p>` : ''}` : ''}
   ${l.bairro || l.cidade ? `<p class="suave">${esc([l.bairro, l.cidade].filter(Boolean).join(', '))}</p>` : ''}
-  ${l.nicho ? `<div style="margin-top:8px">${etiquetaNicho(l)}</div>` : ''}
+  ${l.nicho || textoGoogle(l) ? `<div class="linha" style="margin-top:8px">${etiquetaNicho(l)}<span class="suave">${textoGoogle(l)}</span></div>` : ''}
   ${links ? `<div class="linha" style="margin-top:14px">${links}</div>` : ''}
   <p class="aviso-espera" style="margin-top:12px">O Claude está escrevendo as mensagens. Pode levar um minuto.</p>
   <section class="linha contato">${escolher ? `<span class="suave">O contato funciona?</span>
@@ -3364,7 +3405,8 @@ function falar() {
 }
 let preenchido = {}, textoOriginal = ''; // o que a ferramenta escreveu em cada campo; a fala original do lead importado
 function preencherLead(r) {
-  for (const [k, v] of Object.entries(r)) {
+  for (let [k, v] of Object.entries(r)) {
+    if (k === 'valido') v = v === true ? '1' : v === false ? '0' : '';
     if (k in N.VARIOS) {
       const d = document.getElementById('n-multi-' + k), lista = [].concat(v, r[N.VARIOS[k]] || []).filter(Boolean);
       if (d && lista.length && !lerMulti(d).valores.some(x => x.trim())) escreverMulti(d, { valores: lista, estrela: k === 'decisor' && r.decisor_provavel ? 0 : -1 });
@@ -3614,7 +3656,7 @@ const ACOES = {
     editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
-  limparfiltros: () => { Object.assign(filtro, { conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '', etapa: '', situacao: '' }); desenhar(); },
+  limparfiltros: () => { Object.assign(filtro, { conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', aval: '', prio: '', etapa: '', situacao: '' }); desenhar(); },
   filtroval: d => { filtro[d.k] = filtro[d.k] === d.v ? '' : d.v; atualizarFiltros(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
@@ -3797,7 +3839,7 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
-  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$('[data-k=nota]').forEach(b => b.setAttribute('aria-pressed', 'false')); } }
+  if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota' || x.id === 'f-aval') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$(`[data-k=${x.dataset.filtro}]`).forEach(b => b.setAttribute('aria-pressed', 'false')); } }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
   if (x.id === 'clientes') calcular();
