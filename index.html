@@ -563,6 +563,52 @@ details.menu > .menu-lista { margin-top: 0; }
 #dados-lead label { font-size: 11.5px; letter-spacing: .02em; text-transform: uppercase; color: var(--suave); font-weight: 600; }
 #dados-lead input, #dados-lead textarea, #dados-lead select { font-size: 14px; padding: 7px 10px; border-radius: 10px; margin-top: 3px; }
 #dados-lead .campos { gap: 10px 12px; }
+/* campos com mais de um valor: donos, telefones, Instagram e site */
+.campos:has(.multi) { align-items: start; }
+.multi .rotulo { display: block; font-size: 13px; color: var(--suave); font-weight: 500; }
+#dados-lead .multi .rotulo { font-size: 11.5px; letter-spacing: .02em; text-transform: uppercase; font-weight: 600; }
+.multi-linha { display: flex; align-items: center; gap: 4px; margin-top: 5px; }
+.multi-linha input { flex: 1; min-width: 0; margin: 0 !important; }
+.multi-linha .ic-ficha { flex: none; }
+button.texto.mais-multi { padding: 4px 0 0; }
+.multi input { font-weight: 500; }
+#dados-lead .multi input { font-weight: 600; }
+@media (min-width: 621px) { .multi:has(.zap) { grid-column: span 2; } } /* espaço para o número inteiro */
+.estrela { flex: none; width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0; background: none; font-size: 19px; line-height: 1; color: var(--suave); }
+.estrela:hover, .estrela[aria-pressed=true] { color: #a86f00; background: #fff1d6; }
+button.estrela.zap { width: auto; padding: 0 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+button.estrela.zap:hover, button.estrela.zap[aria-pressed=true] { color: var(--verde); background: var(--verde-claro); }
+[data-tema=escuro] .estrela, [data-tema=escuro] .multi-linha .ic-ficha { background: none; }
+[data-tema=escuro] .estrela:hover, [data-tema=escuro] .estrela[aria-pressed=true] { color: #e2c587; background: #2e2717; }
+#ficha .decisor { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.dono.principal { color: #7a5200; background: #fff1d6; border-radius: 99px; padding: 3px 14px; }
+.dono.principal small { font-size: 12px; font-weight: 600; margin-left: 4px; }
+.dono-principal { color: #7a5200; }
+.outros-donos { margin: 5px 0 4px; font-size: 14.5px; color: var(--suave); }
+/* nichos e conjuntos */
+.conjuntos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.conjunto { background: var(--painel2); border: 1px solid var(--linha); border-radius: 14px; padding: 12px 14px 14px; }
+.conjunto .chips, form.larga .chips { margin: 8px 0 0; }
+form.larga .chips + label { margin-top: 12px; }
+.rotulo-dlg { font-size: 13px; font-weight: 500; color: var(--suave); }
+#reuniao:has(.larga) { width: min(560px, 94vw); }
+.chip .tem-nota { display: inline-flex; color: var(--verde); }
+#ficha .etiqueta.nicho { background: var(--verde-claro); color: var(--verde); }
+button.etiqueta.nicho:hover { color: var(--verde); background: var(--verde-claro); }
+[data-tema=escuro] .chip.opcao:has(input:checked) { background: var(--verde-claro); }
+/* botão de contato que abre a lista quando há mais de um */
+.menu-contato > summary { width: auto; height: auto; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; line-height: 1.5; color: var(--texto); }
+.menu-contato > summary.botao { border-radius: 12px; }
+.menu-contato > summary.redondo, .menu-contato > summary.insta { border-radius: 99px; }
+.menu-contato > summary.insta { font-size: 13px; }
+#linhas td .menu-contato > summary.botao { font-size: 12.5px; }
+.menu-contato > summary.mini { font-size: 11.5px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--borda); background: var(--painel); font-weight: 400; }
+.menu-contato > summary:hover, .menu-contato[open] > summary { border-color: var(--verde); color: var(--verde); background: var(--verde-claro); }
+.menu-contato > summary b { font-size: .85em; color: var(--verde); }
+.menu-lista a.item { padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--texto); text-decoration: none; overflow-wrap: anywhere; }
+.menu-lista a.item:hover { background: var(--verde-claro); color: var(--verde); }
+[data-tema=escuro] .dono.principal { color: #e2c587; background: #2e2717; }
+[data-tema=escuro] .dono-principal { color: #e2c587; }
 /* comentários com anexos */
 .anexos-novos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .anexos-novos li { display: flex; gap: 8px; align-items: center; }
@@ -802,7 +848,9 @@ const ETAPA_DO_FEEDBACK = {
   qualificado: 'qualificado', agendou: 'reuniao', no_show: 'reuniao', fechou: 'fechado',
 };
 const CAMPOS_TEXTO = ['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'contexto', 'gancho', 'texto_original'];
-const CAMPOS_LEAD = [...CAMPOS_TEXTO, 'google_nota', 'google_avaliacoes', 'primeiro_contato', 'mensagens_ate', 'valido', 'prioridade'];
+const CAMPOS_LEAD = [...CAMPOS_TEXTO, 'google_nota', 'google_avaliacoes', 'primeiro_contato', 'mensagens_ate', 'valido', 'prioridade', 'outros_donos', 'outros_instagrams', 'outros_sites', 'decisor_provavel', 'outros_telefones'];
+// o primeiro fica no campo de sempre; os demais, na lista ao lado
+const VARIOS = { decisor: 'outros_donos', instagram: 'outros_instagrams', site: 'outros_sites', whatsapp: 'outros_telefones' }; // em whatsapp, o primeiro é o número do WhatsApp
 
 class Erro extends Error {}
 const copia = x => JSON.parse(JSON.stringify(x));
@@ -900,8 +948,42 @@ const usuarioInstagram = v => String(v ?? '').trim().replace(/^(https?:\/\/)?(ww
 const NAO_TEM = 'não tem'; // o lead não tem esse contato (diferente de campo vazio, que é não saber)
 const ehNaoTem = v => /^(nao tem|nao possui|nao|sem|nenhum|nenhuma|n a|nao ha)$/.test(simplificar(v));
 const tem = v => !!v && v !== NAO_TEM;
+function limparVarios(campo, lista) {
+  const vistos = new Set(), r = [];
+  for (const x of lista) for (let v of campo === 'decisor' ? [String(x ?? '')] : String(x ?? '').split(/[,;\n]|\s+e\s+|\s+\/\s+/)) {
+    v = v.trim();
+    if (campo !== 'decisor' && v && ehNaoTem(v)) v = NAO_TEM;
+    else if (campo === 'instagram') v = usuarioInstagram(v);
+    const chave = (campo === 'whatsapp' && telefone(v)) || v.toLowerCase();
+    if (v && !vistos.has(chave)) { vistos.add(chave); r.push(v); }
+  }
+  return r.some(v => v !== NAO_TEM) ? r.filter(v => v !== NAO_TEM) : r;
+}
+function separarVarios(x) { // aceita um texto ou uma lista em decisor, instagram e site; o provável decisor vai para a frente
+  const r = { ...x };
+  for (const [campo, outros] of Object.entries(VARIOS)) {
+    if (!(campo in r) && !(outros in r)) continue;
+    const lista = limparVarios(campo, [].concat(x[campo] ?? [], x[outros] ?? []));
+    if (campo === 'decisor') {
+      const p = x.decisor_provavel;
+      let i = p === true ? 0 : -1;
+      if (typeof p === 'string' && p.trim() && !ehNaoTem(p)) {
+        const alvo = simplificar(p), partes = alvo.split(' ');
+        i = lista.findIndex(n => simplificar(n) === alvo);
+        if (i < 0) i = lista.findIndex(n => { const q = simplificar(n).split(' '); return partes.every(y => q.includes(y)) || q.every(y => partes.includes(y)); });
+        if (i < 0) { lista.unshift(p.trim()); i = 0; }
+      }
+      if (i > 0) lista.unshift(...lista.splice(i, 1));
+      r.decisor_provavel = i >= 0 && lista.length > 1; // com um dono só, não há o que destacar
+    }
+    r[campo] = lista[0] ?? '';
+    r[outros] = lista.slice(1);
+  }
+  return r;
+}
 function lerCampos(entrada) {
   const saida = {};
+  entrada = separarVarios(entrada || {});
   for (let [campo, v] of Object.entries(entrada || {})) {
     if (!CAMPOS_LEAD.includes(campo)) throw new Erro('Campo desconhecido: ' + campo);
     if (CAMPOS_TEXTO.includes(campo)) {
@@ -918,6 +1000,8 @@ function lerCampos(entrada) {
     } else if (campo === 'primeiro_contato' || campo === 'mensagens_ate') v = v ? lerData(v, campo === 'primeiro_contato' ? 'data do 1º contato' : 'data das mensagens') : null;
     else if (campo === 'valido') { if (![true, false, null].includes(v)) throw new Erro('Diga se o contato é válido, inválido ou não conferido.'); }
     else if (campo === 'prioridade' && !['alta', 'media', 'baixa', 'normal'].includes(v)) throw new Erro('Prioridade: 1, 2, 3 ou 4.');
+    else if (campo.startsWith('outros_')) v = Array.isArray(v) ? v : [];
+    else if (campo === 'decisor_provavel') v = v === true;
     saida[campo] = v;
   }
   return saida;
@@ -1259,11 +1343,54 @@ function salvarNichos(b, lista) {
   const unicos = new Map();
   for (const n of lista) { const v = String(n ?? '').trim(); if (v && !unicos.has(simplificar(v))) unicos.set(simplificar(v), v); }
   b.config.nichos = [...unicos.values()].sort(porNome);
+  for (const c of b.config.conjuntos) c.nichos = c.nichos.filter(n => unicos.has(simplificar(n)));
+  for (const k of Object.keys(b.config.notas_nicho)) if (!unicos.has(k)) delete b.config.notas_nicho[k];
   return 'Nichos salvos.';
 }
+/* conjuntos de nichos: o mesmo nicho pode estar em vários; a anotação é do nicho, então vale em todos */
+const notaNicho = (cfg, nicho) => cfg.notas_nicho?.[simplificar(nicho)] || '';
+const noConjunto = (c, nicho) => c.nichos.some(n => simplificar(n) === simplificar(nicho));
+function salvarConjunto(b, { id, nome, nichos }) {
+  nome = String(nome ?? '').trim();
+  if (!nome) throw new Erro('Dê um nome para o conjunto.');
+  if (b.config.conjuntos.some(c => c.id !== id && simplificar(c.nome) === simplificar(nome))) throw new Erro(`Já existe um conjunto chamado ${nome}.`);
+  nichos = listaNichos(b).filter(n => (nichos || []).includes(n));
+  if (id) {
+    const c = b.config.conjuntos.find(x => x.id === id);
+    if (!c) throw new Erro('Este conjunto não existe mais.');
+    Object.assign(c, { nome, nichos });
+  } else b.config.conjuntos.push({ id: idLivre(nome, b.config.conjuntos.map(c => c.id)), nome, nichos });
+  b.config.conjuntos.sort((x, y) => porNome(x.nome, y.nome));
+  return `Conjunto ${nome} salvo.`;
+}
+function excluirConjunto(b, id) {
+  b.config.conjuntos = b.config.conjuntos.filter(c => c.id !== id);
+  return 'Conjunto excluído. Os nichos continuam na lista.';
+}
+function salvarNicho(b, { nicho, nota, conjuntos = [], novo }) {
+  registrarNicho(b, nicho);
+  nicho = listaNichos(b).find(n => simplificar(n) === simplificar(nicho));
+  if (!nicho) throw new Erro('Digite o nome do nicho.');
+  nota = String(nota ?? '').trim();
+  if (nota) b.config.notas_nicho[simplificar(nicho)] = nota; else delete b.config.notas_nicho[simplificar(nicho)];
+  for (const c of b.config.conjuntos) {
+    c.nichos = c.nichos.filter(n => simplificar(n) !== simplificar(nicho));
+    if (conjuntos.includes(c.id)) c.nichos.push(nicho);
+    c.nichos.sort(porNome);
+  }
+  novo = String(novo ?? '').trim();
+  if (novo) {
+    const ja = b.config.conjuntos.find(c => simplificar(c.nome) === simplificar(novo));
+    if (!ja) salvarConjunto(b, { nome: novo, nichos: [nicho] });
+    else if (!noConjunto(ja, nicho)) { ja.nichos.push(nicho); ja.nichos.sort(porNome); }
+  }
+  return `${nicho}: salvo.`;
+}
+const fones = l => [l.whatsapp, ...(l.outros_telefones || [])].filter(tem).map(telefone).filter(Boolean);
+const instas = l => [l.instagram, ...(l.outros_instagrams || [])].filter(tem).map(i => i.toLowerCase());
 function duplicado(b, d) {
-  return b.dados.leads.find(l => (tem(d.whatsapp) && telefone(d.whatsapp) && telefone(d.whatsapp) === telefone(l.whatsapp))
-    || (tem(d.instagram) && d.instagram.toLowerCase() === l.instagram.toLowerCase())
+  return b.dados.leads.find(l => fones(d).some(n => fones(l).includes(n))
+    || instas(d).some(i => instas(l).includes(i))
     || ['empresa', 'bairro', 'cidade'].every(c => simplificar(d[c]) === simplificar(l[c])));
 }
 function novoLead(b, entrada, forcar = false, fluxo = '') { // sem fluxo: fica só na base, sem mensagens
@@ -1273,7 +1400,7 @@ function novoLead(b, entrada, forcar = false, fluxo = '') { // sem fluxo: fica s
   if (rep && !forcar) throw new Erro(`Parece repetido: ${rep.empresa} já está cadastrado.`);
   const l = {
     id: 'L' + String(b.dados.proximo_id++).padStart(4, '0'), ...Object.fromEntries(CAMPOS_TEXTO.map(c => [c, ''])),
-    google_nota: null, google_avaliacoes: null, valido: null, primeiro_contato: null, mensagens_ate: null, prioridade: 'normal', origem: 'manual', enriquecimento: {}, ...d,
+    google_nota: null, google_avaliacoes: null, valido: null, primeiro_contato: null, mensagens_ate: null, prioridade: 'normal', origem: 'manual', enriquecimento: {}, outros_donos: [], outros_instagrams: [], outros_sites: [], outros_telefones: [], decisor_provavel: false, ...d,
     criado_em: data, etapa: 'extraido', marcos: { extraido: data }, situacao: 'ativo', sequencia: '', toques: [], mensagens_em: null,
     lembrete: null, reuniao: null, historico: [], desfazer: null,
   };
@@ -1487,7 +1614,7 @@ function agenda(b, dia) { // para hoje, inclui também o que ficou atrasado
   const toques = [], reunioes = [], lembretes = [];
   for (const l of b.dados.leads) {
     if (l.valido === false || l.arquivado) continue;
-    const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, prioridade: l.prioridade };
+    const ref = { lead: l.id, empresa: l.empresa, decisor: l.decisor, outros_donos: l.outros_donos, decisor_provavel: l.decisor_provavel, outros_instagrams: l.outros_instagrams, prioridade: l.prioridade };
     for (const t of pendentes(l)) if (cabe(t.data)) toques.push({ ...ref, ...t, nome_tipo: nomeTipo(b, t.tipo), whatsapp: tem(l.whatsapp) ? telefone(l.whatsapp) : '', instagram: tem(l.instagram) ? l.instagram : '', atrasado: t.data < dia });
     if (l.reuniao?.status === 'marcada' && l.reuniao.quando?.slice(0, 10) === dia) reunioes.push({ ...ref, quando: l.reuniao.quando });
     if (l.lembrete && cabe(l.lembrete.data)) lembretes.push({ ...ref, ...l.lembrete });
@@ -1569,6 +1696,8 @@ const fimDoFluxo = f => ({ acao: 'nada', dias: 30, destino: '', ...(f?.fim || {}
 const acharFluxoOuPrimeiro = (b, id) => b.config.sequencias.find(s => s.id === id) || b.config.sequencias[0];
 function migrar(b) { // dados de versões anteriores ganham os campos novos
   const fs = b.config.sequencias;
+  b.config.conjuntos ??= [];
+  b.config.notas_nicho ??= {};
   for (const f of fs) { f.fim ??= { acao: 'nada', dias: 30, destino: '' }; f.regras ??= []; }
   if (!b.config.fluxos_v) {
     if (!fs.some(f => f.id === 'followup')) {
@@ -1579,6 +1708,8 @@ function migrar(b) { // dados de versões anteriores ganham os campos novos
     b.config.fluxos_v = 1;
   }
   for (const l of b.dados.leads) {
+    for (const outros of Object.values(VARIOS)) l[outros] ??= [];
+    l.decisor_provavel ??= false;
     if (l.sequencia && !fs.some(f => f.id === l.sequencia)) l.sequencia = fs[0].id;
     for (const t of l.toques) if (t.status === 'cancelado') { t.status = 'pendente'; delete t.motivo; } // mensagens canceladas por versões antigas voltam
   }
@@ -1857,7 +1988,7 @@ Regras das mensagens:
 
 Checklist obrigatório. Responda às 8 perguntas para cada mensagem, com n, ok e obs (motivo curto). ok é true quando a mensagem passa:
 ${b.biblioteca.checklist.map(q => `${q.n}. ${q.pergunta} (passa se a resposta for "${q.passa}")`).join('\n')}`;
-const fichaLead = l => Object.fromEntries(['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'google_nota', 'google_avaliacoes', 'site', 'instagram', 'contexto', 'gancho'].filter(c => l[c] != null && l[c] !== '').map(c => [c, l[c]]));
+const fichaLead = l => Object.fromEntries(['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'decisor_provavel', 'outros_donos', 'google_nota', 'google_avaliacoes', 'site', 'outros_sites', 'instagram', 'outros_instagrams', 'contexto', 'gancho'].filter(c => l[c] != null && l[c] !== '' && l[c] !== false && l[c].length !== 0).map(c => [c, l[c]]));
 const PEDIDOS = {
   lead: (b, { texto }) => ({
     sistema: 'Você organiza anotações soltas sobre um negócio local em campos. Escreva em português do Brasil. Não invente nada: o que não foi dito fica como texto vazio ou null. O campo gancho é uma sugestão sua, de uma frase, para abrir a conversa sobre anúncios, baseada em um fato das anotações. O campo contexto guarda as observações que não cabem nos outros campos.',
@@ -1872,7 +2003,7 @@ const PEDIDOS = {
       sistema: regrasMensagem(b) + (b.biblioteca.tipos.length ? `\n\nTipos de mensagem:\n${JSON.stringify(b.biblioteca.tipos, null, 1).replaceAll('{meu nome}', () => b.config.perfil.nome || '')}` : ''),
       pedido: `Escreva a mensagem de cada toque abaixo. Corrija até passar nas 8 perguntas antes de responder. Mantenha o tipo de cada toque; se vier vazio, devolva vazio e varie a abordagem conforme a posição do toque na sequência "${acharSequencia(b, l.sequencia).nome}".
 
-Dados do lead:\n${JSON.stringify(fichaLead(l), null, 1)}
+Dados do lead:\n${JSON.stringify({ ...fichaLead(l), ...(notaNicho(b.config, l.nicho) ? { minhas_anotacoes_sobre_o_nicho: notaNicho(b.config, l.nicho) } : {}) }, null, 1)}
 
 Toques:\n${JSON.stringify(fila.map(t => ({ numero: t.numero, tipo: t.tipo, canal: t.canal, data: t.data })))}
 
@@ -1887,7 +2018,7 @@ Aberturas já usadas com outros leads (não repita):\n${JSON.stringify(usadas)}`
 };
 const pedidoParaCopiar = p => `${p.sistema}\n\n${p.pedido}\n\nResponda somente com um JSON, sem nenhum texto antes ou depois, neste formato (JSON Schema):\n${JSON.stringify(p.esquema)}`;
 /* ---------- leads organizados numa conversa com o Claude ---------- */
-const CAMPOS_IMPORTAR = ['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'google_nota', 'google_avaliacoes', 'contexto'];
+const CAMPOS_IMPORTAR = ['empresa', 'nicho', 'cidade', 'bairro', 'decisor', 'instagram', 'site', 'whatsapp', 'maps', 'google_nota', 'google_avaliacoes', 'contexto', 'outros_donos', 'outros_instagrams', 'outros_sites', 'outros_telefones', 'decisor_provavel'];
 const INSTRUCOES = `Você organiza meus leads de prospecção. Eu trabalho com anúncios no Google e no Instagram para negócios locais. Vou falar ou colar informações soltas sobre um ou mais negócios, do jeito que eu falo, e você separa nos campos do meu aplicativo.
 
 Como entender a minha fala:
@@ -1918,7 +2049,8 @@ function lerLeads(texto) {
   if (x?.app === 'prospeccao') throw new Erro('Este arquivo é um backup. Restaure em Ajustes.');
   const lista = Array.isArray(x) ? x : Array.isArray(x?.leads) ? x.leads : [x];
   const leads = lista.filter(l => l && typeof l === 'object' && String(l.empresa ?? '').trim())
-    .map(l => Object.fromEntries(CAMPOS_IMPORTAR.filter(c => ['string', 'number'].includes(typeof l[c]) && l[c] !== '').map(c => [c, l[c]])));
+    .map(l => separarVarios(Object.fromEntries(CAMPOS_IMPORTAR.filter(c => (['string', 'number'].includes(typeof l[c]) && l[c] !== '') || (c === 'decisor_provavel' && l[c] === true)
+      || (Array.isArray(l[c]) && (c in VARIOS || c.startsWith('outros_')))).map(c => [c, l[c]]))));
   if (!leads.length) throw new Erro('Não achei nenhum lead com o nome da empresa.');
   return leads;
 }
@@ -1947,7 +2079,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, VARIOS, salvarConjunto, excluirConjunto, salvarNicho, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -1980,7 +2112,7 @@ let novoAberto = false, novoFluxo = '', diaSel = null, mesCal = null;
 let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
-const filtro = { busca: '', etapa: '', situacao: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '' };
+const filtro = { busca: '', etapa: '', situacao: '', conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '' };
 const verFunil = { tipo: 'semanas', indice: 0 };
 
 /* ---------- gravação: tudo fica no IndexedDB deste navegador ---------- */
@@ -2085,6 +2217,9 @@ const GRAVACOES = {
   usar_taxas_reais: b => N.usarTaxasReais(b),
   salvar_perfil: (b, p) => N.salvarPerfil(b, p.nome),
   salvar_nichos: (b, p) => N.salvarNichos(b, p.nichos),
+  salvar_nicho: (b, p) => N.salvarNicho(b, p),
+  salvar_conjunto: (b, p) => N.salvarConjunto(b, p),
+  excluir_conjunto: (b, p) => N.excluirConjunto(b, p.id),
   salvar_tipo: (b, p) => N.salvarTipo(b, p.tipo),
   excluir_tipo: (b, p) => N.excluirTipo(b, p.id),
   restaurar: (b, p) => { Object.assign(b, N.lerBackup(p.texto)); return `Backup restaurado: ${b.dados.leads.length} leads.`; },
@@ -2110,31 +2245,34 @@ function promptLead() {
 Como entender a minha fala:
 - Ignore o que não é informação: "seguinte", "então", "é isso", hesitações e repetições.
 - Se eu me corrigir ou mudar de ideia, vale a última versão. Exemplo: se eu disser "não tem WhatsApp" e depois "bota esse número aqui, 81...", o número vai no campo whatsapp.
-- Conserte erros claros de transcrição. Números falados viram algarismos ("oitenta e um" = 81). Se um nome, telefone ou @ ficar duvidoso, escreva como entendeu e me avise.
+- É normal um negócio ter dois ou mais donos, números, Instagrams ou sites. Se eu falar um segundo sem dizer que o primeiro está errado, valem os dois. Isso não é dúvida: não peça para confirmar.
+- Eu falo pensando alto e às vezes fico indeciso. Se eu pender para um lado, mesmo com "talvez", "acho que", "pode ser" ou "parece ser", isso já é a minha decisão: preencha com esse lado. Vale para o decisor, para qual número é o WhatsApp e para qualquer outro campo. Não escreva no contexto que falta confirmar, nem me avise que ficou duvidoso.
+- Conserte erros claros de transcrição. Números falados viram algarismos ("oitenta e um" = 81). Se você não entender direito um nome, telefone ou @, escreva como entendeu e me avise.
 - Não invente e não pesquise nada. A única coisa que você pode deduzir é o nicho, pelo nome da empresa.
-- Cada informação vai no seu campo. O contexto fica só com o que não cabe em nenhum outro: nunca repita lá telefone, Instagram, site, link do Maps ou nota.
+- Cada informação vai no seu campo. O contexto fica só com o que não cabe em nenhum outro: nunca repita lá telefone, Instagram, site, link do Maps ou nota. Única exceção: se eu disser de quem ou de que é cada número, Instagram ou site, anote isso (ex.: "@clinicaviva é da clínica, @drasuzana é da Suzana").
 
 Campos do lead:
 - empresa: nome do negócio, como eu falei
 - nicho: o ramo. Se eu não falar, deduza pelo nome quando for claro (ex.: "Sabrina Miranda Arquitetura" = Arquitetura; "Barbearia do Zé" = Barbearia). Se não der para saber, deixe "".${nichos}
 - bairro
 - cidade
-- decisor: o dono ou responsável
-- whatsapp: qualquer telefone que eu falar, WhatsApp ou fixo, só números com DDD (ex.: 81999998888). Se eu disser que não tem e não der nenhum número, escreva "não tem".
-- instagram: só o usuário, sem @ e sem espaços. Se eu disser que não tem, escreva "não tem".
-- site: o endereço. Se eu disser que não tem, escreva "não tem".
+- decisor: lista com todos os donos ou responsáveis que eu falar, um nome por item (ex.: ["Márcia", "Suzana"]). Se for um só, a lista tem um nome.
+- decisor_provavel: só quando houver mais de um nome e eu pender para um deles, mesmo sem certeza. É com essa pessoa que eu vou tentar falar. Escreva o nome igual ao da lista. Exemplo: "pode ser a Márcia ou a Suzana, mas parece ser a Suzana" = decisor ["Márcia", "Suzana"], decisor_provavel "Suzana", e nada sobre isso no contexto. Se eu não pender para ninguém, deixe "" e não pergunte.
+- whatsapp: lista com todos os telefones que eu falar, WhatsApp ou fixo, só números com DDD. O que eu disser que é o WhatsApp vem primeiro (ex.: "tem o 81 3333-4444, mas o WhatsApp é 81 99999-8888" = ["81999998888", "8133334444"]). Se eu não disser qual é, ponha um celular antes do fixo, sem perguntar. Se for um só, a lista tem um número. Se eu disser que não tem e não der nenhum número, escreva ["não tem"].
+- instagram: lista com todos os Instagrams que eu falar, inclusive o pessoal de um dono. Todo @ vai nesta lista, nunca só no contexto. Escreva só o usuário, sem @ e sem espaços. O principal do negócio vem primeiro. Se eu disser que não tem, escreva ["não tem"].
+- site: lista com todos os sites que eu falar, nunca só no contexto. Se eu disser que não tem, escreva ["não tem"].
 - maps: o link do Google Maps, se eu colar ou falar
 - google_nota: número com ponto, como 4.8
-- contexto: o resto que for útil, em frases curtas: número de avaliações no Google e o que elas dizem, se anuncia ou não, como está o Instagram e qualquer observação
+- contexto: o resto que for útil, em frases curtas: número de avaliações no Google e o que elas dizem, se anuncia ou não, como está o Instagram e qualquer observação. Nunca escreva "precisa confirmar" nem a minha indecisão
 
-Campo que eu não falei fica "" (texto) ou null (nota). Use "não tem" só quando eu disser que não tem.
+Campo que eu não falei fica "" (texto), [] (lista) ou null (nota). Use "não tem" só quando eu disser que não tem.
 
 Como funciona:
 1. Agora responda só "Pode falar." e espere.
 2. Quando eu falar um lead, crie um arquivo para eu baixar só com esse lead, chamado lead-nome-da-empresa.json (sem acentos nem espaços), neste formato, com todos os campos:
-{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": "", "whatsapp": "", "instagram": "", "site": "", "maps": "", "google_nota": null, "contexto": ""}
+{"empresa": "", "nicho": "", "bairro": "", "cidade": "", "decisor": [], "decisor_provavel": "", "whatsapp": [], "instagram": [], "site": [], "maps": "", "google_nota": null, "contexto": ""}
 Entregue sempre como arquivo para baixar. Nunca escreva o JSON na conversa, nem em bloco de código.
-3. Depois do arquivo, diga em uma linha o que ficou faltando ou duvidoso e pergunte: "Quer mandar mais um ou posso encerrar?"
+3. Depois do arquivo, diga em uma linha o que ficou faltando ou o que você não entendeu direito (a minha indecisão não conta) e pergunte: "Quer mandar mais um ou posso encerrar?"
 4. Se eu mandar mais um, faça um arquivo novo só com ele. Nunca junte dois leads no mesmo arquivo. Se eu falar dois de uma vez, gere um arquivo para cada.
 5. Não faça outras perguntas.`;
 }
@@ -2268,6 +2406,7 @@ async function agir(rota, corpo, limpar) {
 const limparSujo = r => [r, ...$$('[data-sujo]', r)].forEach(e => delete e.dataset.sujo);
 function pintar(alvo, html) {
   const sujos = $$('[data-sujo][id]', alvo).map(e => [e.id, e.value]);
+  const multis = $$('.multi', alvo).filter(d => d.dataset.sujo || $('[data-sujo]', d)).map(d => [d.id, lerMulti(d)]);
   const abertos = $$('details[open][id]', alvo).map(e => e.id);
   const foco = alvo.contains(document.activeElement) ? document.activeElement : null;
   const pos = foco && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
@@ -2275,6 +2414,7 @@ function pintar(alvo, html) {
   if (dentro) document.body.append(avisos);
   alvo.innerHTML = html;
   if (dentro && alvo.open) alvo.append(avisos);
+  for (const [id, m] of multis) { const d = document.getElementById(id); if (d) escreverMulti(d, m); }
   for (const [id, v] of sujos) {
     const e = document.getElementById(id);
     if (e) { e.value = v; e.dataset.sujo = 1; }
@@ -2311,25 +2451,36 @@ const opTipos = a => opcoes([['', 'Livre'], ...E.biblioteca.tipos.map(t => [t.id
 const opCanais = a => opcoes(E.config.canais.map(c => [c, c]), a);
 
 /* ---------- peças ---------- */
-function abrirCanal(t) {
-  if (t.canal === 'WhatsApp' && t.whatsapp) return `<a class="botao" target="_blank" rel="noreferrer" href="https://wa.me/${esc(t.whatsapp)}">Abrir WhatsApp</a>`;
-  if (t.canal === 'Instagram' && t.instagram) return `<a class="botao" target="_blank" rel="noreferrer" href="https://www.instagram.com/${encodeURIComponent(t.instagram)}/">Abrir Instagram</a>`;
-  return '';
+const donos = l => [l.decisor, ...(l.outros_donos || [])].filter(Boolean);
+const htmlDonos = l => donos(l).map((n, i) => l.decisor_provavel && !i ? `<strong class="dono-principal" title="Provável decisor">★ ${esc(n)}</strong>` : esc(n)).join(', ');
+const urlInsta = u => 'https://www.instagram.com/' + encodeURIComponent(u) + '/';
+function contatos(l) { // [tipo, [[endereço, nome], ...]]
+  const todos = (c, f) => [l[c], ...(l[N.VARIOS[c]] || [])].filter(tem).map(f).filter(x => x[0]);
+  const fone = (n, i) => { const t = N.telefone(n); return !t ? [''] : !i || t.length === 13 ? ['https://wa.me/' + t, `${n}${i ? '' : ' (principal)'}`] : ['tel:+' + t, `Ligar ${n}`]; }; // número fixo extra: ligação
+  return [['Instagram', todos('instagram', u => [urlInsta(u), '@' + u])], ['WhatsApp', todos('whatsapp', fone)],
+    ['Site', todos('site', u => [linkSeguro(u), u.replace(/^https?:\/\/(www\.)?|\/$/gi, '')])],
+    ['Maps', tem(l.maps) && linkSeguro(l.maps) ? [[linkSeguro(l.maps), 'Maps']] : []]].filter(x => x[1].length);
 }
+const SETA_BAIXO = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+function botoesContato(l, classe, so = null, antes = '') {
+  const link = (u, t, c) => `<a class="${c}" ${u.startsWith('tel:') ? '' : 'target="_blank" rel="noreferrer"'} href="${esc(u)}">${esc(t)}</a>`;
+  return contatos(l).filter(([tipo]) => !so || so.includes(tipo)).map(([tipo, xs]) => xs.length === 1 ? link(xs[0][0], antes + tipo, classe)
+    : `<details class="menu menu-contato"><summary class="${classe}" title="${xs.length} opções">${antes}${tipo} <b>${xs.length}</b>${SETA_BAIXO}</summary><div class="menu-lista">${xs.map(([u, t]) => link(u, t, 'item')).join('')}</div></details>`).join('');
+}
+const abrirCanal = t => ['WhatsApp', 'Instagram'].includes(t.canal) ? botoesContato(lead(t.lead), 'botao', [t.canal], 'Abrir ') : '';
 const botoesFeedback = id => `<div class="linha">${Object.entries(E.feedbacks).map(([k, v]) =>
   `<button data-a="feedback" data-lead="${id}" data-v="${k}">${v}</button>`).join('')}</div>`;
 const htmlDicas = (l, comNome) => l.dicas.map((d, i) => comNome && !d.acao ? '' : `<div class="dica">
   <span>${comNome ? `<button class="texto" data-a="ficha" data-lead="${l.id}">${esc(l.empresa)}</button> ` : ''}${esc(d.texto)}</span>
   ${d.acao ? `<button data-a="dica" data-lead="${l.id}" data-v="${i}">${esc(d.rotulo)}</button>` : ''}</div>`).join('');
 const botaoAgendado = (t, attr) => `<button data-a="agendado" ${attr} data-v="${t.agendado ? 0 : 1}" aria-pressed="${t.agendado}">${t.agendado ? 'Desmarcar agendado' : 'Já agendei no app'}</button>`;
-const linkInsta = l => tem(l.instagram) ? `<a class="botao insta" target="_blank" rel="noreferrer" href="https://www.instagram.com/${encodeURIComponent(l.instagram)}/" aria-label="Abrir o Instagram de ${esc(l.empresa)}">Instagram</a>` : '';
-const etiquetaNicho = l => l.nicho ? `<span class="etiqueta">${esc(l.nicho)}</span>` : '';
+const etiquetaNicho = l => l.nicho ? `<button type="button" class="etiqueta nicho" data-a="abrirnicho" data-v="${esc(l.nicho)}" title="Ver anotações e conjuntos deste nicho">${esc(l.nicho)}</button>` : '';
 
 function cartaoToque(t) {
   const attr = `data-lead="${t.lead}" data-n="${t.numero}"`;
   return `<article class="painel toque">
     <div class="linha entre">
-      <div class="linha"><button class="nome" data-a="ficha" data-lead="${t.lead}">${esc(t.empresa)}</button><span class="suave">${esc(t.decisor)}</span></div>
+      <div class="linha"><button class="nome" data-a="ficha" data-lead="${t.lead}">${esc(t.empresa)}</button><span class="suave">${htmlDonos(t)}</span></div>
       <div class="linha">
         ${seloPrio(t.prioridade)}
         ${t.atrasado ? `<span class="etiqueta ruim">Atrasado desde ${dia(t.data)}</span>` : ''}
@@ -2411,7 +2562,7 @@ function telaAgenda() {
     <p class="esperando-nota">Primeiro as mensagens, depois a data. Com data, o lead entra no calendário.</p></section>` : ''}
   <div class="agenda">
     <div class="principal">
-      ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.decisor)}</div>`).join('')}</section>` : ''}
+      ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${htmlDonos(x)}</div>`).join('')}</section>` : ''}
       ${a.lembretes.length ? `<section><h2>Falar de novo</h2>${a.lembretes.map(x => `<div class="painel linha entre"><span><button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.motivo)}</span><button data-a="lembrete" data-lead="${x.lead}">Concluir</button></div>`).join('')}</section>` : ''}
       <section><h2>Mensagens de hoje</h2>${a.toques.map(cartaoToque).join('') || vazio(E.leads.length ? 'Nenhuma mensagem para hoje.' : 'Nenhum lead ainda. Comece em Leads › Novo lead.')}</section>
       <section><h2>Próximos dias</h2>${proximos.length ? `<div class="painel">${proximos.map(d => `<h3 class="dia-titulo">${esc(diaLongo(d))}</h3>${listaDia(d)}`).join('')}</div>` : vazio('Nada marcado para os próximos 7 dias.')}</section>
@@ -2427,9 +2578,30 @@ const CAMPOS = [['empresa', 'Empresa'], ['nicho', 'Nicho'], ['bairro', 'Bairro']
   ['google_avaliacoes', 'Avaliações no Google'], ['maps', 'Link do Maps']];
 const NO_CADASTRO = ['empresa', 'nicho', 'bairro', 'cidade', 'decisor', 'whatsapp', 'instagram', 'site', 'maps', 'google_nota']; // o resto se preenche depois, na ficha
 const valorCampo = (c, v) => c === 'google_nota' && v != null ? String(v).replace('.', ',') : v;
+const ROTULO_MAIS = { decisor: 'Outro dono', instagram: 'Outro Instagram', site: 'Outro site', whatsapp: 'Outro número' };
+const MARCAS = { decisor: ['Provável decisor', 'Marque a estrela de quem provavelmente decide.'], whatsapp: ['Este é o WhatsApp', 'Marque qual número é o WhatsApp.'] };
+function linhasMulti(pre, c, valores, estrela = -1) { // um campo que aceita vários valores
+  const v = valores.length ? valores : [''], rot = CAMPOS.find(x => x[0] === c)[1], varios = v.length > 1, marca = varios && MARCAS[c];
+  if (c === 'whatsapp' && estrela < 0) estrela = 0; // sempre um deles é o WhatsApp
+  return `${v.map((x, i) => `<div class="multi-linha"><input id="${pre}-${c}${i ? '-' + (i + 1) : ''}" value="${esc(x)}" autocomplete="off" aria-label="${rot}${i ? ' ' + (i + 1) : ''}">${marca
+    ? `<button type="button" class="estrela${c === 'whatsapp' ? ' zap' : ''}" data-a="estrela" data-i="${i}" aria-pressed="${i === estrela}" aria-label="${marca[0]}" title="${marca[0]}">${c === 'whatsapp' ? 'WhatsApp' : i === estrela ? '★' : '☆'}</button>` : ''}${varios
+    ? `<button type="button" class="ic-ficha fechar-x" data-a="tirarmulti" data-i="${i}" aria-label="Tirar" title="Tirar">${IC.x}</button>` : ''}</div>`).join('')}
+    ${marca ? `<p class="suave pequeno">${marca[1]}</p>` : ''}<button type="button" class="texto pequeno mais-multi" data-a="maismulti">+ ${ROTULO_MAIS[c]}</button>`;
+}
+const lerMulti = d => ({ valores: $$('input', d).map(x => x.value), estrela: $$('.estrela', d).findIndex(b => b.getAttribute('aria-pressed') === 'true') });
+function escreverMulti(d, { valores, estrela = -1 }) { $('.multi-corpo', d).innerHTML = linhasMulti(d.dataset.pre, d.dataset.multi, valores, estrela); d.dataset.sujo = 1; }
+function camposVarios(f) { // o que está nos campos de vários valores, com o provável decisor na frente
+  const r = {};
+  for (const d of $$('.multi', f)) {
+    const { valores, estrela } = lerMulti(d), c = d.dataset.multi;
+    if (estrela >= 0 && valores[estrela].trim()) { valores.unshift(...valores.splice(estrela, 1)); if (c === 'decisor') r.decisor_provavel = true; }
+    r[c] = valores;
+  }
+  return r;
+}
 function camposLead(l, pre, simples = false) {
   return `<datalist id="nichos-${pre}">${E.nichos.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist><div class="campos">
-    ${CAMPOS.filter(([c]) => !simples || NO_CADASTRO.includes(c)).map(([c, r]) => `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c === 'nicho' ? `list="nichos-${pre}"` : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
+    ${CAMPOS.filter(([c]) => !simples || NO_CADASTRO.includes(c)).map(([c, r]) => c in N.VARIOS ? `<div class="multi" id="${pre}-multi-${c}" data-pre="${pre}" data-multi="${c}" role="group" aria-label="${r}"><span class="rotulo">${r}</span><div class="multi-corpo">${linhasMulti(pre, c, [l[c] || '', ...(l[N.VARIOS[c]] || [])], l.decisor_provavel ? 0 : -1)}</div></div>` : `<label>${r}<input id="${pre}-${c}" name="${c}" value="${esc(valorCampo(c, l[c]))}" autocomplete="off" ${c === 'empresa' ? 'required' : ''} ${c === 'nicho' ? `list="nichos-${pre}"` : ''} ${c.startsWith('google') ? 'inputmode="decimal"' : ''}></label>`).join('')}
     ${simples ? `<div class="largo campo-voz"><label>Contexto<textarea id="${pre}-contexto" name="contexto" rows="4">${esc(l.contexto)}</textarea></label>
       <button type="button" id="falar" class="${ouvindo ? 'gravando' : ''}" data-a="falar" title="${ouvindo ? 'Parar de ouvir' : 'Falar o contexto'}" aria-label="${ouvindo ? 'Parar de ouvir' : 'Falar o contexto'}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>`
       : `<label class="largo">Contexto<textarea id="${pre}-contexto" name="contexto">${esc(l.contexto)}</textarea></label>`}
@@ -2439,7 +2611,7 @@ let importar = null; // vários leads esperando confirmação
 const blocoNovo = () => `<section class="painel pilha novo">
   <div class="linha entre"><div><h2>${novoFluxo ? `Novo lead no fluxo ${esc(nomeFluxo(novoFluxo))}` : 'Novo lead na base'}</h2>
     <p class="suave pequeno">${novoFluxo ? 'Ele já entra com as mensagens e os canais deste fluxo, e aparece na Agenda em “Esperando você”.' : 'Fica só na base, sem fluxo e sem mensagens. Para trabalhar com ele, coloque num fluxo depois.'}</p></div><button class="texto" data-a="fecharnovo">Fechar</button></div>
-  ${importar ? `<p>${importar.length} leads nos arquivos:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, l.decisor].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
+  ${importar ? `<p>${importar.length} leads nos arquivos:</p><ul class="importar">${importar.map(l => `<li><strong>${esc(l.empresa)}</strong> <span class="suave">${esc([l.nicho, l.bairro, l.cidade, ...donos(l)].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>
     <div class="linha"><button class="forte" data-a="importarsim" data-v="manter">Adicionar aos que já tem</button><button data-a="importarsim" data-v="substituir">Substituir os ${novoFluxo ? 'deste fluxo' : 'sem fluxo'} por estes</button><button class="texto" data-a="importarnao">Cancelar</button></div>
     <p class="suave pequeno">Substituir apaga só ${novoFluxo ? 'os leads deste fluxo' : 'os leads da base que estão sem fluxo'}. O resto do app fica como está.</p>`
   : `<div class="linha"><button class="forte" data-a="copiarprompt" data-v="lead">Copiar prompt</button><button data-a="arquivoleads">Importar arquivo</button><input type="file" id="im-arquivo" accept=".json,application/json" multiple hidden></div>`}
@@ -2461,6 +2633,7 @@ const IC = {
   mic: SVG('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'),
   parar: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>',
   enviar: SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  nota: SVG('<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 12.5h4"/>', 13),
   seta: SVG('<path d="M9 6l6 6-6 6"/>', 14),
 };
 let mudarContato = null, editarDados = null, editarComent = null, filtrosAbertos = false;
@@ -2474,12 +2647,13 @@ function filtroExtra(x) {
   const sim = (v, f) => !f || (f === 'sim') === !!tem(v);
   const nota = Number(String(x.google_nota ?? '').replace(',', '.')), minimo = Number(String(filtro.nota).replace(',', '.'));
   const igual = (k, v) => !filtro[k] || semAcento(v) === semAcento(filtro[k]);
-  return igual('nicho', x.nicho) && igual('cidade', x.cidade) && igual('bairro', x.bairro)
+  const conj = filtro.conjunto && E.config.conjuntos.find(c => c.id === filtro.conjunto);
+  return (!conj || N.noConjunto(conj, x.nicho)) && igual('nicho', x.nicho) && igual('cidade', x.cidade) && igual('bairro', x.bairro)
     && sim(x.instagram, filtro.insta) && sim(x.whatsapp || x.telefone, filtro.whats) && sim(x.site, filtro.site)
     && (!filtro.prio || x.prioridade === filtro.prio)
     && (!filtro.nota || (filtro.nota === 'sem' ? !(nota > 0) : !Number.isFinite(minimo) || nota >= minimo));
 }
-const CHAVES_FILTRO = ['nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'prio', 'etapa', 'situacao'];
+const CHAVES_FILTRO = ['conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'prio', 'etapa', 'situacao'];
 function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
   const ativos = CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
   const lista = c => [...new Map(E.leads.filter(l => l[c]).map(l => [semAcento(l[c]), l[c]])).values()].sort((x, y) => x.localeCompare(y));
@@ -2488,7 +2662,7 @@ function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica aci
   const notaDigitada = NOTAS.some(([v]) => v === filtro.nota) ? '' : filtro.nota;
   return `<div class="barra-filtros"><button class="mini${ativos ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${ativos ? ` <b>${ativos}</b>` : ''}</button>${ativos ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>
   ${filtrosAbertos ? `<div class="grupos-filtro${leads ? '' : ' tres'}">
-    <div class="grupo-f"><span class="titulo-f">Onde está</span>${caixa('nicho', 'Nicho', E.nichos.map(n => [n, n]))}${caixa('cidade', 'Cidade', lista('cidade').map(c => [c, c]))}${caixa('bairro', 'Bairro', lista('bairro').map(c => [c, c]))}</div>
+    <div class="grupo-f"><span class="titulo-f">Onde está</span>${E.config.conjuntos.length ? caixa('conjunto', 'Conjunto de nichos', E.config.conjuntos.map(c => [c.id, c.nome])) : ''}${caixa('nicho', 'Nicho', E.nichos.map(n => [n, n]))}${caixa('cidade', 'Cidade', lista('cidade').map(c => [c, c]))}${caixa('bairro', 'Bairro', lista('bairro').map(c => [c, c]))}</div>
     <div class="grupo-f"><span class="titulo-f">Contatos</span>${seg('insta', 'Instagram')}${seg('whats', 'WhatsApp')}${seg('site', 'Site')}</div>
     <div class="grupo-f"><span class="titulo-f">Qualidade</span><span class="sub-f">Nota no Google</span>
       <div class="chips-f">${NOTAS.map(([v, t]) => `<button data-a="filtroval" data-k="nota" data-v="${v}" aria-pressed="${filtro.nota === v}">${t}</button>`).join('')}</div>
@@ -2511,7 +2685,7 @@ function filtrados() {
     : filtro.situacao === 'pendente' ? x.msg_pendente : filtro.situacao === 'semdata' ? x.sem_data : x.situacao === filtro.situacao && x.valido !== false);
   return E.leads
     .filter(x => (!filtro.etapa || x.etapa === filtro.etapa) && naSituacao(x) && (!filtro.nicho || semAcento(x.nicho) === semAcento(filtro.nicho))
-      && filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(b))
+      && filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, ...donos(x), x.contexto].join(' ')).includes(b))
     .sort((x, y) => PESO[x.prioridade] - PESO[y.prioridade] || y.id.localeCompare(x.id));
 }
 function linhasLeads() {
@@ -2522,7 +2696,7 @@ function linhasLeads() {
     const p = x.valido !== false && x.toques.find(t => t.status === 'pendente');
     return `<tr>
       <td>${marca(x)}</td>
-      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div>${linkInsta(x) ? `<div style="margin-top:8px">${linkInsta(x)}</div>` : ''}</td>
+      <td><button class="nome" data-a="ficha" data-lead="${x.id}">${esc(x.empresa)}</button> ${seloPrio(x.prioridade)}<div class="linha" style="margin-top:4px">${etiquetaNicho(x)}<span class="suave pequeno">${esc(x.bairro || x.cidade)}</span>${tem(x.maps) && linkSeguro(x.maps) ? `<a class="pequeno" target="_blank" rel="noreferrer" href="${esc(linkSeguro(x.maps))}">Ver no Maps</a>` : ''}</div><div class="linha" style="margin-top:8px;gap:6px">${botoesContato(x, 'botao insta', ['Instagram', 'WhatsApp', 'Site'])}</div></td>
       <td>${x.sequencia ? `<span class="etiqueta">${esc(nomeFluxo(x.sequencia))}</span>` : '<span class="etiqueta sem-fluxo">Sem fluxo</span>'}<div style="margin-top:4px">${E.etapas[x.etapa]}</div><div class="suave pequeno">${x.valido === false ? 'Contato inválido' : SITUACOES[x.situacao]}${x.arquivado ? ' · arquivado' : ''}</div>${x.msg_pendente ? '<span class="etiqueta ouro">Escrever mensagens</span>' : x.sem_data ? '<span class="etiqueta ouro">Definir data</span>' : ''}</td>
       <td>${p ? `${dia(p.data)}<div class="suave pequeno">Mensagem ${p.numero}, ${esc(p.canal)}</div>` : '–'}</td>
       <td class="pequeno">${esc(x.dicas[0]?.texto || '')}</td></tr>`;
@@ -2541,13 +2715,11 @@ const COLUNAS = () => N.COLUNAS_FLUXO.map(c => [c, N.NOME_COLUNA(c)]);
 const nomeFluxo = id => id ? E.config.sequencias.find(s => s.id === id)?.nome || id : 'Sem fluxo';
 const marca = l => `<input type="checkbox" class="marca" data-sel="${l.id}" ${sel.has(l.id) ? 'checked' : ''} aria-label="Selecionar ${esc(l.empresa)}">`;
 let modoSel = false; // seleção de vários cartões, ligada pelo menu ⋯ do pipeline
-const linksLead = l => [[tem(l.instagram) && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
-  [tem(l.maps) && linkSeguro(l.maps), 'Maps'], [l.telefone && 'https://wa.me/' + l.telefone, 'WhatsApp']].filter(x => x[0]);
 function menu(rotulo, itens) { // ⋯ que abre uma lista de ações
   return `<details class="menu"><summary aria-label="${esc(rotulo)}" title="${esc(rotulo)}">⋯</summary><div class="menu-lista">${itens}</div></details>`;
 }
 function cartaoPipeline(l, col, geral) {
-  const links = linksLead(l).map(([u, t]) => `<a class="mini" target="_blank" rel="noreferrer" href="${esc(u)}">${t}</a>`).join('');
+  const links = botoesContato(l, 'mini');
   const fluxos = E.config.sequencias.filter(s => s.id !== l.sequencia);
   const acoes = `<p class="menu-titulo">Mover para</p>${COLUNAS().filter(([k]) => k !== col).map(([k, n]) => `<button data-a="moverpara" data-lead="${l.id}" data-v="${k}">${n}</button>`).join('')}
     ${fluxos.length ? `<p class="menu-titulo">Transferir para o fluxo</p>${fluxos.map(f => `<button data-a="transferir" data-lead="${l.id}" data-v="${f.id}">${esc(f.nome)}</button>`).join('')}` : ''}
@@ -2561,7 +2733,7 @@ function cartaoPipeline(l, col, geral) {
     ${l.msg_pendente && col !== 'fechado' && col !== 'perdido' ? '<span class="etiqueta ouro mini-txt">Escrever mensagens</span>' : ''}
   </article>`;
 }
-const filtroTexto = x => filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, x.decisor, x.contexto].join(' ')).includes(semAcento(filtro.busca));
+const filtroTexto = x => filtroExtra(x) && semAcento([x.empresa, x.nicho, x.bairro, x.cidade, ...donos(x), x.contexto].join(' ')).includes(semAcento(filtro.busca));
 function barraMassa(lugar) { // ações para os leads marcados
   const ids = [...sel].filter(id => lead(id));
   if (lugar === 'pipeline' && !modoSel) return '';
@@ -2605,12 +2777,12 @@ const menuExportar = (rot, itens) => `<details class="menu menu-texto"><summary>
 function exportarLeads(formato, so = null, nome = '') { // os marcados, ou os que aparecem com o filtro atual
   const lista = so || (sel.size ? E.leads.filter(l => sel.has(l.id)) : filtrados());
   if (!lista.length) return avisar('Nenhum lead para exportar com esse filtro.', true);
-  const linhas = lista.map(l => ({ empresa: l.empresa, nicho: l.nicho, bairro: l.bairro, cidade: l.cidade, decisor: l.decisor, whatsapp: l.whatsapp, instagram: l.instagram, site: l.site, maps: l.maps,
+  const linhas = lista.map(l => ({ empresa: l.empresa, nicho: l.nicho, bairro: l.bairro, cidade: l.cidade, decisor: l.decisor, outros_donos: l.outros_donos || [], decisor_provavel: !!l.decisor_provavel, whatsapp: l.whatsapp, outros_telefones: l.outros_telefones || [], instagram: l.instagram, outros_instagrams: l.outros_instagrams || [], site: l.site, outros_sites: l.outros_sites || [], maps: l.maps,
     google_nota: l.google_nota, google_avaliacoes: l.google_avaliacoes, contexto: l.contexto, gancho: l.gancho, etapa: E.etapas[l.etapa], situacao: l.arquivado ? 'Arquivado' : SITUACOES[l.situacao],
     fluxo: nomeFluxo(l.sequencia), contato_valido: l.valido === null ? '' : l.valido ? 'sim' : 'não', cadastrado_em: l.criado_em, valor_mensal: l.venda?.mensal ?? '', implantacao: l.venda?.implantacao ?? '' }));
   const arq = `leads${nome ? '-' + semAcento(nome).replace(/[^a-z0-9]+/g, '-') : ''}-${N.hoje()}`;
   if (formato === 'json') { baixarArquivo(`${arq}.json`, JSON.stringify({ app: 'prospect-leads', leads: linhas }, null, 1)); return avisar(`${linhas.length} ${linhas.length === 1 ? 'lead exportado' : 'leads exportados'}, sem as mensagens. Serve para importar em outro app ou mandar para a IA.`); }
-  const cel = v => { const x = String(v ?? ''); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const cel = v => { const x = Array.isArray(v) ? v.join(', ') : v === true ? 'sim' : v === false ? '' : String(v ?? ''); return /[;"\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
   const csv = [Object.keys(linhas[0]).join(';'), ...linhas.map(r => Object.values(r).map(cel).join(';'))].join('\r\n');
   baixarArquivo(`${arq}.csv`, '\ufeff' + csv, 'text/csv');
 }
@@ -2745,9 +2917,7 @@ async function gravarAudio() {
 
 const hora = q => `${dia(q.slice(0, 10))} às ${q.slice(11, 16)}`;
 function ficha(l) {
-  const links = [[tem(l.instagram) && 'https://www.instagram.com/' + encodeURIComponent(l.instagram) + '/', 'Instagram'],
-    [tem(l.maps) && linkSeguro(l.maps), 'Maps'], [l.telefone && 'https://wa.me/' + l.telefone, 'WhatsApp']]
-    .filter(x => x[0]).map(([u, t]) => `<a class="botao redondo" target="_blank" rel="noreferrer" href="${esc(u)}">${t}</a>`).join('');
+  const links = botoesContato(l, 'botao redondo');
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
   const pend = l.toques.filter(t => t.status === 'pendente'), coms = (l.comentarios || []).map((c, i) => ({ ...c, i })).reverse();
   const cheia = fichaCheia();
@@ -2759,8 +2929,9 @@ function ficha(l) {
     <button class="ic-ficha lixeira" data-a="apagar" data-lead="${l.id}" aria-label="Apagar lead" title="Apagar lead">${IC.lixo}</button>
     <button class="ic-ficha fechar-x" data-a="fechar" aria-label="Fechar" title="Fechar">${IC.x}</button></div></div>
   <h1>${esc(l.empresa)}</h1>
-  ${l.decisor ? `<p class="decisor">${esc(l.decisor)}</p>` : ''}
+  ${l.decisor ? `<p class="decisor">${l.decisor_provavel ? `<span class="dono principal">★ ${esc(l.decisor)} <small>Provável decisor</small></span>` : donos(l).map(n => `<span class="dono">${esc(n)}</span>`).join('')}</p>${l.decisor_provavel ? `<p class="outros-donos">Também: ${esc(l.outros_donos.join(', '))}</p>` : ''}` : ''}
   ${l.bairro || l.cidade ? `<p class="suave">${esc([l.bairro, l.cidade].filter(Boolean).join(', '))}</p>` : ''}
+  ${l.nicho ? `<div style="margin-top:8px">${etiquetaNicho(l)}</div>` : ''}
   ${links ? `<div class="linha" style="margin-top:14px">${links}</div>` : ''}
   <p class="aviso-espera" style="margin-top:12px">O Claude está escrevendo as mensagens. Pode levar um minuto.</p>
   <section class="linha contato">${escolher ? `<span class="suave">O contato funciona?</span>
@@ -2779,7 +2950,7 @@ function ficha(l) {
     ${editarDados === l.id ? `<form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
       <div class="linha entre"><div class="linha"><button class="forte">Salvar dados</button><button type="button" data-a="editardados" data-v="">Cancelar</button></div><button type="button" class="perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div>
     </form>` : `<div class="leitura"><div class="linha entre"><span class="suave pequeno">Clique em Editar para mudar.</span><button class="mini" data-a="editardados" data-v="${l.id}">Editar</button></div>
-      <dl>${[...CAMPOS, ['contexto', 'Contexto']].map(([c, r]) => { const v = valorCampo(c, l[c]); const vazio = v == null || v === '';
+      <dl>${[...CAMPOS, ['contexto', 'Contexto']].map(([c, r]) => { const v = c in N.VARIOS ? [l[c], ...(l[N.VARIOS[c]] || [])].map((x, i) => c === 'decisor' && l.decisor_provavel && !i ? `★ ${x} (provável decisor)` : c === 'whatsapp' && i ? `${x} (outro número)` : x).join('\n') : valorCampo(c, l[c]); const vazio = v == null || v === '';
         return `<div><dt>${r}</dt><dd class="${vazio || v === 'não tem' ? 'suave' : ''}">${vazio ? '—' : c === 'maps' && linkSeguro(v) ? `<a target="_blank" rel="noreferrer" href="${esc(linkSeguro(v))}">Abrir no Maps</a>` : esc(v)}</dd></div>`; }).join('')}</dl>
       <div class="linha" style="justify-content:flex-end"><button class="texto perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div></div>`}
     </details></section>
@@ -2985,14 +3156,45 @@ function formTipo(t) {
     <label>Exemplos (separe com uma linha contendo só ---)<textarea id="${k}-e" name="exemplos" rows="6">${esc((t.exemplos || []).join('\n---\n'))}</textarea></label>
     <div class="linha entre"><button class="forte">Salvar tipo</button>${t.id ? `<button type="button" class="perigo" data-a="excluirtipo" data-v="${esc(t.id)}">Excluir tipo</button>` : ''}</div></form>`;
 }
+function blocoNichos() {
+  const cs = E.config.conjuntos, soltos = E.nichos.filter(n => !cs.some(c => N.noConjunto(c, n)));
+  const chip = n => { const q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, nota = N.notaNicho(E.config, n);
+    return `<button class="chip" data-a="abrirnicho" data-v="${esc(n)}" title="${nota ? esc(nota.slice(0, 160)) : 'Anotar e escolher conjuntos'}">${esc(n)}${q ? `<span>${q}</span>` : ''}${nota ? `<span class="tem-nota" aria-label="Tem anotação">${IC.nota}</span>` : ''}</button>`; };
+  return `<section class="painel pilha"><div class="linha entre"><h2>Nichos</h2><button data-a="abrirconjunto" data-v="">+ Novo conjunto</button></div>
+    <p class="suave">Clique num nicho para anotar curiosidades e escolher os conjuntos dele. O mesmo nicho pode ficar em vários. O número é a quantidade de leads.</p>
+    ${cs.length ? `<div class="conjuntos">${cs.map(c => `<div class="conjunto"><div class="linha entre"><h3>${esc(c.nome)}</h3><button class="texto pequeno" data-a="abrirconjunto" data-v="${esc(c.id)}" aria-label="Editar o conjunto ${esc(c.nome)}">Editar</button></div>
+      ${c.nichos.length ? `<div class="chips">${c.nichos.map(chip).join('')}</div>` : '<p class="suave pequeno">Nenhum nicho aqui ainda.</p>'}</div>`).join('')}</div>` : ''}
+    ${soltos.length ? `<div>${cs.length ? '<h3 style="margin-bottom:8px">Sem conjunto</h3>' : ''}<div class="chips">${soltos.map(chip).join('')}</div></div>` : ''}
+    ${E.nichos.length ? '' : '<p class="suave">Nenhum nicho cadastrado ainda. Um nicho novo digitado no cadastro do lead entra aqui sozinho.</p>'}
+    <form data-f="nicho" class="linha" style="align-items:end"><label style="flex:1 1 220px">Novo nicho<input id="novo-nicho" autocomplete="off" placeholder="Ex.: Odontologia"></label><button class="forte">Adicionar</button></form></section>`;
+}
+const opcaoChip = (nome, valor, rotulo, marcado) => `<label class="chip opcao"><input type="checkbox" name="${nome}" value="${esc(valor)}" ${marcado ? 'checked' : ''}>${esc(rotulo)}</label>`;
+function abrirNicho(nicho) {
+  nicho = E.nichos.find(n => semAcento(n) === semAcento(nicho)) || nicho;
+  $('#reuniao').innerHTML = `<form data-f="nichoinfo" data-nicho="${esc(nicho)}" class="pilha larga"><h2>${esc(nicho)}</h2>
+    <label>Anotações sobre o nicho<textarea id="ni-nota" name="nota" rows="7" placeholder="Curiosidades, dores, como o cliente procura, época de mais movimento…">${esc(N.notaNicho(E.config, nicho))}</textarea></label>
+    <div><p class="rotulo-dlg">Conjuntos</p>${E.config.conjuntos.length ? `<div class="chips">${E.config.conjuntos.map(c => opcaoChip('conjuntos', c.id, c.nome, N.noConjunto(c, nicho))).join('')}</div>` : ''}
+      <label>Criar um conjunto e já colocar aqui<input id="ni-novo" name="novo" autocomplete="off" placeholder="Ex.: Transporte"></label></div>
+    <div class="linha entre"><div class="linha"><button class="forte">Salvar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div>
+      <button type="button" class="texto perigo" data-a="tiranicho" data-v="${esc(nicho)}">Tirar da lista</button></div></form>`;
+  $('#reuniao').showModal();
+}
+function abrirConjunto(id) {
+  const c = E.config.conjuntos.find(x => x.id === id) || { nome: '', nichos: [] };
+  $('#reuniao').innerHTML = `<form data-f="conjunto" data-id="${esc(id)}" class="pilha larga"><h2>${id ? 'Editar conjunto' : 'Novo conjunto'}</h2>
+    <label>Nome<input id="cj-nome" name="nome" required autocomplete="off" value="${esc(c.nome)}" placeholder="Ex.: Transporte"></label>
+    <div><p class="rotulo-dlg">Nichos deste conjunto</p>${E.nichos.length ? `<div class="chips">${E.nichos.map(n => opcaoChip('nichos', n, n, N.noConjunto(c, n))).join('')}</div>` : '<p class="suave">Cadastre um nicho primeiro.</p>'}</div>
+    <div class="linha entre"><div class="linha"><button class="forte">Salvar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div>
+      ${id ? `<button type="button" class="texto perigo" data-a="excluirconjunto" data-v="${esc(id)}">Excluir conjunto</button>` : ''}</div></form>`;
+  $('#reuniao').showModal();
+  if (!id) $('#cj-nome').focus();
+}
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
   return `<div class="cab"><div><h1>Ajustes</h1><p>Nichos, tipos de mensagem, backup no Drive e conexão com o Claude.</p></div></div>
 
-  <section class="painel pilha"><h2>Nichos</h2><p class="suave">Viram etiquetas nos leads e filtros na aba Leads. Um nicho novo digitado no cadastro entra aqui sozinho.</p>
-    ${E.nichos.length ? `<div class="chips">${E.nichos.map(n => `<span class="chip">${esc(n)}<button class="x" data-a="tiranicho" data-v="${esc(n)}" aria-label="Tirar ${esc(n)}">×</button></span>`).join('')}</div>` : '<p class="suave">Nenhum nicho cadastrado ainda.</p>'}
-    <form data-f="nicho" class="linha" style="align-items:end"><label style="flex:1 1 220px">Novo nicho<input id="novo-nicho" autocomplete="off" placeholder="Ex.: Odontologia"></label><button class="forte">Adicionar</button></form></section>
+  ${blocoNichos()}
   <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
     <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
@@ -3163,6 +3365,11 @@ function falar() {
 let preenchido = {}, textoOriginal = ''; // o que a ferramenta escreveu em cada campo; a fala original do lead importado
 function preencherLead(r) {
   for (const [k, v] of Object.entries(r)) {
+    if (k in N.VARIOS) {
+      const d = document.getElementById('n-multi-' + k), lista = [].concat(v, r[N.VARIOS[k]] || []).filter(Boolean);
+      if (d && lista.length && !lerMulti(d).valores.some(x => x.trim())) escreverMulti(d, { valores: lista, estrela: k === 'decisor' && r.decisor_provavel ? 0 : -1 });
+      continue;
+    }
     const e = document.getElementById('n-' + k);
     if (!e || v == null || v === '' || (e.value && e.value !== preenchido[k])) continue; // não mexe no que você corrigiu à mão
     e.value = preenchido[k] = valorCampo(k, v);
@@ -3266,6 +3473,7 @@ function receberLeads(textos) { // um arquivo por lead; vários arquivos viram u
   if (!leads.length) return false;
   if (leads.length > 1) { importar = leads; desenhar(); return true; }
   $$('[id^=n-]', $('#tela')).forEach(e => { e.value = ''; delete e.dataset.sujo; }); // lead novo começa do zero
+  $$('.multi', $('#tela')).forEach(d => { escreverMulti(d, { valores: [''] }); delete d.dataset.sujo; });
   preenchido = {};
   repetido = false;
   if (leads[0].contexto) leads[0].contexto = String(leads[0].contexto);
@@ -3277,7 +3485,7 @@ function receberLeads(textos) { // um arquivo por lead; vários arquivos viram u
 }
 async function salvarNovo(forcar) {
   pararDeFalar();
-  const campos = Object.fromEntries(new FormData($('form[data-f=novo]')));
+  const campos = { ...Object.fromEntries(new FormData($('form[data-f=novo]'))), ...camposVarios($('form[data-f=novo]')) };
   const nicho = await ajustarNicho(campos.nicho);
   if (nicho === null) return;
   campos.nicho = nicho;
@@ -3343,6 +3551,9 @@ const ACOES = {
     editandoSeq = true;
   },
   maisregra: (d, b) => { $('.regras', b.closest('form')).insertAdjacentHTML('beforeend', regraHtml({ coluna: 'perdido', destino: '', dias: 0 }, b.closest('form').dataset.id)); editandoSeq = true; },
+  maismulti: (d, b) => { const m = b.closest('.multi'), x = lerMulti(m); escreverMulti(m, { ...x, valores: [...x.valores, ''] }); $$('input', m).at(-1).focus(); },
+  tirarmulti: (d, b) => { const m = b.closest('.multi'), x = lerMulti(m), i = +d.i; x.valores.splice(i, 1); escreverMulti(m, { valores: x.valores, estrela: x.estrela === i ? -1 : x.estrela > i ? x.estrela - 1 : x.estrela }); $('input', m).focus(); },
+  estrela: (d, b) => { const m = b.closest('.multi'), x = lerMulti(m), i = +d.i; escreverMulti(m, { ...x, estrela: x.estrela === i ? -1 : i }); $$('.estrela', m)[i]?.focus(); },
   tirarlinha: (d, b) => { b.closest('.passo').remove(); editandoSeq = true; },
   excluirfluxo: async (d, b) => {
     if (!confirmarDuasVezes(b, 'Excluir de vez? Os leads vão para o primeiro fluxo. Clique de novo')) return;
@@ -3403,7 +3614,7 @@ const ACOES = {
     editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
-  limparfiltros: () => { Object.assign(filtro, { nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '', etapa: '', situacao: '' }); desenhar(); },
+  limparfiltros: () => { Object.assign(filtro, { conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', prio: '', etapa: '', situacao: '' }); desenhar(); },
   filtroval: d => { filtro[d.k] = filtro[d.k] === d.v ? '' : d.v; atualizarFiltros(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
@@ -3444,7 +3655,14 @@ const ACOES = {
     try { await usarResposta(pedidoAtual, N.lerResposta($('#cl-resposta').value)); $('#claude').close(); }
     catch (e) { avisar(e.message, true); }
   },
-  tiranicho: d => agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }),
+  abrirnicho: d => abrirNicho(d.v),
+  abrirconjunto: d => abrirConjunto(d.v),
+  tiranicho: async (d, b) => { if (confirmarDuasVezes(b, 'Tirar, com a anotação? Clique de novo') && await agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) })) $('#reuniao').close(); },
+  excluirconjunto: async (d, b) => {
+    if (!confirmarDuasVezes(b, 'Excluir o conjunto? Clique de novo')) return;
+    if (filtro.conjunto === d.v) filtro.conjunto = '';
+    if (await agir('excluir_conjunto', { id: d.v })) $('#reuniao').close();
+  },
   excluirtipo: async (d, b) => { if (confirmarDuasVezes(b, 'Excluir de vez? Clique de novo')) await agir('excluir_tipo', { id: d.v }); },
   copiarprompt: d => copiar(textoPrompt(d.v)),
   baixar: async () => {
@@ -3491,7 +3709,7 @@ const FORMS = {
   },
   novo: () => salvarNovo(false),
   editar: async f => {
-    const campos = Object.fromEntries(new FormData(f)), nicho = await ajustarNicho(campos.nicho);
+    const campos = { ...Object.fromEntries(new FormData(f)), ...camposVarios(f) }, nicho = await ajustarNicho(campos.nicho);
     if (nicho === null) return;
     if (await agir('editar_lead', { lead: f.dataset.lead, campos: { ...campos, nicho } }, f)) { editarDados = null; desenhar(); }
   },
@@ -3560,13 +3778,15 @@ const FORMS = {
     const r = await agir('salvar_nichos', { nichos: [...E.nichos, v] }, f);
     if (r) $('#novo-nicho').value = '';
   },
+  nichoinfo: async f => { const d = new FormData(f); if (await agir('salvar_nicho', { nicho: f.dataset.nicho, nota: d.get('nota'), conjuntos: d.getAll('conjuntos'), novo: d.get('novo') })) $('#reuniao').close(); },
+  conjunto: async f => { const d = new FormData(f); if (await agir('salvar_conjunto', { id: f.dataset.id || undefined, nome: d.get('nome'), nichos: d.getAll('nichos') })) $('#reuniao').close(); },
   tipo: f => {
     const d = Object.fromEntries(new FormData(f)), id = f.dataset.id || null;
     return agir('salvar_tipo', { tipo: { ...d, id, exemplos: d.exemplos.split(/^\s*---\s*$/m) } }, f);
   },
 };
 document.addEventListener('click', e => {
-  $$('details.menu[open]').forEach(m => { if (!m.contains(e.target)) m.open = false; }); // fecha o ⋯ ao clicar fora
+  $$('details.menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest?.('a.item')) m.open = false; }); // fecha o ⋯ ao clicar fora
   if (!e.target.closest?.('.mais-leads > summary')) $$('details.mais-leads[open]').forEach(m => { m.open = false; });
   if (!e.target.closest?.('.atalho-bolinha')) { const m = $('#atalho-menu'); if (m && !m.hidden) { m.hidden = true; $('.atalho-bolinha').setAttribute('aria-expanded', 'false'); } }
   const b = e.target.closest('[data-a]');
@@ -3732,7 +3952,7 @@ document.addEventListener('toggle', e => {
   lista.style.position = 'fixed';
   lista.style.right = 'auto';
   const w = lista.offsetWidth, h = lista.offsetHeight;
-  lista.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + 'px';
+  lista.style.left = Math.max(8, Math.min(innerWidth - w - 8, m.classList.contains('menu-contato') ? r.left : r.right - w)) + 'px';
   lista.style.top = (r.bottom + 4 + h > innerHeight ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
 }, true);
 document.addEventListener('scroll', e => { if (!e.target.closest?.('.menu-lista')) $$('details.menu[open]').forEach(m => { m.open = false; }); }, true);
