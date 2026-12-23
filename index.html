@@ -697,6 +697,13 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 .linha-marca + .linha-marca { border-top: 1px solid var(--linha); padding-top: 10px; }
 .linha-marca > span:first-child { font-size: 14px; font-weight: 600; }
 .linha-marca small { display: block; font-size: 12px; font-weight: 400; color: var(--suave); }
+.tempo { display: inline-flex; align-items: center; gap: 6px; }
+.tempo input { width: 78px; margin: 0; padding: 7px 10px; font-size: 14px; border-radius: 10px; }
+.tempo select, .tempo .sel-botao { width: 112px; margin: 0; padding: 7px 10px; font-size: 14px; border-radius: 10px; }
+.filtro-jornada { gap: 8px; }
+.filtro-nichos .largo, .perfil-n .linha-marca { justify-content: flex-start; }
+.linha-marca small.antiga { color: #7a5200; font-weight: 600; }
+[data-tema=escuro] .linha-marca small.antiga { color: #e2c587; }
 #reuniao:has(.ficha-nicho) { width: min(660px, 96vw); }
 .ficha-nicho > header { display: flex; align-items: center; gap: 8px; }
 .ficha-nicho > header h2 { flex: 1; min-width: 0; font-size: 21px; overflow-wrap: anywhere; }
@@ -1534,24 +1541,18 @@ function excluirConjunto(b, id) {
 }
 /* ficha do nicho: favorito, marcações, públicos (problema, solução, persona) e anexos. O texto livre continua em notas_nicho */
 const MARCAS_NICHO = {
-  jornada: { nome: 'Jornada do cliente', ajuda: 'Quanto tempo o público leva para decidir', ops: {
-    curta: ['Curta', 'Jornada curta', 'O público tem pressa e é sensível ao tempo de resposta. O resultado tende a aparecer rápido.'],
-    mista: ['Mista', 'Jornada mista', 'Uma parte tem pressa e outra pesquisa. Separe por público e faça uma campanha para cada.'],
-    longa: ['Longa', 'Jornada longa', 'O público pesquisa e é sensível a preço e condições. O resultado demora: mostre o que você está fazendo.'] } },
+  jornada: { nome: 'Jornada do cliente', ajuda: 'Do primeiro contato até comprar', tempo: true, ops: {} }, // guarda um tempo, como "7d"
   resultado: { nome: 'Entregar resultado', ajuda: 'Campanha, criativo e gestão', ops: {
     facil: ['Fácil', 'Resultado fácil', 'É simples fazer a campanha, o criativo e a gestão.'],
     dificil: ['Difícil', 'Resultado difícil', 'Exige mais teste e mais ajuste. Combine a expectativa antes de fechar.'] } },
   trabalho: { nome: 'Trabalho para mim', ajuda: 'Horas, reuniões e cobrança do dia a dia', ops: {
     pouco: ['Pouco', 'Pouco trabalho', 'Dá para atender vários clientes assim ao mesmo tempo.'],
-    medio: ['Médio', 'Trabalho médio', 'Reserve um horário fixo na semana para cada cliente.'],
     muito: ['Muito', 'Muito trabalho', 'Limite quantos clientes assim você pega e deixe claro o que está incluso.'] } },
   cobrar: { nome: 'Quanto posso cobrar', ajuda: 'O que esse nicho costuma aceitar pagar', ops: {
     pouco: ['Pouco', 'Paga pouco', 'Só compensa se der pouco trabalho.'],
-    medio: ['Médio', 'Paga médio', 'Fica perto do seu preço de referência.'],
     muito: ['Muito', 'Paga muito', 'Há espaço para cobrar acima do seu preço de referência.'] } },
   valor: { nome: 'Quanto ele ganha por venda', ajuda: 'O que um cliente novo deixa para o negócio', ops: {
     baixo: ['Pouco', 'Ganha pouco por venda', 'Precisa de muitas vendas para pagar você e o anúncio.'],
-    medio: ['Médio', 'Ganha médio por venda', 'Faça a conta com ele: quantas vendas pagam você e o anúncio?'],
     alto: ['Muito', 'Ganha muito por venda', 'Poucas vendas já pagam você e o anúncio.'] } },
   rastreio: { nome: 'Rastrear as vendas', ajuda: 'Saber que a venda veio do anúncio', ops: {
     facil: ['Fácil', 'Fácil de rastrear', 'O pedido deixa rastro, como conversa, formulário ou ligação.'],
@@ -1566,28 +1567,45 @@ const MARCAS_NICHO = {
     sim: ['Sim', 'Sazonal', 'Confira se a época fraca cai dentro do contrato. Anote os meses no contexto.'],
     nao: ['Não', 'Não é sazonal', 'O movimento é parecido o ano todo.'] } },
 };
+const UNIDADES = { h: ['hora', 'horas', 1 / 24], d: ['dia', 'dias', 1], s: ['semana', 'semanas', 7], m: ['mês', 'meses', 30], a: ['ano', 'anos', 365] };
+const lerTempo = v => { const m = /^([1-9]\d{0,3})([hdsma])$/.exec(String(v ?? '')); return m ? { n: +m[1], u: m[2], dias: m[1] * UNIDADES[m[2]][2] } : null; };
+const nomeTempo = v => { const x = lerTempo(v); return x ? `${x.n} ${UNIDADES[x.u][x.n === 1 ? 0 : 1]}` : ''; };
+const temposNicho = f => [f.marcas.jornada, ...f.publicos.map(p => p.jornada)].filter(lerTempo).sort((x, y) => lerTempo(x).dias - lerTempo(y).dias); // o do nicho e os dos públicos
+function nomeJornada(f) { // "Jornada de 7 dias" ou, com públicos diferentes, "Jornada de 1 dia a 3 meses"
+  const ts = temposNicho(f);
+  return !ts.length ? '' : `Jornada de ${nomeTempo(ts[0])}${lerTempo(ts[0]).dias === lerTempo(ts.at(-1)).dias ? '' : ` a ${nomeTempo(ts.at(-1))}`}`;
+}
+function jornadaPassa(f, quer) { // quer = "ate:7d" ou "mais:1m"; vale se o nicho ou algum público dele se encaixa
+  const [lado, v] = String(quer).split(':'), limite = lerTempo(v)?.dias;
+  return !limite || temposNicho(f).some(x => lado === 'mais' ? lerTempo(x).dias > limite : lerTempo(x).dias <= limite);
+}
 const CAMPOS_PUBLICO = ['nome', 'problema', 'solucao', 'persona'];
 const limparAnexos = xs => (Array.isArray(xs) ? xs : []).filter(a => /^A[\w-]+$/.test(a?.id)).map(a => ({ id: a.id, nome: String(a.nome ?? 'arquivo'), tipo: String(a.tipo ?? ''), tamanho: Number(a.tamanho) || 0 }));
 function fichaNicho(cfg, nicho) {
   const f = cfg.fichas_nicho?.[simplificar(nicho)] || {};
   return {
     favorito: f.favorito === true,
-    marcas: Object.fromEntries(Object.entries(f.marcas || {}).filter(([k, v]) => MARCAS_NICHO[k]?.ops[v])),
-    publicos: (Array.isArray(f.publicos) ? f.publicos : []).filter(p => /^p\d+$/.test(p?.id)).map(p => ({ id: p.id, jornada: MARCAS_NICHO.jornada.ops[p.jornada] ? p.jornada : '', ...Object.fromEntries(CAMPOS_PUBLICO.map(c => [c, String(p[c] ?? '')])) })),
+    marcas: Object.fromEntries(Object.entries(f.marcas || {}).map(([k, v]) => [k, v === 'medio' ? (k === 'valor' ? 'baixo' : 'pouco') : v]) // o antigo "médio" conta como pouco
+      .filter(([k, v]) => MARCAS_NICHO[k] && (MARCAS_NICHO[k].tempo ? lerTempo(v) : MARCAS_NICHO[k].ops[v]))),
+    jornada_antiga: ['curta', 'mista', 'longa'].find(v => v === (f.marcas?.jornada ?? '') || v === f.jornada_antiga) || '', // antes não era em tempo
+    publicos: (Array.isArray(f.publicos) ? f.publicos : []).filter(p => /^p\d+$/.test(p?.id)).map(p => ({ id: p.id, jornada: lerTempo(p.jornada) ? p.jornada : '', ...Object.fromEntries(CAMPOS_PUBLICO.map(c => [c, String(p[c] ?? '')])) })),
     anexos: limparAnexos(f.anexos),
   };
 }
 function lerNicho(cfg, nicho) { // o que as marcações querem dizer, sozinhas e juntas
-  const m = fichaNicho(cfg, nicho).marcas, r = [];
+  const f = fichaNicho(cfg, nicho), m = f.marcas, r = [], ts = temposNicho(f).map(x => lerTempo(x).dias), menor = ts[0], maior = ts.at(-1); // até 7 dias é decisão rápida; mais de 30 é demorada
   const junta = (quando, bom, texto) => { if (quando) r.push({ bom, texto }); };
   junta(m.cobrar === 'muito' && m.trabalho === 'pouco', true, 'Paga bem e dá pouco trabalho. É um nicho para priorizar.');
-  junta(m.jornada === 'curta' && m.resultado === 'facil', true, 'Bom para os primeiros clientes: o resultado aparece cedo. Confira se ele responde rápido, senão o contato esfria.');
+  junta(maior <= 7 && m.resultado === 'facil', true, 'Bom para os primeiros clientes: o resultado aparece cedo. Confira se ele responde rápido, senão o contato esfria.');
   junta(m.recorrencia === 'sim' && m.valor === 'baixo', true, 'Cada venda deixa pouco, mas o cliente volta. Mostre quanto ele gasta em alguns meses, e não só na primeira compra.');
   junta(m.cobrar === 'pouco' && m.trabalho === 'muito', false, 'Paga pouco e dá muito trabalho. Cobre mais, entregue menos ou evite.');
-  junta(m.jornada === 'longa' && (m.resultado === 'dificil' || m.rastreio === 'dificil'), false, 'Risco de ser demitido antes de o resultado aparecer. Combine o prazo antes e mostre avanços toda semana, como contatos e orçamentos.');
+  junta(maior > 30 && (m.resultado === 'dificil' || m.rastreio === 'dificil'), false, 'Risco de ser demitido antes de o resultado aparecer. Combine o prazo antes e mostre avanços toda semana, como contatos e orçamentos.');
   junta(m.resultado === 'facil' && m.rastreio === 'dificil', false, 'O resultado vem, mas o dono pode não perceber que veio do anúncio. Use um cupom, um número só do anúncio ou a pergunta “como nos conheceu?”.');
   junta(m.valor === 'baixo' && m.recorrencia === 'nao', false, 'Ganha pouco por venda e o cliente não volta. Faça a conta de quantas vendas pagam você e o anúncio antes de fechar.');
-  return { cruzamentos: r, linhas: Object.entries(MARCAS_NICHO).filter(([k]) => m[k]).map(([k, x]) => ({ titulo: x.ops[m[k]][1], texto: x.ops[m[k]][2] })) };
+  return { cruzamentos: r, linhas: [...(ts.length ? [{ titulo: nomeJornada(f), texto: menor <= 7 && maior > 7 ? 'Uma parte do público decide rápido e outra demora mais. Faça uma campanha para cada.'
+    : maior <= 7 ? 'O público decide rápido e é sensível ao tempo de resposta. O resultado tende a aparecer cedo.'
+    : maior <= 30 ? 'O público compara antes de decidir. Retome o contato até ele fechar.'
+    : 'O público pesquisa e é sensível a preço e condições. O resultado demora: mostre o que você está fazendo.' }] : []), ...Object.entries(MARCAS_NICHO).filter(([k, x]) => m[k] && !x.tempo).map(([k, x]) => ({ titulo: x.ops[m[k]][1], texto: x.ops[m[k]][2] }))] };
 }
 function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, somar, publico, anexos, tirarAnexo }) { // cada clique ou campo salva só o que mudou
   registrarNicho(b, nicho);
@@ -1596,7 +1614,7 @@ function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, s
   const chave = simplificar(nicho), f = fichaNicho(b.config, nicho);
   b.config.fichas_nicho[chave] = f;
   if (typeof favorito === 'boolean') f.favorito = favorito;
-  if (marca) { if (!MARCAS_NICHO[marca.k]) throw new Erro('Marcação desconhecida.'); if (MARCAS_NICHO[marca.k].ops[marca.v]) f.marcas[marca.k] = marca.v; else delete f.marcas[marca.k]; }
+  if (marca) { if (!MARCAS_NICHO[marca.k]) throw new Erro('Marcação desconhecida.'); if (MARCAS_NICHO[marca.k].tempo ? lerTempo(marca.v) : MARCAS_NICHO[marca.k].ops[marca.v]) f.marcas[marca.k] = marca.v; else delete f.marcas[marca.k]; if (marca.k === 'jornada') f.jornada_antiga = ''; }
   for (const { alvo, campo, valor } of textos) {
     const v = String(valor ?? '').trim();
     if (alvo === 'nota') { if (v) b.config.notas_nicho[chave] = v; else delete b.config.notas_nicho[chave]; continue; }
@@ -1606,7 +1624,7 @@ function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, s
   if (somar) f.publicos.push({ id: 'p' + (Math.max(0, ...f.publicos.map(p => +p.id.slice(1))) + 1), jornada: '', nome: '', problema: '', solucao: '', persona: '' });
   if (publico) {
     if (publico.tirar) f.publicos = f.publicos.filter(p => p.id !== publico.id);
-    else { const p = f.publicos.find(x => x.id === publico.id); if (p) p.jornada = MARCAS_NICHO.jornada.ops[publico.jornada] ? publico.jornada : ''; }
+    else { const p = f.publicos.find(x => x.id === publico.id); if (p) p.jornada = lerTempo(publico.jornada) ? publico.jornada : ''; }
   }
   if (anexos) f.anexos.push(...limparAnexos(anexos));
   if (tirarAnexo) f.anexos = f.anexos.filter(a => a.id !== tirarAnexo);
@@ -2316,7 +2334,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, editarNicho, fichaNicho, lerNicho, MARCAS_NICHO, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, editarNicho, fichaNicho, lerNicho, MARCAS_NICHO, UNIDADES, lerTempo, nomeTempo, nomeJornada, jornadaPassa, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -3017,7 +3035,7 @@ function nichoCombina(nicho, fav, quer) { // o nicho passa no filtro de favorito
   const ks = CHAVES_MARCAS.filter(quer);
   if (!fav && !ks.length) return true;
   const f = N.fichaNicho(E.config, nicho);
-  return (!fav || f.favorito) && ks.every(k => f.marcas[k] === quer(k));
+  return (!fav || f.favorito) && ks.every(k => k === 'jornada' ? N.jornadaPassa(f, quer(k)) : f.marcas[k] === quer(k));
 }
 const CHAVES_FILTRO = ['nfav', ...CHAVES_MARCAS.map(k => 'n_' + k), 'conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'aval', 'prio', 'etapa', 'situacao'];
 function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
@@ -3043,7 +3061,7 @@ function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica aci
       ${caixa('situacao', 'Situação', [['pendente', 'Escrever mensagens'], ['semdata', 'Definir data'], ...Object.entries(SITUACOES), ['invalido', 'Inválidos (sem contato)'], ['arquivado', 'Arquivados']])}
       ${ativos ? '<button class="texto limpar-f" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>` : ''}
     <div class="grupo-f perfil-n"><div class="linha entre"><span class="titulo-f">Perfil do nicho</span><span class="chips-f"><button data-a="filtroval" data-k="nfav" data-v="sim" aria-pressed="${filtro.nfav === 'sim'}">★ Só favoritos</button></span></div>
-      <div class="caixas">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => caixa('n_' + k, m.nome, Object.entries(m.ops).map(([v, o]) => [v, o[1]]))).join('')}</div></div>
+      <div class="linha-marca"><span>Jornada do cliente</span>${filtroJornada('leads')}</div><div class="caixas">${Object.entries(N.MARCAS_NICHO).filter(([, m]) => !m.tempo).map(([k, m]) => caixa('n_' + k, m.nome, Object.entries(m.ops).map(([v, o]) => [v, o[1]]))).join('')}</div></div>
   </div>` : ''}`;
 }
 function atualizarFiltros() {
@@ -3554,11 +3572,52 @@ function formTipo(t) {
 }
 const fNicho = { fav: '', falta: '' }; // filtros da lista de nichos em Ajustes
 let fNichoAberto = false, nichoAberto = null, nichoEm = ''; // a ficha abre ao lado da lista ('mercado') ou numa janela ('janela'), quando vem de um lead
+const TEMPOS = ['1d', '7d', '1m', '6m', '1a'], jornadaLimpa = () => ({ lado: 'ate', v: '', livre: false, n: '', u: 'd' });
+const fJornada = { mercado: jornadaLimpa(), leads: jornadaLimpa() }; // filtro por tempo, em Mercado e em Leads/Fluxos
+const opUnidades = u => opcoes(Object.entries(N.UNIDADES).map(([k, x]) => [k, x[1]]), u);
+function filtroJornada(onde) {
+  const j = fJornada[onde], b = (a, v, rot, on) => `<button type="button" data-a="${a}" data-onde="${onde}" data-v="${v}" aria-pressed="${on}">${rot}</button>`;
+  return `<span class="linha filtro-jornada"><span class="seg-f" role="group" aria-label="Até ou mais de">${b('fjlado', 'ate', 'Até', j.lado === 'ate')}${b('fjlado', 'mais', 'Mais de', j.lado === 'mais')}</span>
+    <span class="chips-f">${TEMPOS.map(v => b('fjtempo', v, N.nomeTempo(v), !j.livre && j.v === v)).join('')}${b('fjlivre', '', 'Personalizado', j.livre)}</span>
+    ${j.livre ? `<span class="tempo"><input id="fj-n-${onde}" data-fjn="${onde}" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex.: 45" value="${esc(j.n)}" aria-label="Quantidade"><select id="fj-u-${onde}" data-fju="${onde}" aria-label="Medida">${opUnidades(j.u)}</select></span>` : ''}</span>`;
+}
+function filtrarJornada(onde) {
+  const j = fJornada[onde], v = j.livre ? j.n + j.u : j.v, quer = N.lerTempo(v) ? `${j.lado}:${v}` : '';
+  if (onde === 'mercado') fNicho.jornada = quer; else filtro.n_jornada = quer;
+  desenhar();
+}
+/* tempo da jornada na ficha: número e medida. Salva sozinho logo depois de digitar */
+const campoTempo = (v, p = '') => { const x = N.lerTempo(v), id = 'nt-' + (p || 'nicho'); return `<span class="tempo" data-tempo="${p}"><input id="${id}-n" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Ex.: 7" value="${x?.n ?? ''}" aria-label="Tempo da jornada"><select id="${id}-u" aria-label="Medida">${opUnidades(x?.u || 'd')}</select></span>`; };
+let tempoPendente = null, esperaTempo = 0;
+function anotarTempo(g, agora) {
+  const n = String(+$('input', g).value.replace(/\D/g, '') || ''), v = n ? n + $('select', g).value : '', p = g.dataset.tempo;
+  clearTimeout(esperaTempo);
+  const f = N.fichaNicho(E.config, nichoAberto), antes = p ? f.publicos.find(x => x.id === p)?.jornada : f.marcas.jornada;
+  tempoPendente = v === (antes || '') ? null : { nicho: nichoAberto, corpo: p ? { publico: { id: p, jornada: v } } : { marca: { k: 'jornada', v } }, g };
+  if (tempoPendente) esperaTempo = setTimeout(gravarTempo, agora ? 0 : 700);
+}
+function gravarTempo() {
+  if (selAberto) { esperaTempo = setTimeout(gravarTempo, 300); return; } // redesenhar agora fecharia a lista de medidas
+  const x = tempoPendente;
+  tempoPendente = null;
+  if (x) agir('editar_nicho', { nicho: x.nicho, ...x.corpo }, x.g);
+}
+async function largarTempo() { // trocou ou fechou a ficha antes de salvar: grava sem redesenhar
+  const x = tempoPendente;
+  clearTimeout(esperaTempo); tempoPendente = null;
+  if (!x) return;
+  try {
+    await pedir('editar_nicho', { nicho: x.nicho, ...x.corpo });
+    E = await pedir('estado');
+    const l = $$('.linha-nicho').find(e => e.dataset.nicho === x.nicho);
+    if (l) { const m = document.createElement('div'); m.innerHTML = linhaNicho(x.nicho); $('.sub', l).innerHTML = $('.sub', m).innerHTML; $('.extra', l).innerHTML = $('.extra', m).innerHTML; }
+  } catch (err) { avisar(err.message, true); }
+}
 const segMarca = (k, atual, acao, extra = '', id = '') => `<span class="seg-f" role="group" aria-label="${N.MARCAS_NICHO[k].nome}">${Object.entries(N.MARCAS_NICHO[k].ops).map(([v, o]) => `<button type="button" ${id ? `id="${id}-${v}"` : ''} data-a="${acao}" data-k="${k}" data-v="${v}" ${extra} aria-pressed="${atual === v}">${o[0]}</button>`).join('')}</span>`;
 const botaoFav = (n, id = '') => { const fav = N.fichaNicho(E.config, n).favorito; return `<button type="button" class="fav" ${id ? `id="${id}"` : ''} data-a="favnicho" data-v="${esc(n)}" aria-pressed="${fav}" aria-label="Favorito: ${esc(n)}" title="${fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${IC.estrela}</button>`; };
 function linhaNicho(n) {
   const m = N.fichaNicho(E.config, n).marcas, feitas = Object.keys(m).length, q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, atual = n === nichoAberto;
-  const nome = k => m[k] && N.MARCAS_NICHO[k].ops[m[k]][1], leads = q === 1 ? '1 lead' : `${q} leads`;
+  const jornada = N.nomeJornada(N.fichaNicho(E.config, n)), nome = k => k === 'jornada' ? jornada : m[k] && N.MARCAS_NICHO[k].ops[m[k]][1], leads = q === 1 ? '1 lead' : `${q} leads`;
   const resumo = ['jornada', 'resultado', 'trabalho', 'cobrar'].map(nome).filter(Boolean).join(' · ') || (feitas ? `${feitas} de ${CHAVES_MARCAS.length} marcações` : 'Falta avaliar');
   return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem contexto escrito" ${N.notaNicho(E.config, n) ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc(`${nome('jornada') || (feitas ? 'Jornada não marcada' : 'Falta avaliar')} · ${leads}`)}</span></span></span>
     <span class="extra"><span>${esc(resumo)}</span><span>${leads}</span></span>${IC.seta}</button></div>`;
@@ -3576,7 +3635,7 @@ function telaMercado() {
     <div class="linha"><button data-a="abrirconjunto" data-v="">Novo conjunto</button><button class="forte" data-a="novonicho">Novo nicho</button></div></div>
   ${E.nichos.length ? `<div class="barra-mercado"><button data-a="verconjuntos" aria-pressed="${porConjunto}">Conjuntos</button><button data-a="filtronicho" data-k="fav" data-v="sim" aria-pressed="${!!fNicho.fav}">Favoritos</button><button class="${ativos ? 'com-filtro' : ''}" data-a="maisfiltronicho" aria-expanded="${fNichoAberto}">Filtros${ativos ? ` (${ativos})` : ''}</button>
     ${filtrando ? '<button class="texto" data-a="limparfiltronicho">Limpar</button>' : ''}<span class="suave pequeno">${visiveis.length} de ${E.nichos.length} ${E.nichos.length === 1 ? 'nicho' : 'nichos'}</span></div>
-  ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}</span>${segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Sem nenhuma marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Falta avaliar</button></span></div></div>` : ''}` : ''}
+  ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca${m.tempo ? ' largo' : ''}"><span>${m.nome}</span>${m.tempo ? filtroJornada('mercado') : segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Sem nenhuma marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Falta avaliar</button></span></div></div>` : ''}` : ''}
   <div class="mercado${nichoAberto ? ' aberta' : ''}"><div class="col-lista">${lista}${E.nichos.length ? (visiveis.length ? '' : vazio('Nenhum nicho com esse filtro.')) : vazio('Nenhum nicho ainda. Clique em Novo nicho. Um nicho digitado no cadastro do lead também entra aqui sozinho.')}</div>
     <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>`;
 }
@@ -3589,13 +3648,13 @@ function htmlNicho(nicho) {
   return `<div class="pilha ficha-nicho"><header>${botaoFav(nicho, 'nd-fav')}<h2>${esc(nicho)}</h2>${nichoEm === 'mercado' ? '<button type="button" data-a="fecharnicho">Voltar à lista</button>' : `<button type="button" class="ic-ficha fechar-x" data-a="cancelar" aria-label="Fechar" title="Fechar">${IC.x}</button>`}</header>
     ${cruzamentos.length ? `<div>${cruzamentos.map(c => `<p class="cruzamento ${c.bom ? 'bom' : 'ruim'}">${c.bom ? '👍' : '⚠️'} ${esc(c.texto)}</p>`).join('')}</div>` : ''}
     ${linhas.length ? `<ul class="leitura-nicho">${linhas.map(l => `<li><strong>${esc(l.titulo)}</strong><span>${esc(l.texto)}</span></li>`).join('')}</ul>` : '<p class="suave">Ainda sem avaliação. Marque o que você sabe e a leitura aparece aqui.</p>'}
-    <details class="dobra" id="nd-marcas"><summary>Marcações <span class="suave pequeno">${feitas} de ${total}</span></summary><div class="marcas-nicho">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}<small>${m.ajuda}</small></span>${segMarca(k, f.marcas[k], 'marcanicho', '', 'nm-' + k)}</div>`).join('')}
+    <details class="dobra" id="nd-marcas"><summary>Marcações <span class="suave pequeno">${feitas} de ${total}</span></summary><div class="marcas-nicho">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}<small>${m.ajuda}</small>${m.tempo && f.jornada_antiga && !f.marcas[k] ? `<small class="antiga">Antes estava como ${f.jornada_antiga}. Coloque o tempo.</small>` : ''}</span>${m.tempo ? campoTempo(f.marcas[k]) : segMarca(k, f.marcas[k], 'marcanicho', '', 'nm-' + k)}</div>`).join('')}
       <p class="suave pequeno">Um clique já salva. Clique de novo para desmarcar.</p></div></details>
     <details class="dobra" id="nd-publicos"><summary>Públicos e personas${f.publicos.length ? ` <span class="suave pequeno">${f.publicos.length}</span>` : ''}</summary><div class="pilha">
       <p class="suave pequeno">O mesmo nicho pode ter públicos bem diferentes. Em odontologia, quem tem dor de dente e quem quer implante têm outro problema, outra solução e outra jornada.</p>
-      ${f.publicos.map(p => `<details class="dobra publico" id="nd-${p.id}"><summary><span data-nomepub="${p.id}">${esc(p.nome || 'Novo público')}</span>${p.jornada ? `<span class="etiqueta">${N.MARCAS_NICHO.jornada.ops[p.jornada][1]}</span>` : ''}</summary><div class="pilha">
+      ${f.publicos.map(p => `<details class="dobra publico" id="nd-${p.id}"><summary><span data-nomepub="${p.id}">${esc(p.nome || 'Novo público')}</span>${p.jornada ? `<span class="etiqueta">Jornada de ${N.nomeTempo(p.jornada)}</span>` : ''}</summary><div class="pilha">
         ${campo(p, 'nome', 'Público', 'Ex.: Quem quer implante')}${campo(p, 'problema', 'Problema', 'Ex.: Perdeu um dente e tem vergonha de sorrir', 2)}${campo(p, 'solucao', 'Solução que ele procura', 'Ex.: Implante com parcelamento', 2)}
-        <div class="linha-marca"><span>Jornada de compra</span>${segMarca('jornada', p.jornada, 'jornadapublico', `data-p="${p.id}"`, `nj-${p.id}`)}</div>
+        <div class="linha-marca"><span>Jornada de compra</span>${campoTempo(p.jornada, p.id)}</div>
         ${campo(p, 'persona', 'Persona', 'Idade, renda, medos, objeções, o que pesquisa, quem decide junto…', 5)}
         <div class="linha" style="justify-content:flex-end"><button type="button" class="texto perigo" data-a="tirarpublico" data-p="${p.id}">Apagar público</button></div></div></details>`).join('')}
       <button type="button" id="nd-somar" data-a="somarpublico">+ Adicionar público</button></div></details>
@@ -3622,7 +3681,7 @@ function largarNicho() { // antes de fechar ou trocar: guarda o que estava sendo
   if (!nichoAberto) return Promise.resolve();
   const nicho = nichoAberto;
   if (gravandoAudio?.destino === 'nicho:' + nicho) gravandoAudio.stop();
-  const salvo = salvarTextosNicho(nicho);
+  const salvo = Promise.all([salvarTextosNicho(nicho), largarTempo()]);
   nichoAberto = null;
   return salvo;
 }
@@ -4152,7 +4211,7 @@ const ACOES = {
     editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
-  limparfiltros: () => { CHAVES_FILTRO.forEach(k => { filtro[k] = ''; }); desenhar(); },
+  limparfiltros: () => { CHAVES_FILTRO.forEach(k => { filtro[k] = ''; }); fJornada.leads = jornadaLimpa(); desenhar(); },
   filtroval: d => { filtro[d.k] = filtro[d.k] === d.v ? '' : d.v; atualizarFiltros(); },
   desfazer: d => agir('desfazer', { lead: d.lead }),
   lembrete: d => agir('concluir_lembrete', { lead: d.lead }),
@@ -4201,7 +4260,9 @@ const ACOES = {
   verconjuntos: () => { guardado.gravar('mercado', guardado.ler('mercado') ? '' : 'conjuntos'); desenhar(); },
   favnicho: d => agir('editar_nicho', { nicho: d.v, favorito: !N.fichaNicho(E.config, d.v).favorito }),
   marcanicho: d => mexerNicho({ marca: { k: d.k, v: N.fichaNicho(E.config, nichoAberto).marcas[d.k] === d.v ? '' : d.v } }),
-  jornadapublico: d => mexerNicho({ publico: { id: d.p, jornada: N.fichaNicho(E.config, nichoAberto).publicos.find(p => p.id === d.p)?.jornada === d.v ? '' : d.v } }),
+  fjlado: d => { fJornada[d.onde].lado = d.v; filtrarJornada(d.onde); },
+  fjtempo: d => { const j = fJornada[d.onde]; j.v = !j.livre && j.v === d.v ? '' : d.v; j.livre = false; filtrarJornada(d.onde); },
+  fjlivre: d => { const j = fJornada[d.onde]; j.livre = !j.livre; j.v = ''; filtrarJornada(d.onde); $('#fj-n-' + d.onde)?.focus(); },
   somarpublico: async () => {
     if (!await mexerNicho({ somar: true })) return;
     const p = N.fichaNicho(E.config, nichoAberto).publicos.at(-1);
@@ -4217,7 +4278,7 @@ const ACOES = {
   },
   filtronicho: d => { fNicho[d.k] = fNicho[d.k] === d.v ? '' : d.v; desenhar(); },
   maisfiltronicho: () => { fNichoAberto = !fNichoAberto; desenhar(); },
-  limparfiltronicho: () => { Object.keys(fNicho).forEach(k => { fNicho[k] = ''; }); desenhar(); },
+  limparfiltronicho: () => { Object.keys(fNicho).forEach(k => { fNicho[k] = ''; }); fJornada.mercado = jornadaLimpa(); desenhar(); },
   excluirconjunto: async (d, b) => {
     if (!confirmarDuasVezes(b, 'Excluir o conjunto? Clique de novo')) return;
     if (filtro.conjunto === d.v) filtro.conjunto = '';
@@ -4363,6 +4424,9 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
+  if (x.dataset.fjn) { delete x.dataset.sujo; fJornada[x.dataset.fjn].n = x.value.replace(/\D/g, ''); return filtrarJornada(x.dataset.fjn); }
+  if (x.dataset.fju) { delete x.dataset.sujo; fJornada[x.dataset.fju].u = x.value; return filtrarJornada(x.dataset.fju); }
+  if (x.closest('[data-tempo]') && nichoAberto) return anotarTempo(x.closest('[data-tempo]'), x.tagName === 'SELECT');
   if (x.dataset.balao) { rascunhos[x.id] = x.value; delete x.dataset.sujo; }
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota' || x.id === 'f-aval') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$(`[data-k=${x.dataset.filtro}]`).forEach(b => b.setAttribute('aria-pressed', 'false')); } }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
