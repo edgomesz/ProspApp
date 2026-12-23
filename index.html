@@ -645,15 +645,54 @@ form.larga .chips + label { margin-top: 12px; }
 button.etiqueta.nicho:hover { color: var(--verde); background: var(--verde-claro); }
 [data-tema=escuro] .chip.opcao:has(input:checked) { background: var(--verde-claro); }
 /* ficha do nicho: estrela, leitura, marcações, públicos e contexto */
-.chip.nicho-chip { padding: 0; gap: 0; }
-.chip.nicho-chip button { border: 0; background: none; font-size: 13px; border-radius: 99px; }
-.chip.nicho-chip .abre { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 2px; }
-.chip.nicho-chip .fav { width: 30px; height: 30px; padding: 0; font-size: 15px; line-height: 1; color: var(--suave); }
-.chip.nicho-chip .fav:hover, .fav[aria-pressed=true], .chip.nicho-chip .fav[aria-pressed=true] { color: #b97a00; background: none; }
-.chip.nicho-chip.favorito { border-color: #e2b13c; }
-[data-tema=escuro] .chip.nicho-chip button { background: none; }
-[data-tema=escuro] .chip.nicho-chip .fav:hover, [data-tema=escuro] .fav[aria-pressed=true], [data-tema=escuro] .chip.nicho-chip .fav[aria-pressed=true] { color: #e2c587; }
-.filtro-nichos { display: grid; gap: 10px; background: var(--painel2); border-radius: 14px; padding: 14px; }
+/* aba Mercado: a lista encolhe e a ficha entra ao lado; a classe "aberta" faz a transição */
+.barra-mercado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.barra-mercado > .suave { margin-left: auto; }
+.barra-mercado button[aria-expanded=true], .barra-mercado button.com-filtro { border-color: var(--verde); color: var(--verde2); background: var(--verde-claro); font-weight: 600; }
+.filtro-nichos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 32px; margin-bottom: 14px; }
+.filtro-nichos .linha-marca + .linha-marca { border-top: 0; padding-top: 0; }
+.mercado { display: grid; align-items: start; grid-template-columns: minmax(0, 100fr) minmax(0, 0fr); }
+.mercado.aberta { grid-template-columns: minmax(0, 36fr) minmax(0, 64fr); }
+.mercado, .mercado .col-ficha, .linha-nicho, .linha-nicho .sub, .linha-nicho .extra { transition: all .5s cubic-bezier(.3, .75, .2, 1); }
+.mercado .col-lista { min-width: 0; }
+.mercado .col-lista section { margin-bottom: 20px; }
+.mercado .col-lista .painel { padding: 0; overflow: hidden; }
+.mercado .col-lista h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 16px; color: var(--texto); font-weight: 700; }
+.mercado .col-lista h2 span { font-size: 13px; font-weight: 500; color: var(--suave); }
+.mercado .col-lista h2 button { margin-left: auto; padding: 0 4px; font-size: 13px; }
+.mercado .col-ficha { position: sticky; top: 76px; min-width: 0; overflow: hidden; opacity: 0; visibility: hidden; transform: translateX(40px); }
+.mercado.aberta .col-ficha { opacity: 1; visibility: visible; transform: none; }
+.caixa-ficha { min-width: 520px; margin-left: 20px; max-height: calc(100vh - 92px); overflow-y: auto; box-shadow: none; }
+.caixa-ficha.troca > * { animation: troca-ficha .3s ease-out; }
+@keyframes troca-ficha { from { opacity: 0; transform: translateY(8px); } }
+.linha-nicho { display: flex; align-items: center; gap: 4px; padding: 0 16px 0 8px; }
+.linha-nicho + .linha-nicho { border-top: 1px solid var(--linha); }
+.linha-nicho.atual { background: var(--verde-claro); }
+.linha-nicho .abre, [data-tema=escuro] .linha-nicho .abre { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; border: 0; border-radius: 8px; background: none; padding: 0; text-align: left; color: var(--texto); font-size: 15px; }
+.linha-nicho .quem { flex: 1 1 0; min-width: 0; }
+.linha-nicho .quem strong { display: block; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.linha-nicho .tem-nota { color: var(--verde); margin-left: 6px; }
+.linha-nicho .sub { display: grid; grid-template-rows: 0fr; opacity: 0; }
+.linha-nicho .sub > span { min-height: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 1.4; color: var(--suave); }
+.linha-nicho .extra { flex: 0 0 64%; min-width: 0; display: flex; align-items: center; gap: 16px; overflow: hidden; white-space: nowrap; font-size: 13.5px; color: var(--suave); }
+.linha-nicho .extra > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.linha-nicho .abre > svg { flex: none; margin-left: 12px; color: var(--suave); }
+.mercado.aberta .sub { grid-template-rows: 1fr; opacity: 1; }
+.mercado.aberta .extra { flex-basis: 0%; opacity: 0; }
+@media (max-width: 820px) { /* no celular não cabem os dois: a ficha toma o lugar da lista */
+  .mercado.aberta { grid-template-columns: minmax(0, 0fr) minmax(0, 100fr); }
+  .mercado.aberta .col-lista { height: 0; overflow: hidden; visibility: hidden; }
+  .mercado:not(.aberta) .col-ficha { height: 0; }
+  .mercado .col-ficha { position: static; }
+  .caixa-ficha { min-width: 0; margin-left: 0; max-height: none; padding: 18px; }
+  .linha-nicho .sub { grid-template-rows: 1fr; opacity: 1; }
+  .linha-nicho .extra { flex-basis: 0%; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .mercado, .mercado .col-ficha, .linha-nicho, .linha-nicho .sub, .linha-nicho .extra { transition: none; } .caixa-ficha.troca > * { animation: none; } }
+button.fav, [data-tema=escuro] button.fav { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--suave); }
+button.fav:hover { color: #c48a10; }
+button.fav[aria-pressed=true], [data-tema=escuro] button.fav[aria-pressed=true] { color: #c48a10; }
+button.fav[aria-pressed=true] path { fill: #e0a526; }
 .linha-marca { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .linha-marca + .linha-marca { border-top: 1px solid var(--linha); padding-top: 10px; }
 .linha-marca > span:first-child { font-size: 14px; font-weight: 600; }
@@ -661,9 +700,6 @@ button.etiqueta.nicho:hover { color: var(--verde); background: var(--verde-claro
 #reuniao:has(.ficha-nicho) { width: min(660px, 96vw); }
 .ficha-nicho > header { display: flex; align-items: center; gap: 8px; }
 .ficha-nicho > header h2 { flex: 1; min-width: 0; font-size: 21px; overflow-wrap: anywhere; }
-.ficha-nicho > header .fav { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: none; font-size: 22px; line-height: 1; color: var(--suave); flex: none; }
-.ficha-nicho > header .fav[aria-pressed=true] { color: #b97a00; }
-[data-tema=escuro] .ficha-nicho > header .fav[aria-pressed=true] { color: #e2c587; }
 .cruzamento { border-radius: 12px; padding: 10px 14px; font-size: 14.5px; }
 .cruzamento + .cruzamento { margin-top: 8px; }
 .cruzamento.bom { background: #e3f1eb; color: #0d3d2c; }
@@ -2303,7 +2339,7 @@ const vazio = t => `<p class="vazio">${t}</p>`;
 const tem = v => !!v && v !== 'não tem'; // "não tem" quer dizer que o lead não tem esse contato
 const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-const ABAS = { agenda: 'Agenda', leads: 'Leads', fluxos: 'Fluxos', ferramentas: 'Ferramentas', painel: 'Painel', ajustes: 'Ajustes' };
+const ABAS = { agenda: 'Agenda', leads: 'Leads', fluxos: 'Fluxos', mercado: 'Mercado', painel: 'Painel', ferramentas: 'Ferramentas', ajustes: 'Ajustes' };
 const ANTIGAS = { hoje: 'agenda', amanha: 'agenda', novo: 'leads', funil: 'painel', plano: 'painel', cadencia: 'fluxos' }; // links salvos da versão anterior
 let E = null; // estado lido do banco
 const pedida = location.hash.slice(1);
@@ -2636,7 +2672,7 @@ function pintar(alvo, html) {
   const abertos = $$('details[open][id]', alvo).map(e => e.id);
   const foco = alvo.contains(document.activeElement) ? document.activeElement : null;
   const pos = foco && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
-  const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos), lado = $('.pipeline', alvo)?.scrollLeft;
+  const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos), lado = $('.pipeline', alvo)?.scrollLeft, altoFicha = $('#ficha-mercado', alvo)?.scrollTop;
   if (dentro) document.body.append(avisos);
   alvo.innerHTML = html;
   if (dentro && alvo.open) alvo.append(avisos);
@@ -2652,6 +2688,7 @@ function pintar(alvo, html) {
     if (pos && pos[0] != null) try { novo.setSelectionRange(...pos); } catch { /* tipo sem seleção */ }
   }
   alvo.scrollTop = rolagem;
+  if (altoFicha && $('#ficha-mercado', alvo)) $('#ficha-mercado', alvo).scrollTop = altoFicha;
   if (lado) { const q = $('.pipeline', alvo); if (q) q.scrollLeft = lado; }
 }
 function desenhar() {
@@ -2670,7 +2707,8 @@ function desenhar() {
     hidratarAnexos();
     if (!f.open) { f.showModal(); f.scrollTop = 0; }
   } else if (f.open) f.close();
-  if (nichoAberto && $('#reuniao').open) { pintar($('#reuniao'), htmlNicho(nichoAberto)); hidratarAnexos(); }
+  if (aba === 'mercado') hidratarAnexos();
+  if (nichoAberto && nichoEm === 'janela' && $('#reuniao').open) { pintar($('#reuniao'), htmlNicho(nichoAberto)); hidratarAnexos(); }
 }
 const lead = id => E.leads.find(l => l.id === id);
 const tipoNome = id => id ? E.biblioteca.tipos.find(t => t.id === id)?.nome || id : '';
@@ -2942,6 +2980,7 @@ const IC = {
   certo: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 17),
   cima: SVG('<path d="M6 15l6-6 6 6"/>', 14),
   baixo: SVG('<path d="M6 9l6 6 6-6"/>', 14),
+  estrela: SVG('<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/>', 21),
   play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
   nota: SVG('<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 12.5h4"/>', 13),
@@ -3514,31 +3553,32 @@ function formTipo(t) {
     <div class="linha entre"><button class="forte">Salvar tipo</button>${t.id ? `<button type="button" class="perigo" data-a="excluirtipo" data-v="${esc(t.id)}">Excluir tipo</button>` : ''}</div></form>`;
 }
 const fNicho = { fav: '', falta: '' }; // filtros da lista de nichos em Ajustes
-let fNichoAberto = false, nichoAberto = null;
+let fNichoAberto = false, nichoAberto = null, nichoEm = ''; // a ficha abre ao lado da lista ('mercado') ou numa janela ('janela'), quando vem de um lead
 const segMarca = (k, atual, acao, extra = '', id = '') => `<span class="seg-f" role="group" aria-label="${N.MARCAS_NICHO[k].nome}">${Object.entries(N.MARCAS_NICHO[k].ops).map(([v, o]) => `<button type="button" ${id ? `id="${id}-${v}"` : ''} data-a="${acao}" data-k="${k}" data-v="${v}" ${extra} aria-pressed="${atual === v}">${o[0]}</button>`).join('')}</span>`;
-function blocoNichos() {
-  const semMarca = n => !Object.keys(N.fichaNicho(E.config, n).marcas).length;
-  const ativos = CHAVES_MARCAS.filter(k => fNicho[k]).length, filtrando = !!(ativos || fNicho.fav || fNicho.falta);
-  const passa = n => nichoCombina(n, fNicho.fav, k => fNicho[k]) && (!fNicho.falta || semMarca(n));
-  const favorito = n => N.fichaNicho(E.config, n).favorito, ordenar = ns => ns.filter(passa).sort((x, y) => favorito(y) - favorito(x)); // favoritos primeiro
-  const visiveis = E.nichos.filter(passa);
-  const cs = E.config.conjuntos.map(c => ({ ...c, mostra: ordenar(c.nichos) })).filter(c => !filtrando || c.mostra.length), soltos = ordenar(E.nichos.filter(n => !E.config.conjuntos.some(c => N.noConjunto(c, n))));
-  const chip = n => { const q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, nota = N.notaNicho(E.config, n), fav = favorito(n);
-    return `<span class="chip nicho-chip${fav ? ' favorito' : ''}"><button class="fav" data-a="favnicho" data-v="${esc(n)}" aria-pressed="${fav}" aria-label="Favorito: ${esc(n)}" title="${fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${fav ? '★' : '☆'}</button><button class="abre" data-a="abrirnicho" data-v="${esc(n)}" title="${nota ? esc(nota.slice(0, 160)) : 'Abrir a ficha do nicho'}">${esc(n)}${q ? `<span>${q}</span>` : ''}${nota ? `<span class="tem-nota" aria-label="Tem anotação">${IC.nota}</span>` : ''}</button></span>`; };
-  return `<section class="painel pilha"><div class="linha entre"><h2>Nichos</h2><button data-a="abrirconjunto" data-v="">+ Novo conjunto</button></div>
-    <p class="suave">Clique num nicho para ver a leitura dele, marcar as características e guardar públicos e anotações. A estrela marca os favoritos. O número é a quantidade de leads.</p>
-    ${E.nichos.length ? `<div class="linha chips-f"><button data-a="filtronicho" data-k="fav" data-v="sim" aria-pressed="${!!fNicho.fav}">★ Favoritos</button>
-      ${['curta', 'longa'].map(v => `<button data-a="filtronicho" data-k="jornada" data-v="${v}" aria-pressed="${fNicho.jornada === v}">${N.MARCAS_NICHO.jornada.ops[v][1]}</button>`).join('')}
-      <button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Falta avaliar</button>
-      <button data-a="maisfiltronicho" aria-expanded="${fNichoAberto}">${fNichoAberto ? 'Menos filtros' : 'Mais filtros'}</button>
-      ${filtrando ? `<span class="suave pequeno">${visiveis.length} de ${E.nichos.length}</span><button class="texto pequeno" data-a="limparfiltronicho">Limpar</button>` : ''}</div>
-    ${fNichoAberto ? `<div class="filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}</span>${segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}</div>` : ''}` : ''}
-    ${cs.length ? `<div class="conjuntos">${cs.map(c => `<div class="conjunto"><div class="linha entre"><h3>${esc(c.nome)}</h3><button class="texto pequeno" data-a="abrirconjunto" data-v="${esc(c.id)}" aria-label="Editar o conjunto ${esc(c.nome)}">Editar</button></div>
-      ${c.mostra.length ? `<div class="chips">${c.mostra.map(chip).join('')}</div>` : '<p class="suave pequeno">Nenhum nicho aqui ainda.</p>'}</div>`).join('')}</div>` : ''}
-    ${soltos.length ? `<div>${cs.length ? '<h3 style="margin-bottom:8px">Sem conjunto</h3>' : ''}<div class="chips">${soltos.map(chip).join('')}</div></div>` : ''}
-    ${filtrando && !visiveis.length ? '<p class="suave">Nenhum nicho com esse filtro.</p>' : ''}
-    ${E.nichos.length ? '' : '<p class="suave">Nenhum nicho cadastrado ainda. Um nicho novo digitado no cadastro do lead entra aqui sozinho.</p>'}
-    <form data-f="nicho" class="linha" style="align-items:end"><label style="flex:1 1 220px">Novo nicho<input id="novo-nicho" autocomplete="off" placeholder="Ex.: Odontologia"></label><button class="forte">Adicionar</button></form></section>`;
+const botaoFav = (n, id = '') => { const fav = N.fichaNicho(E.config, n).favorito; return `<button type="button" class="fav" ${id ? `id="${id}"` : ''} data-a="favnicho" data-v="${esc(n)}" aria-pressed="${fav}" aria-label="Favorito: ${esc(n)}" title="${fav ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${IC.estrela}</button>`; };
+function linhaNicho(n) {
+  const m = N.fichaNicho(E.config, n).marcas, feitas = Object.keys(m).length, q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, atual = n === nichoAberto;
+  const nome = k => m[k] && N.MARCAS_NICHO[k].ops[m[k]][1], leads = q === 1 ? '1 lead' : `${q} leads`;
+  const resumo = ['jornada', 'resultado', 'trabalho', 'cobrar'].map(nome).filter(Boolean).join(' · ') || (feitas ? `${feitas} de ${CHAVES_MARCAS.length} marcações` : 'Falta avaliar');
+  return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem contexto escrito" ${N.notaNicho(E.config, n) ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc(`${nome('jornada') || (feitas ? 'Jornada não marcada' : 'Falta avaliar')} · ${leads}`)}</span></span></span>
+    <span class="extra"><span>${esc(resumo)}</span><span>${leads}</span></span>${IC.seta}</button></div>`;
+}
+function telaMercado() {
+  const semMarca = n => !Object.keys(N.fichaNicho(E.config, n).marcas).length, porConjunto = guardado.ler('mercado') === 'conjuntos';
+  const ativos = [...CHAVES_MARCAS, 'falta'].filter(k => fNicho[k]).length, filtrando = !!(ativos || fNicho.fav);
+  const passa = n => nichoCombina(n, fNicho.fav, k => fNicho[k]) && (!fNicho.falta || semMarca(n)), visiveis = E.nichos.filter(passa), cs = E.config.conjuntos;
+  const caixa = ns => `<div class="painel">${ns.map(linhaNicho).join('')}</div>`, total = ns => `<span>${ns.length === 1 ? '1 nicho' : `${ns.length} nichos`}</span>`;
+  const soltos = visiveis.filter(n => !cs.some(c => N.noConjunto(c, n)));
+  const lista = !porConjunto ? (visiveis.length ? caixa(visiveis) : '')
+    : `${cs.map(c => [c, visiveis.filter(n => N.noConjunto(c, n))]).filter(([, ns]) => ns.length || !filtrando).map(([c, ns]) => `<section><h2>${esc(c.nome)} ${total(ns)}<button class="texto" data-a="abrirconjunto" data-v="${esc(c.id)}" aria-label="Editar o conjunto ${esc(c.nome)}">Editar</button></h2>${ns.length ? caixa(ns) : '<p class="suave pequeno">Nenhum nicho aqui ainda.</p>'}</section>`).join('')}
+      ${cs.length ? '' : '<p class="suave" style="margin-bottom:14px">Nenhum conjunto ainda. Crie um em “Novo conjunto”.</p>'}${soltos.length ? `<section><h2>Sem conjunto ${total(soltos)}</h2>${caixa(soltos)}</section>` : ''}`;
+  return `<div class="cab"><div><h1>Mercado</h1><p>Seus nichos e o que você já sabe sobre cada um.</p></div>
+    <div class="linha"><button data-a="abrirconjunto" data-v="">Novo conjunto</button><button class="forte" data-a="novonicho">Novo nicho</button></div></div>
+  ${E.nichos.length ? `<div class="barra-mercado"><button data-a="verconjuntos" aria-pressed="${porConjunto}">Conjuntos</button><button data-a="filtronicho" data-k="fav" data-v="sim" aria-pressed="${!!fNicho.fav}">Favoritos</button><button class="${ativos ? 'com-filtro' : ''}" data-a="maisfiltronicho" aria-expanded="${fNichoAberto}">Filtros${ativos ? ` (${ativos})` : ''}</button>
+    ${filtrando ? '<button class="texto" data-a="limparfiltronicho">Limpar</button>' : ''}<span class="suave pequeno">${visiveis.length} de ${E.nichos.length} ${E.nichos.length === 1 ? 'nicho' : 'nichos'}</span></div>
+  ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}</span>${segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Sem nenhuma marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Falta avaliar</button></span></div></div>` : ''}` : ''}
+  <div class="mercado${nichoAberto ? ' aberta' : ''}"><div class="col-lista">${lista}${E.nichos.length ? (visiveis.length ? '' : vazio('Nenhum nicho com esse filtro.')) : vazio('Nenhum nicho ainda. Clique em Novo nicho. Um nicho digitado no cadastro do lead também entra aqui sozinho.')}</div>
+    <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>`;
 }
 const opcaoChip = (nome, valor, rotulo, marcado) => `<label class="chip opcao"><input type="checkbox" name="${nome}" value="${esc(valor)}" ${marcado ? 'checked' : ''}>${esc(rotulo)}</label>`;
 function htmlNicho(nicho) {
@@ -3546,7 +3586,7 @@ function htmlNicho(nicho) {
   const gravando = !!gravandoAudio && gravandoAudio.destino === 'nicho:' + nicho, nota = N.notaNicho(E.config, nicho);
   const campo = (p, c, rot, dica, linhas = 0) => { const attr = `id="np-${p.id}-${c}" data-nt="${p.id}" data-campo="${c}" placeholder="${esc(dica)}"`; return `<label>${rot}${linhas ? `<textarea ${attr} rows="${linhas}">${esc(p[c])}</textarea>` : `<input ${attr} autocomplete="off" value="${esc(p[c])}">`}</label>`; };
   const cj = E.config.conjuntos, dentro = cj.filter(c => N.noConjunto(c, nicho)).length;
-  return `<div class="pilha ficha-nicho"><header><button type="button" id="nd-fav" class="fav" data-a="favnicho" data-v="${esc(nicho)}" aria-pressed="${f.favorito}" aria-label="Favorito" title="${f.favorito ? 'Tirar dos favoritos' : 'Marcar como favorito'}">${f.favorito ? '★' : '☆'}</button><h2>${esc(nicho)}</h2><button type="button" class="ic-ficha fechar-x" data-a="cancelar" aria-label="Fechar" title="Fechar">${IC.x}</button></header>
+  return `<div class="pilha ficha-nicho"><header>${botaoFav(nicho, 'nd-fav')}<h2>${esc(nicho)}</h2>${nichoEm === 'mercado' ? '<button type="button" data-a="fecharnicho">Voltar à lista</button>' : `<button type="button" class="ic-ficha fechar-x" data-a="cancelar" aria-label="Fechar" title="Fechar">${IC.x}</button>`}</header>
     ${cruzamentos.length ? `<div>${cruzamentos.map(c => `<p class="cruzamento ${c.bom ? 'bom' : 'ruim'}">${c.bom ? '👍' : '⚠️'} ${esc(c.texto)}</p>`).join('')}</div>` : ''}
     ${linhas.length ? `<ul class="leitura-nicho">${linhas.map(l => `<li><strong>${esc(l.titulo)}</strong><span>${esc(l.texto)}</span></li>`).join('')}</ul>` : '<p class="suave">Ainda sem avaliação. Marque o que você sabe e a leitura aparece aqui.</p>'}
     <details class="dobra" id="nd-marcas"><summary>Marcações <span class="suave pequeno">${feitas} de ${total}</span></summary><div class="marcas-nicho">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca"><span>${m.nome}<small>${m.ajuda}</small></span>${segMarca(k, f.marcas[k], 'marcanicho', '', 'nm-' + k)}</div>`).join('')}
@@ -3569,25 +3609,64 @@ function htmlNicho(nicho) {
       <form data-f="conjnicho" class="linha" style="align-items:end"><label style="flex:1 1 200px">Criar um conjunto e já colocar aqui<input id="ni-novo" autocomplete="off" placeholder="Ex.: Transporte"></label><button>Criar</button></form></div></details>
     <div class="linha entre"><span class="suave pequeno">Tudo salva sozinho.</span><button type="button" class="texto perigo" data-a="tiranicho" data-v="${esc(nicho)}">Tirar da lista</button></div></div>`;
 }
-function abrirNicho(nicho) {
-  nichoAberto = E.nichos.find(n => semAcento(n) === semAcento(nicho)) || nicho;
-  const d = $('#reuniao'), f = N.fichaNicho(E.config, nichoAberto);
+const caixaNicho = () => $(nichoEm === 'mercado' ? '#ficha-mercado' : '#reuniao');
+function encherNicho() {
+  const d = caixaNicho(), f = N.fichaNicho(E.config, nichoAberto);
   d.innerHTML = htmlNicho(nichoAberto);
-  if (!Object.keys(f.marcas).length) $('#nd-marcas').open = true;
-  if (f.anexos.length || N.notaNicho(E.config, nichoAberto)) $('#nd-contexto').open = true;
-  d.showModal();
+  if (!Object.keys(f.marcas).length) $('#nd-marcas', d).open = true;
+  if (f.anexos.length || N.notaNicho(E.config, nichoAberto)) $('#nd-contexto', d).open = true;
   d.scrollTop = 0;
   hidratarAnexos();
 }
+function largarNicho() { // antes de fechar ou trocar: guarda o que estava sendo escrito e a gravação
+  if (!nichoAberto) return Promise.resolve();
+  const nicho = nichoAberto;
+  if (gravandoAudio?.destino === 'nicho:' + nicho) gravandoAudio.stop();
+  const salvo = salvarTextosNicho(nicho);
+  nichoAberto = null;
+  return salvo;
+}
+function abrirNicho(nicho) {
+  nicho = E.nichos.find(n => semAcento(n) === semAcento(nicho)) || nicho;
+  if (aba !== 'mercado') { nichoEm = 'janela'; nichoAberto = nicho; $('#reuniao').showModal(); return encherNicho(); }
+  if (nicho === nichoAberto) return fecharNicho();
+  const trocando = !!nichoAberto;
+  largarNicho();
+  nichoEm = 'mercado'; nichoAberto = nicho;
+  encherNicho();
+  const d = caixaNicho();
+  d.classList.remove('troca');
+  if (trocando) { void d.offsetWidth; d.classList.add('troca'); }
+  marcarLinhaNicho();
+  if (innerWidth <= 820) scrollTo(0, scrollY + $('.mercado').getBoundingClientRect().top - $('.topo').offsetHeight - 12); // abaixo do menu fixo
+}
+function marcarLinhaNicho() { // só troca classes, sem redesenhar, para o navegador animar
+  $('.mercado')?.classList.toggle('aberta', !!nichoAberto);
+  $$('.linha-nicho').forEach(e => { const eu = e.dataset.nicho === nichoAberto; e.classList.toggle('atual', eu); $('.abre', e).setAttribute('aria-expanded', eu); });
+}
+function fecharNicho() {
+  const nicho = nichoAberto;
+  largarNicho();
+  marcarLinhaNicho();
+  $$('.linha-nicho').find(e => e.dataset.nicho === nicho)?.querySelector('.abre').focus({ preventScroll: innerWidth > 820 });
+  setTimeout(() => { if (!nichoAberto && $('#ficha-mercado')) $('#ficha-mercado').innerHTML = ''; }, 520); // some depois da transição
+}
+function abrirNovoNicho() {
+  $('#reuniao').innerHTML = `<form data-f="nicho" class="pilha"><h2>Novo nicho</h2><label>Nome<input id="novo-nicho" required autocomplete="off" placeholder="Ex.: Odontologia"></label>
+    <div class="linha"><button class="forte">Criar nicho</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
+  $('#reuniao').showModal();
+  $('#novo-nicho').focus();
+}
 const mexerNicho = p => agir('editar_nicho', { nicho: nichoAberto, ...p });
 async function salvarTextosNicho(nicho) { // salva sem redesenhar, para não perder o clique que tirou o foco do campo
-  const campos = $$('#reuniao [data-nt][data-sujo]').map(e => ({ e, alvo: e.dataset.nt, campo: e.dataset.campo, valor: e.value }));
+  const campos = $$('[data-nt][data-sujo]', caixaNicho() || document).map(e => ({ e, alvo: e.dataset.nt, campo: e.dataset.campo, valor: e.value }));
   if (!campos.length) return;
   try {
     await pedir('editar_nicho', { nicho, textos: campos.map(({ e, ...c }) => c) });
     E = await pedir('estado');
     for (const { e, alvo, campo, valor } of campos) {
       if (e.value === valor) delete e.dataset.sujo;
+      if (alvo === 'nota') { const l = $$('.linha-nicho').find(x => x.dataset.nicho === nicho); if (l) $('.tem-nota', l).hidden = !valor.trim(); }
       if (campo === 'nome') { const r = $(`[data-nomepub="${alvo}"]`); if (r) r.textContent = valor.trim() || 'Novo público'; }
     }
   } catch (err) { avisar(err.message, true); }
@@ -3608,9 +3687,8 @@ function abrirConjunto(id) {
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
-  return `<div class="cab"><div><h1>Ajustes</h1><p>Nichos, tipos de mensagem, backup no Drive e conexão com o Claude.</p></div></div>
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Tipos de mensagem, backup no Drive e conexão com o Claude.</p></div></div>
 
-  ${blocoNichos()}
   <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
     <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
@@ -3645,7 +3723,7 @@ const telaAjustes = () => {
     <p class="suave">A chave é cobrada por uso, separada da assinatura do Claude. Ela fica só neste navegador e não entra no backup. Quando você usa o Claude, os dados daquele lead vão para a Anthropic.</p></section>`;
 };
 
-const TELAS = { agenda: telaAgenda, leads: telaLeads, fluxos: telaFluxos, ferramentas: telaFerramentas, painel: telaPainel, ajustes: telaAjustes };
+const TELAS = { agenda: telaAgenda, leads: telaLeads, fluxos: telaFluxos, mercado: telaMercado, ferramentas: telaFerramentas, painel: telaPainel, ajustes: telaAjustes };
 
 /* ---------- nicho: evita criar um parecido com um que já existe ---------- */
 const FRACAS = new Set(['e', 'de', 'da', 'do', 'das', 'dos', 'em', 'para', 'com']);
@@ -3691,6 +3769,7 @@ async function copiar(texto) {
   return ok;
 }
 function irPara(a) {
+  largarNicho();
   pararDeFalar();
   preenchido = {};
   importar = null;
@@ -4116,7 +4195,10 @@ const ACOES = {
   },
   abrirnicho: d => abrirNicho(d.v),
   abrirconjunto: d => abrirConjunto(d.v),
-  tiranicho: async (d, b) => { if (confirmarDuasVezes(b, 'Tirar, com a anotação? Clique de novo') && await agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) })) { nichoAberto = null; $('#reuniao').close(); } },
+  tiranicho: async (d, b) => { if (confirmarDuasVezes(b, 'Tirar, com a anotação? Clique de novo') && await agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) })) { nichoAberto = null; if (nichoEm === 'janela') $('#reuniao').close(); desenhar(); } },
+  novonicho: () => abrirNovoNicho(),
+  fecharnicho: () => fecharNicho(),
+  verconjuntos: () => { guardado.gravar('mercado', guardado.ler('mercado') ? '' : 'conjuntos'); desenhar(); },
   favnicho: d => agir('editar_nicho', { nicho: d.v, favorito: !N.fichaNicho(E.config, d.v).favorito }),
   marcanicho: d => mexerNicho({ marca: { k: d.k, v: N.fichaNicho(E.config, nichoAberto).marcas[d.k] === d.v ? '' : d.v } }),
   jornadapublico: d => mexerNicho({ publico: { id: d.p, jornada: N.fichaNicho(E.config, nichoAberto).publicos.find(p => p.id === d.p)?.jornada === d.v ? '' : d.v } }),
@@ -4255,10 +4337,12 @@ const FORMS = {
     agir('salvar_metas', c, f);
   },
   nicho: async f => {
-    const v = $('#novo-nicho').value.trim();
+    const v = $('#novo-nicho').value.trim(), ja = E.nichos.find(n => semAcento(n) === semAcento(v));
     if (!v) return avisar('Digite o nome do nicho.', true);
-    const r = await agir('salvar_nichos', { nichos: [...E.nichos, v] }, f);
-    if (r) $('#novo-nicho').value = '';
+    if (!ja && !await agir('salvar_nichos', { nichos: [...E.nichos, v] }, f)) return;
+    $('#reuniao').close();
+    if (ja) avisar(`${ja} já estava na lista.`);
+    if ((ja || v) !== nichoAberto) abrirNicho(ja || v);
   },
   conjnicho: async f => { const e = $('#ni-novo'), novo = e.value.trim(); if (!novo) return avisar('Digite o nome do conjunto.', true); await agir('editar_nicho', { nicho: nichoAberto, novo }, f); },
   conjunto: async f => { const d = new FormData(f); if (await agir('salvar_conjunto', { id: f.dataset.id || undefined, nome: d.get('nome'), nichos: d.getAll('nichos') })) $('#reuniao').close(); },
@@ -4376,12 +4460,9 @@ $('#ficha').addEventListener('close', () => {
 });
 for (const d of ['#reuniao', '#claude', '#pergunta']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
 
-$('#reuniao').addEventListener('close', async () => { // fechou a ficha do nicho: guarda o que estava sendo escrito e a gravação
-  if (!nichoAberto) return;
-  const nicho = nichoAberto;
-  nichoAberto = null;
-  if (gravandoAudio?.destino === 'nicho:' + nicho) gravandoAudio.stop();
-  await salvarTextosNicho(nicho);
+$('#reuniao').addEventListener('close', async () => { // fechou a janela da ficha do nicho
+  if (!nichoAberto || nichoEm !== 'janela') return;
+  await largarNicho();
   if (!$('#reuniao').open) $('#reuniao').innerHTML = '';
   desenhar();
 });
