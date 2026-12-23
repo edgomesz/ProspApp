@@ -138,7 +138,7 @@ details > :not(summary) { margin-top: 12px; }
 [data-tema=escuro] .atalho-bolinha:hover { background: #a8843f; color: #17130a; }
 [data-tema=escuro] .compositor .ic.enviar { background: #c9a45c; color: #17130a; }
 [data-tema=escuro] .compositor .ic.enviar:hover { background: #a8843f; color: #17130a; }
-[data-tema=escuro] .atalho-menu button, [data-tema=escuro] .ic-ficha, [data-tema=escuro] .ic-com, [data-tema=escuro] .compositor .ic:not(.enviar):not(.gravando-audio), [data-tema=escuro] .acoes-fluxo .ordem button { background: none; }
+[data-tema=escuro] .atalho-menu button, [data-tema=escuro] .ic-ficha, [data-tema=escuro] .ic-com, [data-tema=escuro] .compositor .ic:not(.enviar), [data-tema=escuro] .acoes-fluxo .ordem button { background: none; }
 [data-tema=escuro] .atalho-menu button:hover, [data-tema=escuro] .ic-ficha:hover { background: var(--verde-claro); color: var(--verde2); }
 dialog[open] ~ #atalho-dados { display: none; }
 #avisos { position: fixed; right: 20px; bottom: 86px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
@@ -293,12 +293,28 @@ details.dobra[open] > summary::before { transform: rotate(90deg); }
 .compositor .ic:hover { background: var(--painel2); color: var(--texto); }
 .compositor .ic.enviar { background: var(--verde); color: #fff; }
 .compositor .ic.enviar:hover { background: var(--verde2); color: #fff; }
-.compositor .ic.gravando-audio { background: #fbe4df; color: #b3321a; animation: pulsar 1.2s infinite; }
-.linha-tempo { list-style: none; margin: 4px 0 0; padding: 0 0 0 18px; border-left: 2px solid var(--linha); display: grid; gap: 14px; }
-.linha-tempo li { position: relative; display: grid; gap: 4px; }
-.linha-tempo li::before { content: ""; position: absolute; left: -24px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 0 3px var(--fundo); }
-.linha-tempo time { font-size: 12px; color: var(--suave); }
-.linha-tempo p { margin: 0; white-space: pre-wrap; }
+.compositor .gravando { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.compositor .gravando i { width: 10px; height: 10px; border-radius: 50%; background: #e0563f; animation: pulsar 1.2s infinite; }
+.compositor:has(textarea:placeholder-shown) .enviar, .compositor:has(textarea:not(:placeholder-shown)) .mic { display: none; } /* vazio: microfone; com texto: seta */
+/* histórico: contexto do nicho e comentários do lead */
+.historia h4 { margin: 4px 0 12px; font-size: 14px; font-weight: 700; }
+.historia h4::first-letter { text-transform: uppercase; }
+.historia ol { list-style: none; margin: 0 0 0 5px; padding: 0 0 0 20px; border-left: 2px solid var(--linha); }
+.historia li { position: relative; padding-bottom: 18px; }
+.historia li::before { content: ""; position: absolute; left: -26px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--verde); }
+.historia .com-topo time { font-size: 12.5px; color: var(--suave); }
+.historia .com-acoes { opacity: .75; }
+.historia .com-acoes:hover, .historia .com-acoes:focus-within { opacity: 1; }
+.historia .ic-com { width: 32px; height: 32px; }
+.historia p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.filtro-historia { display: flex; flex-wrap: wrap; gap: 6px; }
+.filtro-historia button { padding: 6px 14px; font-size: 13.5px; border-radius: 99px; }
+.tocador { display: flex; align-items: center; gap: 12px; margin-top: 4px; max-width: 380px; }
+.tocador .onda { flex: 1; min-width: 0; height: 30px; }
+.tocador .onda i { flex: 1; min-width: 1px; width: auto; }
+.tocador .duracao { min-width: 34px; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.tocador .tocar { width: 40px; height: 40px; }
+.balao .tocador { margin: 0; width: 280px; max-width: 100%; }
 .massa { position: sticky; top: 64px; z-index: 3; margin-bottom: 12px; padding: 12px 16px; background: #14201b; color: #fff; border: 0; }
 .massa select { width: auto; margin: 0; }
 .massa .texto { color: #9fd8bf; }
@@ -411,7 +427,7 @@ select.sel-oculto { position: absolute !important; opacity: 0 !important; pointe
 .com-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; }
 .editado { font-style: italic; }
 .com-acoes { display: flex; gap: 2px; opacity: 0; transition: opacity .15s; }
-.linha-tempo li:hover .com-acoes, .com-acoes:focus-within { opacity: 1; }
+.com-acoes:focus-within { opacity: 1; }
 @media (hover: none) { .com-acoes { opacity: 1; } }
 .ic-com { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center; background: none; color: var(--suave); }
 .ic-com:hover { background: var(--painel2); color: var(--texto); }
@@ -720,8 +736,6 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 .marcas-nicho { display: grid; gap: 10px; }
 .publico { border: 1px solid var(--linha); border-radius: 14px; padding: 8px 14px; }
 .publico > summary { font-size: 15px !important; }
-.anexos-nicho { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.anexos-nicho li { display: flex; align-items: center; gap: 8px; }
 .grupo-f.perfil-n { grid-column: 1 / -1; }
 .perfil-n .caixas { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 /* botão de contato que abre a lista quando há mais de um */
@@ -738,12 +752,10 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 [data-tema=escuro] .dono.principal { color: #e2c587; background: #2e2717; }
 [data-tema=escuro] .dono-principal { color: #e2c587; }
 /* comentários com anexos */
-.anexos-novos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
-.anexos-novos li { display: flex; gap: 8px; align-items: center; }
-.gravando-audio { background: #b42318 !important; border-color: #b42318 !important; color: #fff !important; }
 .anexo-foto img { display: block; max-width: 220px; max-height: 160px; border-radius: 10px; margin-top: 6px; object-fit: cover; background: var(--painel2); }
-.anexo-audio { display: block; margin-top: 6px; height: 36px; max-width: 100%; }
-.anexo-arquivo { display: inline-block; margin-top: 6px; font-size: 13px; }
+.anexo-arquivo { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14.5px; color: var(--texto); text-decoration: none; overflow-wrap: anywhere; }
+.anexo-arquivo svg { flex: none; color: var(--verde); }
+.anexo-arquivo:hover { color: var(--verde); }
 .historico.comentarios li > div { display: grid; gap: 2px; }
 /* esperando você */
 .esperando { margin-bottom: 28px; }
@@ -1520,7 +1532,7 @@ function salvarNichos(b, lista) {
   return 'Nichos salvos.';
 }
 /* conjuntos de nichos: o mesmo nicho pode estar em vários; a anotação é do nicho, então vale em todos */
-const notaNicho = (cfg, nicho) => cfg.notas_nicho?.[simplificar(nicho)] || '';
+const notaNicho = (cfg, nicho) => fichaNicho(cfg, nicho).historico.map(x => x.texto).filter(Boolean).join('\n'); // o que foi escrito no contexto
 const noConjunto = (c, nicho) => c.nichos.some(n => simplificar(n) === simplificar(nicho));
 function salvarConjunto(b, { id, nome, nichos }) {
   nome = String(nome ?? '').trim();
@@ -1539,7 +1551,7 @@ function excluirConjunto(b, id) {
   b.config.conjuntos = b.config.conjuntos.filter(c => c.id !== id);
   return 'Conjunto excluído. Os nichos continuam na lista.';
 }
-/* ficha do nicho: favorito, marcações, públicos (problema, solução, persona) e anexos. O texto livre continua em notas_nicho */
+/* ficha do nicho: favorito, marcações, públicos (problema, solução, persona) e o histórico do contexto (textos, áudios, fotos e arquivos) */
 const MARCAS_NICHO = {
   jornada: { nome: 'Jornada do cliente', ajuda: 'Do primeiro contato até comprar', tempo: true, ops: {} }, // guarda um tempo, como "7d"
   resultado: { nome: 'Entregar resultado', ajuda: 'Campanha, criativo e gestão', ops: {
@@ -1589,7 +1601,7 @@ function fichaNicho(cfg, nicho) {
       .filter(([k, v]) => MARCAS_NICHO[k] && (MARCAS_NICHO[k].tempo ? lerTempo(v) : MARCAS_NICHO[k].ops[v]))),
     jornada_antiga: ['curta', 'mista', 'longa'].find(v => v === (f.marcas?.jornada ?? '') || v === f.jornada_antiga) || '', // antes não era em tempo
     publicos: (Array.isArray(f.publicos) ? f.publicos : []).filter(p => /^p\d+$/.test(p?.id)).map(p => ({ id: p.id, jornada: lerTempo(p.jornada) ? p.jornada : '', ...Object.fromEntries(CAMPOS_PUBLICO.map(c => [c, String(p[c] ?? '')])) })),
-    anexos: limparAnexos(f.anexos),
+    historico: (Array.isArray(f.historico) ? f.historico : []).map(x => ({ quando: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(x?.quando) ? x.quando : '', texto: String(x?.texto ?? ''), anexos: limparAnexos(x?.anexos), ...(x?.editado ? { editado: x.editado } : {}) })),
   };
 }
 function lerNicho(cfg, nicho) { // o que as marcações querem dizer, sozinhas e juntas
@@ -1607,7 +1619,7 @@ function lerNicho(cfg, nicho) { // o que as marcações querem dizer, sozinhas e
     : maior <= 30 ? 'O público compara antes de decidir. Retome o contato até ele fechar.'
     : 'O público pesquisa e é sensível a preço e condições. O resultado demora: mostre o que você está fazendo.' }] : []), ...Object.entries(MARCAS_NICHO).filter(([k, x]) => m[k] && !x.tempo).map(([k, x]) => ({ titulo: x.ops[m[k]][1], texto: x.ops[m[k]][2] }))] };
 }
-function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, somar, publico, anexos, tirarAnexo }) { // cada clique ou campo salva só o que mudou
+function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, somar, publico, anotar, anotacao }) { // cada clique ou campo salva só o que mudou
   registrarNicho(b, nicho);
   nicho = listaNichos(b).find(n => simplificar(n) === simplificar(nicho));
   if (!nicho) throw new Erro('Digite o nome do nicho.');
@@ -1617,7 +1629,6 @@ function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, s
   if (marca) { if (!MARCAS_NICHO[marca.k]) throw new Erro('Marcação desconhecida.'); if (MARCAS_NICHO[marca.k].tempo ? lerTempo(marca.v) : MARCAS_NICHO[marca.k].ops[marca.v]) f.marcas[marca.k] = marca.v; else delete f.marcas[marca.k]; if (marca.k === 'jornada') f.jornada_antiga = ''; }
   for (const { alvo, campo, valor } of textos) {
     const v = String(valor ?? '').trim();
-    if (alvo === 'nota') { if (v) b.config.notas_nicho[chave] = v; else delete b.config.notas_nicho[chave]; continue; }
     const p = f.publicos.find(x => x.id === alvo);
     if (p && CAMPOS_PUBLICO.includes(campo)) p[campo] = v;
   }
@@ -1626,13 +1637,18 @@ function editarNicho(b, { nicho, favorito, marca, textos = [], conjunto, novo, s
     if (publico.tirar) f.publicos = f.publicos.filter(p => p.id !== publico.id);
     else { const p = f.publicos.find(x => x.id === publico.id); if (p) p.jornada = lerTempo(publico.jornada) ? publico.jornada : ''; }
   }
-  if (anexos) f.anexos.push(...limparAnexos(anexos));
-  if (tirarAnexo) f.anexos = f.anexos.filter(a => a.id !== tirarAnexo);
+  for (const x of anotar || []) { const texto = String(x.texto ?? '').trim(), anexos = limparAnexos(x.anexos); if (texto || anexos.length) f.historico.push({ quando: agora(), texto, anexos }); }
+  if (anotacao) {
+    const x = f.historico[Number(anotacao.i)], texto = String(anotacao.texto ?? '').trim();
+    if (!x) throw new Erro('Essa anotação não existe mais.');
+    if (anotacao.tirar || (!texto && !x.anexos.length)) f.historico.splice(Number(anotacao.i), 1);
+    else if (texto !== x.texto) { x.texto = texto; x.editado = agora(); }
+  }
   const por = c => { if (!noConjunto(c, nicho)) { c.nichos.push(nicho); c.nichos.sort(porNome); } };
   if (conjunto) { const c = b.config.conjuntos.find(x => x.id === conjunto.id); if (c) { if (conjunto.dentro) por(c); else c.nichos = c.nichos.filter(n => simplificar(n) !== chave); } }
   novo = String(novo ?? '').trim();
   if (novo) { const ja = b.config.conjuntos.find(c => simplificar(c.nome) === simplificar(novo)); if (ja) por(ja); else salvarConjunto(b, { nome: novo, nichos: [nicho] }); }
-  return anexos ? 'Anexo salvo.' : '';
+  return '';
 }
 const fones = l => [l.whatsapp, ...(l.outros_telefones || [])].filter(tem).map(telefone).filter(Boolean);
 const instas = l => [l.instagram, ...(l.outros_instagrams || [])].filter(tem).map(i => i.toLowerCase());
@@ -1943,11 +1959,20 @@ const COLUNAS_FLUXO = [...ETAPAS.filter(e => e !== 'valido'), 'perdido']; // ext
 const NOME_COLUNA = c => c === 'perdido' ? 'Perdidos' : NOMES_ETAPAS[c];
 const fimDoFluxo = f => ({ acao: 'nada', dias: 30, destino: '', ...(f?.fim || {}) });
 const acharFluxoOuPrimeiro = (b, id) => b.config.sequencias.find(s => s.id === id) || b.config.sequencias[0];
+function dataDoAnexo(id) { // o código do anexo começa com o momento em que ele foi guardado
+  const d = new Date(parseInt(String(id).slice(1, -5), 36));
+  return d.getFullYear() >= 2024 && d.getFullYear() < 2100 ? `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T${d.toTimeString().slice(0, 8)}` : '';
+}
 function migrar(b) { // dados de versões anteriores ganham os campos novos
   const fs = b.config.sequencias;
   b.config.conjuntos ??= [];
   b.config.notas_nicho ??= {};
   b.config.fichas_nicho ??= {};
+  for (const [k, texto] of Object.entries(b.config.notas_nicho)) { // a anotação única virou a primeira do histórico, sem data
+    if (texto) ((b.config.fichas_nicho[k] ??= {}).historico ??= []).unshift({ quando: '', texto, anexos: [] });
+    delete b.config.notas_nicho[k];
+  }
+  for (const f of Object.values(b.config.fichas_nicho)) if (f?.anexos) { for (const a of f.anexos) (f.historico ??= []).push({ quando: dataDoAnexo(a.id), texto: '', anexos: [a] }); delete f.anexos; }
   for (const f of fs) { f.fim ??= { acao: 'nada', dias: 30, destino: '' }; f.regras = (f.regras ?? []).filter(r => r.coluna !== 'valido'); }
   if (!b.config.fluxos_v) {
     if (!fs.some(f => f.id === 'followup')) {
@@ -2769,10 +2794,41 @@ function gravarFeitos(k, lista) {
   if (lista.length) x[k] = lista; else delete x[k];
   guardado.gravar('feitos', JSON.stringify(x));
 }
+const relogio = seg => `${Math.floor(seg / 60)}:${String(Math.floor(seg % 60)).padStart(2, '0')}`;
+const duracoes = new Map(); // segundos de cada áudio, medidos ao desenhar a onda
+const tocador = id => `<div class="tocador"><button type="button" class="tocar" data-a="tocar" data-v="${id}" aria-label="Ouvir o áudio">${tocando?.id === id ? IC.pausa : IC.play}</button><span class="onda" data-onda="${id}" aria-hidden="true">${barrasOnda(id)}</span><span class="duracao" data-duracao="${id}">${duracoes.has(id) ? relogio(duracoes.get(id)) : ''}</span></div>`;
+/* campo de escrever com clipe e microfone, o mesmo em todo o app. k diz para onde vai: "L0001-2" (mensagem), "com:L0001" (comentário) ou "nicho:Nome" */
+function compositor(k, dica, rotulo) {
+  const b = (classe, acao, ic, rot) => `<button type="button" class="ic ${classe}" data-a="${acao}" data-v="${esc(k)}" aria-label="${rot}" title="${rot}">${ic}</button>`;
+  if (gravandoAudio?.destino === k) return `<div class="compositor"><span class="gravando" role="status"><i></i>Gravando <span data-gravando>${relogio((Date.now() - gravandoAudio.inicio) / 1000)}</span></span>${b('', 'descartaraudio', IC.lixo, 'Descartar gravação')}${b('enviar', 'enviarbalao', IC.enviar, 'Guardar áudio')}</div>`;
+  return `<div class="compositor"><textarea id="tm-${esc(k)}" data-balao="${esc(k)}" rows="1" aria-label="${esc(rotulo)}" placeholder="${esc(dica)}">${esc(rascunhos['tm-' + k] || '')}</textarea>${b('', 'anexarmsg', IC.clipe, 'Anexar foto ou arquivo')}${b('mic', 'gravarmsg', IC.mic, 'Gravar áudio')}${b('enviar', 'enviarbalao', IC.enviar, 'Guardar')}</div>
+    <input type="file" id="aq-${esc(k)}" data-arqmsg="${esc(k)}" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv">`;
+}
+/* histórico: o mais novo em cima, separado por dia, com filtro por tipo */
+const TIPOS_HISTORIA = { textos: 'Textos', audios: 'Áudios', arquivos: 'Fotos e arquivos' }, filtroHistoria = {};
+let editarNota = null; // "destino|posição" da anotação em edição
+const ehAudio = a => a.tipo.startsWith('audio/');
+const temTipo = (x, tipo) => tipo === 'textos' ? !!x.texto : (x.anexos || []).some(a => ehAudio(a) === (tipo === 'audios'));
+function nomeDia(d) { return !d ? 'Sem data' : d === E.hoje ? 'Hoje' : d === N.somarDias(E.hoje, -1) ? 'Ontem' : diaLongo(d) + (d.slice(0, 4) === E.hoje.slice(0, 4) ? '' : ` de ${d.slice(0, 4)}`); }
+function historia(k, lista, vazia) {
+  if (!lista.length) return `<p class="suave pequeno">${vazia}</p>`;
+  const tipo = filtroHistoria[k] || '', xs = lista.map((x, i) => ({ ...x, i })).filter(x => !tipo || temTipo(x, tipo)).sort((a, b) => (b.quando || '').localeCompare(a.quando || '') || b.i - a.i), dias = new Map();
+  for (const x of xs) { const d = (x.quando || '').slice(0, 10); if (!dias.has(d)) dias.set(d, []); dias.get(d).push(x); }
+  const attr = x => `data-k="${esc(k)}" data-i="${x.i}"`, ic = (a, x, svg, rot, c = '') => `<button type="button" class="ic-com ${c}" data-a="${a}" ${attr(x)} aria-label="${rot}" title="${rot}">${svg}</button>`;
+  const item = x => { const editando = editarNota === `${k}|${x.i}`, som = (x.anexos || []).find(ehAudio);
+    return `<li><div class="com-topo"><time>${x.quando ? x.quando.slice(11, 16) : 'Anotação antiga'}${x.editado ? ' <span class="editado">(editado)</span>' : ''}</time>${editando ? '' : `<span class="com-acoes">${som ? `<button type="button" class="ic-com" data-a="baixaraudio" data-v="${som.id}" data-nome="${esc(som.nome)}" aria-label="Baixar áudio" title="Baixar áudio">${IC.baixar}</button>` : ''}${x.texto ? ic('editarnota', x, IC.lapis, 'Editar') : ''}${ic('apagarnota', x, IC.lixo, 'Apagar', 'apagar')}</span>`}</div>
+      ${editando ? `<form data-f="nota" ${attr(x)} class="pilha"><textarea id="edita-nota" name="texto" rows="3" aria-label="Editar anotação">${esc(x.texto)}</textarea><div class="linha"><button class="forte mini">Salvar</button><button type="button" class="mini" data-a="editarnota">Cancelar</button></div></form>` : x.texto ? `<p>${esc(x.texto)}</p>` : ''}${(x.anexos || []).map(htmlAnexo).join('')}</li>`; };
+  return `<div class="filtro-historia" role="group" aria-label="Mostrar">${[['', 'Tudo'], ...Object.entries(TIPOS_HISTORIA)].map(([v, rot]) => `<button type="button" data-a="filtrohistoria" data-k="${esc(k)}" data-v="${v}" aria-pressed="${tipo === v}">${rot}</button>`).join('')}</div>
+    ${xs.length ? `<div class="historia">${[...dias].map(([d, ns]) => `<h4>${esc(nomeDia(d))}</h4><ol>${ns.map(item).join('')}</ol>`).join('')}</div>` : `<p class="suave pequeno">Nada em ${TIPOS_HISTORIA[tipo].toLowerCase()} ainda.</p>`}`;
+}
+function mexerNota(k, i, op) { // op: { texto } ou { tirar: true }
+  if (k.startsWith('nicho:')) return agir('editar_nicho', { nicho: k.slice(6), anotacao: { i, ...op } });
+  return op.tirar ? agir('apagar_comentario', { lead: k.slice(4), i }) : agir('editar_comentario', { lead: k.slice(4), i, texto: op.texto });
+}
 function corpoParte(p) {
   if (p.texto) return `<div class="balao">${esc(p.texto)}</div>`;
   const a = p.anexo, tipo = N.tipoAnexo(a);
-  if (tipo === 'áudio') return `<div class="balao audio"><button type="button" class="tocar" data-a="tocar" data-v="${a.id}" aria-label="Ouvir o áudio">${tocando?.id === a.id ? IC.pausa : IC.play}</button><span class="onda" data-onda="${a.id}">${barrasOnda(a.id)}</span></div>`;
+  if (tipo === 'áudio') return `<div class="balao audio">${tocador(a.id)}</div>`;
   if (tipo === 'foto') return `<div class="balao foto"><img data-anexo="${a.id}" alt="${esc(a.nome)}"></div>`;
   return `<div class="balao">${IC.clipe}<span>${esc(a.nome)} <span class="suave pequeno">${tamanho(a.tamanho)}</span></span></div>`;
 }
@@ -2792,19 +2848,24 @@ function envioRapido(t) { // no dia: abre, clica na bolinha, cola, próxima
 }
 /* áudio: um tocador só, para continuar tocando quando a tela se redesenha */
 let tocando = null, editarParte = null;
-const picos = new Map(), rascunhos = {};
+const picos = new Map(), rascunhos = (() => { try { return JSON.parse(guardado.ler('rascunhos') || '{}'); } catch { return {}; } })(); // o que você começou a escrever e não enviou
+function rascunhar(id, v) { if (v.trim()) rascunhos[id] = v; else delete rascunhos[id]; guardado.gravar('rascunhos', Object.keys(rascunhos).length ? JSON.stringify(rascunhos) : ''); }
 const barrasOnda = id => (picos.get(id) || Array(36).fill(.2)).map(v => `<i style="height:${Math.round(4 + v * 20)}px"></i>`).join('');
 async function desenharOnda(id) { // forma real da gravação
   if (picos.has(id)) return;
   picos.set(id, null);
   try {
-    const blob = await lerAnexo(id), ctx = new OfflineAudioContext(1, 1, 44100), som = (await ctx.decodeAudioData(await blob.arrayBuffer())).getChannelData(0), passo = Math.floor(som.length / 36) || 1;
+    const blob = await lerAnexo(id), ctx = new OfflineAudioContext(1, 1, 44100), lido = await ctx.decodeAudioData(await blob.arrayBuffer()), som = lido.getChannelData(0), passo = Math.floor(som.length / 36) || 1;
     const v = Array.from({ length: 36 }, (_, i) => { let m = 0; for (let j = i * passo; j < (i + 1) * passo; j += 16) m = Math.max(m, Math.abs(som[j] || 0)); return m; }), max = Math.max(...v) || 1;
     picos.set(id, v.map(x => x / max));
+    duracoes.set(id, lido.duration);
+    if (tocando?.id !== id) $$(`[data-duracao="${id}"]`).forEach(e => { e.textContent = relogio(lido.duration); });
     $$(`[data-onda="${id}"]`).forEach(e => { e.innerHTML = barrasOnda(id); });
   } catch { /* fica a onda lisa */ }
 }
 function mostrarTocando(id, parte) {
+  const seg = tocando?.id === id ? tocando.som.currentTime : duracoes.get(id);
+  if (seg != null) $$(`[data-duracao="${id}"]`).forEach(e => { e.textContent = relogio(seg); });
   $$(`[data-onda="${id}"]`).forEach(e => [...e.children].forEach((b, i, t) => b.classList.toggle('ja', i / t.length < parte)));
   $$(`[data-a=tocar][data-v="${id}"]`).forEach(b => { const on = tocando?.id === id; if (b.dataset.on !== String(on)) { b.dataset.on = on; b.innerHTML = on ? IC.pausa : IC.play; } });
 }
@@ -2827,14 +2888,23 @@ async function somarPartes(k, partes) { // k = "L0001-2"
   gravarFeitos(k, []);
   return partes.length ? agir('partes', { lead: id, numero: +n, op: 'somar', partes }) : null;
 }
-async function anexarNaMensagem(k, arquivos) {
-  try { await somarPartes(k, (await guardarArquivos(arquivos)).map(anexo => ({ anexo }))); } catch (e) { avisar(e.message, true); }
+async function anexarEm(k, arquivos) { // cada arquivo vira um item
+  try {
+    const anexos = await guardarArquivos(arquivos);
+    if (!anexos.length) return;
+    if (k.startsWith('nicho:')) return void await agir('editar_nicho', { nicho: k.slice(6), anotar: anexos.map(a => ({ anexos: [a] })) });
+    if (!k.startsWith('com:')) return void await somarPartes(k, anexos.map(anexo => ({ anexo })));
+    for (const a of anexos) await pedir('comentar', { lead: k.slice(4), texto: '', anexos: [a] });
+    await carregar();
+  } catch (e) { avisar(e.message, true); }
 }
 async function enviarBalao(k) {
+  if (gravandoAudio?.destino === k) return gravandoAudio.stop(); // parar já guarda
   const id = 'tm-' + k, e = document.getElementById(id), texto = e?.value.trim();
   if (!texto) return;
-  e.value = ''; rascunhos[id] = ''; delete e.dataset.sujo;
-  if (!await somarPartes(k, N.dividir(texto))) { rascunhos[id] = texto; desenhar(); }
+  e.value = ''; rascunhar(id, ''); delete e.dataset.sujo;
+  const ok = k.startsWith('nicho:') ? await agir('editar_nicho', { nicho: k.slice(6), anotar: [{ texto }] }) : k.startsWith('com:') ? await agir('comentar', { lead: k.slice(4), texto }) : await somarPartes(k, N.dividir(texto));
+  if (!ok) { rascunhar(id, texto); desenhar(); }
   document.getElementById(id)?.focus();
 }
 function cartaoToque(t) {
@@ -2998,13 +3068,14 @@ const IC = {
   certo: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 17),
   cima: SVG('<path d="M6 15l6-6 6 6"/>', 14),
   baixo: SVG('<path d="M6 9l6 6 6-6"/>', 14),
+  arquivo: SVG('<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>'),
   estrela: SVG('<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/>', 21),
   play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
   nota: SVG('<path d="M5 4h14v11l-5 5H5zM14 20v-5h5M8.5 9h7M8.5 12.5h4"/>', 13),
   seta: SVG('<path d="M9 6l6 6-6 6"/>', 14),
 };
-let mudarContato = null, editarDados = null, editarComent = null, filtrosAbertos = false;
+let mudarContato = null, editarDados = null, filtrosAbertos = false;
 const PRIORIDADES = [['alta', 1, 'Prioridade 1'], ['media', 2, 'Prioridade 2'], ['baixa', 3, 'Prioridade 3'], ['normal', 4, 'Prioridade 4']];
 const seloPrio = p => p && p !== 'normal' ? `<span class="prio prio-${p}" title="Prioridade ${PESO[p] + 1}">${BANDEIRA}</span>` : '';
 const BANDEIRA = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5 21V4h1.5v1H19l-2.5 4.5L19 14H6.5v7z"/></svg>';
@@ -3247,16 +3318,12 @@ function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
 }
 function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`, ps = N.partesDe(t), enviada = t.status === 'enviado';
-  const pronta = !!(t.mensagem && t.data), gravando = gravandoAudio?.destino === k;
+  const pronta = !!(t.mensagem && t.data);
   const estado = enviada ? `<span class="etiqueta bom">Enviada em ${dia(t.enviado_em)} por ${esc(t.canal)}</span>` : pronta ? `<span class="etiqueta bom">Agendada para ${dia(t.data)}</span>` : `<span class="etiqueta ouro">${t.mensagem ? 'Falta a data' : 'Pendente'}</span>`;
   const canais = [...E.config.canais.map(c => [c, c]), ['__novo', '+ Novo canal…']];
   const lista = ps.length ? `<ol class="partes">${ps.map((p, i) => linhaParte(l.id, t, p, i, ps.length, enviada ? 'lida' : 'ficha')).join('')}</ol>` : '';
   return `<details class="msg-ficha dobra${enviada ? ' enviada' : pronta ? '' : ' pendente'}" id="msg-${k}"><summary><span class="tit-msg">Mensagem ${t.numero} <span class="suave pequeno">${ps.length ? quantos(ps.length) : 'Nenhum balão ainda'}</span></span><span class="linha">${estado}${enviada ? '' : seloToque(t)}</span></summary>
-    ${lista}${enviada ? '' : `<div class="compositor"><textarea id="tm-${k}" data-balao="${k}" rows="1" aria-label="Escrever balão da mensagem ${t.numero}" placeholder="${gravando ? 'Gravando áudio…' : ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…'}">${esc(rascunhos['tm-' + k] || '')}</textarea>
-      <button type="button" class="ic" data-a="anexarmsg" data-v="${k}" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">${IC.clipe}</button>
-      <button type="button" class="ic ${gravando ? 'gravando-audio' : ''}" data-a="gravarmsg" data-v="${k}" aria-label="${gravando ? 'Parar gravação' : 'Gravar áudio'}" title="${gravando ? 'Parar gravação' : 'Gravar áudio'}">${gravando ? IC.parar : IC.mic}</button>
-      <button type="button" class="ic enviar" data-a="enviarbalao" data-v="${k}" aria-label="Adicionar balão" title="Adicionar balão">${IC.enviar}</button></div>
-    <input type="file" id="aq-${k}" data-arqmsg="${k}" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx">
+    ${lista}${enviada ? '' : `${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
     <div class="campos">
       <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
       <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
@@ -3285,12 +3352,12 @@ function textoEvento(e) {
   }
 }
 const fichaCheia = () => guardado.ler('ficha') === 'cheia';
-let pendentesAnexo = [], gravandoAudio = null; // anexos escolhidos e ainda não salvos; gravação em andamento
+let gravandoAudio = null; // gravação em andamento
 const tamanho = n => n > 1048576 ? num(n / 1048576) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 function htmlAnexo(a) {
   if (a.tipo.startsWith('image/')) return `<a class="anexo-foto" data-anexo="${a.id}" data-nome="${esc(a.nome)}" href="#" target="_blank" rel="noreferrer"><img data-anexo="${a.id}" alt="${esc(a.nome)}"></a>`;
-  if (a.tipo.startsWith('audio/')) return `<audio class="anexo-audio" controls data-anexo="${a.id}"></audio>`;
-  return `<a class="anexo-arquivo" data-anexo="${a.id}" data-nome="${esc(a.nome)}" href="#" download="${esc(a.nome)}">${esc(a.nome)} <span class="suave">${tamanho(a.tamanho)}</span></a>`;
+  if (a.tipo.startsWith('audio/')) return tocador(a.id);
+  return `<a class="anexo-arquivo" data-anexo="${a.id}" data-nome="${esc(a.nome)}" href="#" download="${esc(a.nome)}">${IC.arquivo}<span>${esc(a.nome)} <span class="suave pequeno">${tamanho(a.tamanho)}</span></span></a>`;
 }
 const urlsAnexo = new Map();
 async function hidratarAnexos() { // liga cada foto, áudio e arquivo ao que está guardado no navegador
@@ -3303,8 +3370,8 @@ async function hidratarAnexos() { // liga cada foto, áudio e arquivo ao que est
     if (e.tagName === 'A') e.href = u; else if (!e.src) e.src = u;
   }
 }
-async function gravarAudio(destino = null) {
-  if (gravandoAudio) { gravandoAudio.stop(); return; }
+async function gravarAudio(destino) {
+  if (gravandoAudio) gravandoAudio.stop(); // a anterior é guardada onde começou
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return avisar('Este navegador não grava áudio. Use o Chrome.', true);
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
@@ -3315,15 +3382,16 @@ async function gravarAudio(destino = null) {
   rec.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
   rec.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
-    gravandoAudio = null;
+    if (gravandoAudio === rec) { gravandoAudio = null; clearInterval(rec.relogio); }
+    if (rec.descartar) return desenhar();
     const tipo = (rec.mimeType || 'audio/webm').split(';')[0], blob = new Blob(partes, { type: tipo });
     const audio = { nome: `audio-${N.hoje()}-${new Date().toTimeString().slice(0, 8).replace(/:/g, '-')}.${{ 'audio/mp4': 'm4a', 'audio/ogg': 'ogg' }[tipo] || 'webm'}`, blob };
-    if (blob.size && destino?.startsWith('nicho:')) return void anexarNoNicho(destino.slice(6), [audio]);
-    if (blob.size && destino) return void anexarNaMensagem(destino, [audio]);
-    if (blob.size && !rec.fechou) pendentesAnexo.push(audio);
+    if (blob.size) anexarEm(destino, [audio]);
     desenhar();
   };
   rec.start();
+  rec.inicio = Date.now();
+  rec.relogio = setInterval(() => $$('[data-gravando]').forEach(e => { e.textContent = relogio((Date.now() - rec.inicio) / 1000); }), 500);
   gravandoAudio = rec;
   desenhar();
 }
@@ -3332,8 +3400,8 @@ const hora = q => `${dia(q.slice(0, 10))} às ${q.slice(11, 16)}`;
 function ficha(l) {
   const links = botoesContato(l, 'botao redondo');
   const msgs = [...l.toques].sort((x, y) => (x.status === 'enviado') - (y.status === 'enviado') || x.numero - y.numero);
-  const pend = l.toques.filter(t => t.status === 'pendente'), coms = (l.comentarios || []).map((c, i) => ({ ...c, i })).reverse();
-  const cheia = fichaCheia(), gravaComentario = gravandoAudio && !gravandoAudio.destino;
+  const pend = l.toques.filter(t => t.status === 'pendente'), coms = l.comentarios || [];
+  const cheia = fichaCheia();
   const sit = l.valido === true ? ['ok', 'WhatsApp funciona'] : l.valido === false ? ['ruim', 'WhatsApp não funciona'] : null;
   const escolher = !sit || mudarContato === l.id;
   if (editarDados && editarDados !== l.id) editarDados = null;
@@ -3373,17 +3441,8 @@ function ficha(l) {
     <span class="suave pequeno">${l.prioridade === 'normal' ? 'Sem prioridade' : PRIORIDADES.find(p => p[0] === l.prioridade)?.[2]}. Um clique já salva.</span>
   </div></section>
   <section><details id="comentarios" class="dobra"><summary>Comentários${coms.length ? ` (${coms.length})` : ''}</summary><div class="pilha">
-    <form data-f="comentario" data-lead="${l.id}" class="pilha">
-      ${pendentesAnexo.length ? `<ul class="anexos-novos">${pendentesAnexo.map((a, i) => `<li>${esc(a.nome)} <span class="suave">${tamanho(a.blob.size)}</span><button type="button" class="texto" data-a="tiraranexo" data-v="${i}">Tirar</button></li>`).join('')}</ul>` : ''}
-      <div class="compositor"><textarea id="novo-comentario" name="texto" rows="1" aria-label="Novo comentário" placeholder="${gravaComentario ? 'Gravando áudio…' : 'Escreva um comentário…'}"></textarea>
-        <button type="button" class="ic" data-a="anexar" aria-label="Anexar foto ou arquivo" title="Anexar foto ou arquivo">${IC.clipe}</button>
-        <button type="button" class="ic ${gravaComentario ? 'gravando-audio' : ''}" data-a="gravaraudio" aria-label="${gravaComentario ? 'Parar gravação' : 'Gravar áudio'}" title="${gravaComentario ? 'Parar gravação' : 'Gravar áudio'}">${gravaComentario ? IC.parar : IC.mic}</button>
-        <button class="ic enviar" aria-label="Salvar comentário" title="Salvar comentário">${IC.enviar}</button></div>
-      <input type="file" id="arquivo-anexo" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv"></form>
-    ${coms.length ? `<ul class="linha-tempo">${coms.map(c => `<li><div class="com-topo"><time>${hora(c.quando)}${c.editado ? ' <span class="editado">(editado)</span>' : ''}</time>
-      ${editarComent === `${l.id}:${c.i}` ? '' : `<span class="com-acoes"><button class="ic-com" data-a="editarcom" data-lead="${l.id}" data-v="${c.i}" aria-label="Editar comentário" title="Editar">${IC.lapis}</button><button class="ic-com apagar" data-a="apagarcom" data-lead="${l.id}" data-v="${c.i}" aria-label="Excluir comentário" title="Excluir">${IC.lixo}</button></span>`}</div>
-      ${editarComent === `${l.id}:${c.i}` ? `<form data-f="editarcom" data-lead="${l.id}" data-i="${c.i}" class="pilha"><textarea id="edita-com" name="texto" rows="3">${esc(c.texto)}</textarea><div class="linha"><button class="forte mini">Salvar</button><button type="button" class="mini" data-a="editarcom" data-v="">Cancelar</button></div></form>`
-        : c.texto ? `<p>${esc(c.texto)}</p>` : ''}${(c.anexos || []).map(htmlAnexo).join('')}</li>`).join('')}</ul>` : '<p class="suave pequeno">Nenhum comentário ainda.</p>'}
+    ${compositor('com:' + l.id, 'Escreva um comentário…', 'Novo comentário')}
+    ${historia('com:' + l.id, coms, 'Nenhum comentário ainda.')}
   </div></details></section>
   <section><details id="historico" class="dobra"><summary>Histórico</summary>
     <ul class="historico">${[...l.historico].reverse().map(e => `<li><time>${dia(e.data)}</time><span>${esc(textoEvento(e))}${e.nota && e.tipo !== 'agenda' ? `<br><span class="suave">${esc(e.nota)}</span>` : ''}</span></li>`).join('')}</ul>
@@ -3619,7 +3678,7 @@ function linhaNicho(n) {
   const m = N.fichaNicho(E.config, n).marcas, feitas = Object.keys(m).length, q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, atual = n === nichoAberto;
   const jornada = N.nomeJornada(N.fichaNicho(E.config, n)), nome = k => k === 'jornada' ? jornada : m[k] && N.MARCAS_NICHO[k].ops[m[k]][1], leads = q === 1 ? '1 lead' : `${q} leads`;
   const resumo = ['jornada', 'resultado', 'trabalho', 'cobrar'].map(nome).filter(Boolean).join(' · ') || (feitas ? `${feitas} de ${CHAVES_MARCAS.length} marcações` : 'Falta avaliar');
-  return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem contexto escrito" ${N.notaNicho(E.config, n) ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc(`${nome('jornada') || (feitas ? 'Jornada não marcada' : 'Falta avaliar')} · ${leads}`)}</span></span></span>
+  return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem anotações no contexto" ${N.fichaNicho(E.config, n).historico.length ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc(`${nome('jornada') || (feitas ? 'Jornada não marcada' : 'Falta avaliar')} · ${leads}`)}</span></span></span>
     <span class="extra"><span>${esc(resumo)}</span><span>${leads}</span></span>${IC.seta}</button></div>`;
 }
 function telaMercado() {
@@ -3642,7 +3701,6 @@ function telaMercado() {
 const opcaoChip = (nome, valor, rotulo, marcado) => `<label class="chip opcao"><input type="checkbox" name="${nome}" value="${esc(valor)}" ${marcado ? 'checked' : ''}>${esc(rotulo)}</label>`;
 function htmlNicho(nicho) {
   const f = N.fichaNicho(E.config, nicho), { cruzamentos, linhas } = N.lerNicho(E.config, nicho), total = CHAVES_MARCAS.length, feitas = Object.keys(f.marcas).length;
-  const gravando = !!gravandoAudio && gravandoAudio.destino === 'nicho:' + nicho, nota = N.notaNicho(E.config, nicho);
   const campo = (p, c, rot, dica, linhas = 0) => { const attr = `id="np-${p.id}-${c}" data-nt="${p.id}" data-campo="${c}" placeholder="${esc(dica)}"`; return `<label>${rot}${linhas ? `<textarea ${attr} rows="${linhas}">${esc(p[c])}</textarea>` : `<input ${attr} autocomplete="off" value="${esc(p[c])}">`}</label>`; };
   const cj = E.config.conjuntos, dentro = cj.filter(c => N.noConjunto(c, nicho)).length;
   return `<div class="pilha ficha-nicho"><header>${botaoFav(nicho, 'nd-fav')}<h2>${esc(nicho)}</h2>${nichoEm === 'mercado' ? '<button type="button" data-a="fecharnicho">Voltar à lista</button>' : `<button type="button" class="ic-ficha fechar-x" data-a="cancelar" aria-label="Fechar" title="Fechar">${IC.x}</button>`}</header>
@@ -3658,11 +3716,9 @@ function htmlNicho(nicho) {
         ${campo(p, 'persona', 'Persona', 'Idade, renda, medos, objeções, o que pesquisa, quem decide junto…', 5)}
         <div class="linha" style="justify-content:flex-end"><button type="button" class="texto perigo" data-a="tirarpublico" data-p="${p.id}">Apagar público</button></div></div></details>`).join('')}
       <button type="button" id="nd-somar" data-a="somarpublico">+ Adicionar público</button></div></details>
-    <details class="dobra" id="nd-contexto"><summary>Contexto${f.anexos.length ? ` <span class="suave pequeno">${f.anexos.length} ${f.anexos.length === 1 ? 'anexo' : 'anexos'}</span>` : ''}</summary><div class="pilha">
-      <textarea id="ni-nota" data-nt="nota" rows="5" aria-label="Contexto do nicho" placeholder="Curiosidades, dores, meses fortes e fracos, o que você quiser…">${esc(nota)}</textarea>
-      <div class="linha"><button type="button" class="mini" data-a="anexarnicho">${IC.clipe} Anexar</button><button type="button" class="mini ${gravando ? 'gravando-audio' : ''}" data-a="gravarnicho">${gravando ? IC.parar + ' Parar gravação' : IC.mic + ' Gravar áudio'}</button></div>
-      <input type="file" id="arquivo-nicho" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv">
-      ${f.anexos.length ? `<ul class="anexos-nicho">${f.anexos.map(a => `<li>${htmlAnexo(a)}<button type="button" class="ic-com apagar" data-a="tiraranexonicho" data-v="${a.id}" aria-label="Apagar ${esc(a.nome)}" title="Apagar">${IC.lixo}</button></li>`).join('')}</ul>` : ''}</div></details>
+    <details class="dobra" id="nd-contexto"><summary>Contexto${f.historico.length ? ` <span class="suave pequeno">${f.historico.length}</span>` : ''}</summary><div class="pilha">
+      ${compositor('nicho:' + nicho, 'Anote algo sobre este nicho…', 'Escrever no contexto do nicho')}
+      ${historia('nicho:' + nicho, f.historico, 'Nenhuma anotação ainda. Vale texto, áudio, foto ou arquivo.')}</div></details>
     <details class="dobra" id="nd-conjuntos"><summary>Conjuntos${dentro ? ` <span class="suave pequeno">${dentro}</span>` : ''}</summary><div class="pilha">
       ${cj.length ? `<div class="chips">${cj.map(c => `<label class="chip opcao"><input type="checkbox" id="nc-${esc(c.id)}" data-nconj="${esc(c.id)}" ${N.noConjunto(c, nicho) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('')}</div>` : ''}
       <form data-f="conjnicho" class="linha" style="align-items:end"><label style="flex:1 1 200px">Criar um conjunto e já colocar aqui<input id="ni-novo" autocomplete="off" placeholder="Ex.: Transporte"></label><button>Criar</button></form></div></details>
@@ -3673,7 +3729,7 @@ function encherNicho() {
   const d = caixaNicho(), f = N.fichaNicho(E.config, nichoAberto);
   d.innerHTML = htmlNicho(nichoAberto);
   if (!Object.keys(f.marcas).length) $('#nd-marcas', d).open = true;
-  if (f.anexos.length || N.notaNicho(E.config, nichoAberto)) $('#nd-contexto', d).open = true;
+  if (f.historico.length) $('#nd-contexto', d).open = true;
   d.scrollTop = 0;
   hidratarAnexos();
 }
@@ -3681,7 +3737,10 @@ function largarNicho() { // antes de fechar ou trocar: guarda o que estava sendo
   if (!nichoAberto) return Promise.resolve();
   const nicho = nichoAberto;
   if (gravandoAudio?.destino === 'nicho:' + nicho) gravandoAudio.stop();
-  const salvo = Promise.all([salvarTextosNicho(nicho), largarTempo()]);
+  if (tocando) { tocando.som.pause(); tocando = null; }
+  const f = $('form[data-f=nota]', caixaNicho() || document), nota = f && f.elements.texto.value !== f.elements.texto.defaultValue && f.elements.texto.value.trim(); // edição que não foi salva
+  editarNota = null;
+  const salvo = Promise.all([salvarTextosNicho(nicho), largarTempo(), nota ? pedir('editar_nicho', { nicho, anotacao: { i: f.dataset.i, texto: nota } }).then(async () => { E = await pedir('estado'); }).catch(() => {}) : null]);
   nichoAberto = null;
   return salvo;
 }
@@ -3725,13 +3784,9 @@ async function salvarTextosNicho(nicho) { // salva sem redesenhar, para não per
     E = await pedir('estado');
     for (const { e, alvo, campo, valor } of campos) {
       if (e.value === valor) delete e.dataset.sujo;
-      if (alvo === 'nota') { const l = $$('.linha-nicho').find(x => x.dataset.nicho === nicho); if (l) $('.tem-nota', l).hidden = !valor.trim(); }
       if (campo === 'nome') { const r = $(`[data-nomepub="${alvo}"]`); if (r) r.textContent = valor.trim() || 'Novo público'; }
     }
   } catch (err) { avisar(err.message, true); }
-}
-async function anexarNoNicho(nicho, arquivos) {
-  try { const anexos = await guardarArquivos(arquivos); if (anexos.length) await agir('editar_nicho', { nicho, anexos }); } catch (e) { avisar(e.message, true); }
 }
 function abrirConjunto(id) {
   const c = E.config.conjuntos.find(x => x.id === id) || { nome: '', nichos: [] };
@@ -3952,7 +4007,7 @@ function textoParaBlob(u) {
 async function backupCompleto() { // dados + fotos, arquivos e áudios dos comentários, das mensagens e dos nichos
   const dados = await pedir('exportar'), anexos = {};
   for (const l of dados.dados.leads) for (const a of [...(l.comentarios || []).flatMap(c => c.anexos || []), ...l.toques.flatMap(t => (t.partes || []).filter(p => p.anexo).map(p => p.anexo))]) await por(a);
-  for (const n of Object.keys(dados.config.fichas_nicho || {})) for (const a of N.fichaNicho(dados.config, n).anexos) await por(a);
+  for (const n of Object.keys(dados.config.fichas_nicho || {})) for (const a of N.fichaNicho(dados.config, n).historico.flatMap(x => x.anexos)) await por(a);
   async function por(a) {
     const blob = await lerAnexo(a.id);
     if (blob) anexos[a.id] = await blobParaTexto(blob);
@@ -4120,9 +4175,6 @@ const ACOES = {
   limparsel: () => { sel.clear(); desenhar(); },
   arquivarsel: async (d, b) => { if (confirmarDuasVezes(b, `Arquivar ${sel.size}? Clique de novo`)) { const ids = [...sel]; sel.clear(); await agir('arquivar_varios', { leads: ids }); } },
   exportar: d => exportarLeads(d.v),
-  anexar: () => $('#arquivo-anexo').click(),
-  tiraranexo: d => { pendentesAnexo.splice(+d.v, 1); desenhar(); },
-  gravaraudio: () => gravarAudio(),
   moverpara: d => mover(d.lead, d.v),
   transferir: d => agir('mover_fluxo', { lead: d.lead, destino: d.v }),
   transferirtodos: d => agir('mover_fluxo', { leads: d.ids.split(','), destino: d.v }),
@@ -4138,7 +4190,10 @@ const ACOES = {
   modoficha: () => { guardado.gravar('ficha', fichaCheia() ? '' : 'cheia'); desenhar(); },
   prioridade: d => agir('editar_lead', { lead: d.lead, campos: { prioridade: d.v } }),
   enviarbalao: d => enviarBalao(d.v),
-  anexarmsg: d => $('#aq-' + d.v).click(),
+  anexarmsg: d => document.getElementById('aq-' + d.v).click(),
+  descartaraudio: () => { if (gravandoAudio) { gravandoAudio.descartar = true; gravandoAudio.stop(); } },
+  baixaraudio: async d => { const u = await urlAnexo(d.v); if (!u) return avisar('Este áudio não está neste navegador.', true); const a = Object.assign(document.createElement('a'), { href: u, download: d.nome }); document.body.append(a); a.click(); a.remove(); },
+  filtrohistoria: d => { filtroHistoria[d.k] = d.v; editarNota = null; desenhar(); },
   gravarmsg: d => gravarAudio(d.v),
   editarparte: d => { editarParte = d.v || null; desenhar(); $('form[data-f=parte] textarea')?.focus(); },
   tirarparte: (d, b) => {
@@ -4176,7 +4231,7 @@ const ACOES = {
     if (!u) return avisar('Este áudio não está neste navegador.', true);
     const som = new Audio(u), fim = () => { if (tocando?.som === som) { tocando = null; mostrarTocando(d.v, 0); } };
     tocando = { id: d.v, som };
-    som.ontimeupdate = () => { if (tocando?.som === som) mostrarTocando(d.v, Number.isFinite(som.duration) ? som.currentTime / som.duration : 0); };
+    som.ontimeupdate = () => { const total = duracoes.get(d.v) || som.duration; if (tocando?.som === som) mostrarTocando(d.v, Number.isFinite(total) ? som.currentTime / total : 0); };
     som.onended = fim;
     som.play().catch(() => { fim(); avisar('Não consegui tocar este áudio.', true); });
     mostrarTocando(d.v, 0);
@@ -4205,10 +4260,10 @@ const ACOES = {
   valido: d => { mudarContato = null; agir('marcar_valido', { lead: d.lead, valor: d.v === 'true' }); },
   mudarcontato: d => { mudarContato = d.v || null; desenhar(); },
   editardados: d => { editarDados = d.v || null; desenhar(); },
-  editarcom: d => { editarComent = d.v ? `${d.lead}:${d.v}` : null; desenhar(); setTimeout(() => $('#edita-com')?.focus(), 30); },
-  apagarcom: async (d, b) => {
-    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para excluir'; avisar('Clique de novo na lixeira para excluir o comentário.'); return; }
-    editarComent = null; await agir('apagar_comentario', { lead: d.lead, i: d.v });
+  editarnota: d => { editarNota = d.k ? `${d.k}|${d.i}` : null; desenhar(); $('#edita-nota')?.focus(); },
+  apagarnota: async (d, b) => {
+    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para apagar'; return avisar('Clique de novo na lixeira para apagar.'); }
+    editarNota = null; await mexerNota(d.k, d.i, { tirar: true });
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
   limparfiltros: () => { CHAVES_FILTRO.forEach(k => { filtro[k] = ''; }); fJornada.leads = jornadaLimpa(); desenhar(); },
@@ -4270,12 +4325,6 @@ const ACOES = {
     $(`#np-${p.id}-nome`).focus();
   },
   tirarpublico: (d, b) => { if (confirmarDuasVezes(b, 'Apagar este público? Clique de novo')) mexerNicho({ publico: { id: d.p, tirar: true } }); },
-  anexarnicho: () => $('#arquivo-nicho').click(),
-  gravarnicho: () => gravarAudio('nicho:' + nichoAberto),
-  tiraranexonicho: (d, b) => {
-    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para apagar'; return avisar('Clique de novo na lixeira para apagar o anexo.'); }
-    mexerNicho({ tirarAnexo: d.v });
-  },
   filtronicho: d => { fNicho[d.k] = fNicho[d.k] === d.v ? '' : d.v; desenhar(); },
   maisfiltronicho: () => { fNichoAberto = !fNichoAberto; desenhar(); },
   limparfiltronicho: () => { Object.keys(fNicho).forEach(k => { fNicho[k] = ''; }); fJornada.mercado = jornadaLimpa(); desenhar(); },
@@ -4358,22 +4407,7 @@ const FORMS = {
     const d = f.dataset;
     if (await agir('partes', { lead: d.lead, numero: +d.n, op: f.elements.texto.value.trim() ? 'editar' : 'tirar', i: d.i, texto: f.elements.texto.value }, f)) { gravarFeitos(`${d.lead}-${d.n}`, []); editarParte = null; desenhar(); }
   },
-  editarcom: async f => {
-    if (await agir('editar_comentario', { lead: f.dataset.lead, i: f.dataset.i, texto: f.elements.texto.value }, f)) { editarComent = null; desenhar(); }
-  },
-  comentario: async f => {
-    if (gravandoAudio) return avisar('Pare a gravação antes de salvar.', true);
-    const anexos = [];
-    try {
-      for (const a of pendentesAnexo) {
-        const id = 'A' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        await guardarAnexo(id, a.blob);
-        anexos.push({ id, nome: a.nome, tipo: a.blob.type || '', tamanho: a.blob.size });
-      }
-    } catch (e) { return avisar(e.message, true); }
-    const r = await agir('comentar', { lead: f.dataset.lead, texto: f.elements.texto.value, anexos }, f);
-    if (r) { pendentesAnexo = []; desenhar(); }
-  },
+  nota: async f => { if (await mexerNota(f.dataset.k, f.dataset.i, { texto: f.elements.texto.value })) { editarNota = null; desenhar(); } },
   canal: async f => {
     const nome = f.elements.nome.value.trim(), campo = f.dataset.campo;
     $('#reuniao').close();
@@ -4427,7 +4461,7 @@ document.addEventListener('input', e => {
   if (x.dataset.fjn) { delete x.dataset.sujo; fJornada[x.dataset.fjn].n = x.value.replace(/\D/g, ''); return filtrarJornada(x.dataset.fjn); }
   if (x.dataset.fju) { delete x.dataset.sujo; fJornada[x.dataset.fju].u = x.value; return filtrarJornada(x.dataset.fju); }
   if (x.closest('[data-tempo]') && nichoAberto) return anotarTempo(x.closest('[data-tempo]'), x.tagName === 'SELECT');
-  if (x.dataset.balao) { rascunhos[x.id] = x.value; delete x.dataset.sujo; }
+  if (x.dataset.balao) { rascunhar(x.id, x.value); delete x.dataset.sujo; }
   if (x.dataset.filtro) { filtro[x.dataset.filtro] = x.value; delete x.dataset.sujo; $('#linhas').innerHTML = conteudoLeads(); if (x.tagName === 'SELECT') atualizarFiltros(); else if (x.id === 'f-nota' || x.id === 'f-aval') { x.closest('.nota-f')?.classList.toggle('on', !!x.value); $$(`[data-k=${x.dataset.filtro}]`).forEach(b => b.setAttribute('aria-pressed', 'false')); } }
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
@@ -4443,7 +4477,7 @@ document.addEventListener('keydown', e => { // Enter vira balão; Shift+Enter pu
 });
 document.addEventListener('paste', e => { // colar um print direto na mensagem
   const k = e.target.dataset?.balao, fs = [...(e.clipboardData?.files || [])];
-  if (k && fs.length) { e.preventDefault(); anexarNaMensagem(k, fs.map((f, i) => ({ nome: f.name && f.name !== 'image.png' ? f.name : `imagem-${N.hoje()}-${Date.now() % 1e5 + i}.png`, blob: f }))); }
+  if (k && fs.length) { e.preventDefault(); anexarEm(k, fs.map((f, i) => ({ nome: f.name && f.name !== 'image.png' ? f.name : `imagem-${N.hoje()}-${Date.now() % 1e5 + i}.png`, blob: f }))); }
 });
 document.addEventListener('change', async e => {
   const x = e.target, campo = x.dataset.toque;
@@ -4473,13 +4507,7 @@ document.addEventListener('change', async e => {
   }
   if (x.dataset.nt) { if (nichoAberto) salvarTextosNicho(nichoAberto); return; } // se a ficha já fechou, o fechamento salva
   if (x.dataset.nconj) { delete x.dataset.sujo; return void mexerNicho({ conjunto: { id: x.dataset.nconj, dentro: x.checked } }); }
-  if (x.id === 'arquivo-nicho') { const fs = [...x.files].map(f => ({ nome: f.name, blob: f })); x.value = ''; return void anexarNoNicho(nichoAberto, fs); }
-  if (x.id === 'arquivo-anexo') {
-    for (const f of x.files) { if (f.size > 25 * 1048576) avisar(`${f.name} passa de 25 MB e não foi anexado.`, true); else pendentesAnexo.push({ nome: f.name, blob: f }); }
-    x.value = '';
-    return desenhar();
-  }
-  if (x.dataset.arqmsg) { const fs = [...x.files].map(f => ({ nome: f.name, blob: f })); x.value = ''; return anexarNaMensagem(x.dataset.arqmsg, fs); }
+  if (x.dataset.arqmsg) { const fs = [...x.files].map(f => ({ nome: f.name, blob: f })); x.value = ''; return anexarEm(x.dataset.arqmsg, fs); }
   if (x.id === 'im-arquivo') { if (x.files.length) receberLeads(await Promise.all([...x.files].map(f => f.text()))); x.value = ''; return; }
   if (x.id === 'imp-fluxo') { const f = x.files[0]; x.value = ''; if (f) await agir('importar_fluxo', { texto: await f.text() }); return; }
   if (x.id === 'dr-arquivo') { const f = x.files[0]; x.value = ''; if (f) { irPara('ajustes'); await lerParaRestaurar(await f.text(), 'arquivo ' + f.name); $('#restaurar-painel')?.scrollIntoView({ block: 'center' }); } return; }
@@ -4515,8 +4543,8 @@ document.addEventListener('change', async e => {
 });
 $('#ficha').addEventListener('close', () => {
   fichaId = null;
-  if (gravandoAudio) { gravandoAudio.fechou = true; gravandoAudio.stop(); }
-  pendentesAnexo = []; editarParte = null;
+  if (gravandoAudio) gravandoAudio.stop();
+  editarParte = null; editarNota = null;
   if (tocando) { tocando.som.pause(); tocando = null; }
   document.body.append($('#avisos'));
   $('#ficha').innerHTML = '';
@@ -4535,7 +4563,6 @@ $('#reuniao').addEventListener('close', async () => { // fechou a janela da fich
 const foraDe = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 function perderia(d) {
   if (d.id === 'reuniao' && nichoAberto && nichoEm === 'janela') return !!$('#ni-novo')?.value.trim(); // o resto da ficha do nicho salva sozinho
-  if (d.id === 'ficha' && (pendentesAnexo.length || (gravandoAudio && !gravandoAudio.destino))) return true;
   return $$('form:not([data-f=apagar]) :is(input, textarea, select), #cl-resposta', d).some(x => x.type === 'file' ? false : ['checkbox', 'radio'].includes(x.type) ? x.checked !== x.defaultChecked
     : x.tagName === 'SELECT' ? x.value !== (([...x.options].find(o => o.defaultSelected) || x.options[0])?.value ?? '') : x.value !== x.defaultValue) || !!$('.multi[data-sujo]', d);
 }
