@@ -144,6 +144,18 @@ dialog[open] ~ #atalho-dados { display: none; }
 #avisos { position: fixed; right: 20px; bottom: 86px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
 #avisos div { background: var(--texto); color: #fff; border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(20, 32, 27, .2); }
 #avisos .erro { background: var(--ruim); }
+#avisos .desfazer, [data-tema=escuro] #avisos .desfazer { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px 9px 18px; border: 0; }
+.desfazer svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.desfazer rect { x: 1.5px; y: 1.5px; width: calc(100% - 3px); height: calc(100% - 3px); rx: 13px; fill: none; stroke-width: 3; stroke: rgba(255, 255, 255, .14); }
+.desfazer .anda { stroke: #6fd3a8; stroke-dasharray: 1; }
+[data-tema=escuro] .desfazer .anda { stroke: #e2c587; }
+.desfazer button, [data-tema=escuro] .desfazer button { position: relative; flex: none; border: 0; border-radius: 10px; padding: 7px 14px; font-weight: 700; background: rgba(255, 255, 255, .14); color: #fff; }
+.desfazer button:hover { background: rgba(255, 255, 255, .26); color: #fff; }
+.lixeira { list-style: none; margin: 0; padding: 0; max-height: 380px; overflow-y: auto; }
+.lixeira li { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid var(--linha); }
+.lixeira li:first-child { border-top: 0; }
+.lixeira li > div { flex: 1; min-width: 0; }
+.lixeira p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .passo { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
 
 @media (max-width: 620px) {
@@ -437,7 +449,7 @@ select.sel-oculto { position: absolute !important; opacity: 0 !important; pointe
 @media (hover: none) { .com-acoes { opacity: 1; } }
 .ic-com { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; display: grid; place-items: center; background: none; color: var(--suave); }
 .ic-com:hover { background: var(--painel2); color: var(--texto); }
-.ic-com.apagar:hover, .ic-com.certeza { background: #fbe4df; color: #b3321a; }
+.ic-com.apagar:hover { background: #fbe4df; color: #b3321a; }
 /* lista de leads mais compacta */
 #linhas table { font-size: 13.5px; }
 #linhas th { font-size: 12px; padding: 8px; }
@@ -1969,7 +1981,8 @@ function dataDoAnexo(id) { // o código do anexo começa com o momento em que el
   const d = new Date(parseInt(String(id).slice(1, -5), 36));
   return d.getFullYear() >= 2024 && d.getFullYear() < 2100 ? `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T${d.toTimeString().slice(0, 8)}` : '';
 }
-function migrar(b) { // dados de versões anteriores ganham os campos novos
+function migrar(b) {
+  b.lixeira ??= []; // dados de versões anteriores ganham os campos novos
   const fs = b.config.sequencias;
   b.config.conjuntos ??= [];
   b.config.notas_nicho ??= {};
@@ -2236,12 +2249,97 @@ function lerBackup(texto) {
   return { config: x.config, biblioteca: x.biblioteca, dados: { versao: 1, proximo_id: Math.max(maior + 1, Number(x.dados.proximo_id) || 1), leads } };
 }
 
+/* ---------- desfazer e lixeira: guardam só o que a ação mudou, para voltar sem mexer no que você fez depois ---------- */
+const DIAS_LIXEIRA = 7;
+const partesBase = b => copia({ config: b.config, biblioteca: b.biblioteca, dados: b.dados });
+const ehObjeto = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const comId = (...xs) => xs.some(x => x.length) && xs.every(x => x.every(i => ehObjeto(i) && 'id' in i));
+function recortar(a, d) { // [antes, depois] só com o que ficou diferente
+  if (ehObjeto(a) && ehObjeto(d)) {
+    const ra = {}, rd = {};
+    for (const k of new Set([...Object.keys(a), ...Object.keys(d)])) {
+      if (k in a && k in d) { if (k === 'id') { ra.id = a.id; rd.id = d.id; } else if (!igual(a[k], d[k])) [ra[k], rd[k]] = recortar(a[k], d[k]); }
+      else if (k in a) ra[k] = a[k]; else rd[k] = d[k];
+    }
+    return [ra, rd];
+  }
+  if (Array.isArray(a) && Array.isArray(d) && comId(a, d)) {
+    const ids = a.length <= 60, ra = [], rd = []; // em lista curta, guarda os vizinhos para voltar no mesmo lugar
+    for (const x of a) {
+      const y = d.find(i => i.id === x.id);
+      if (!y) ra.push(x);
+      else if (!igual(x, y)) { const [p, q] = recortar(x, y); ra.push(p); rd.push(q); }
+      else if (ids) { ra.push({ id: x.id }); rd.push({ id: x.id }); }
+    }
+    for (const y of d) if (!a.some(i => i.id === y.id)) rd.push(y);
+    return [ra, rd];
+  }
+  return [a, d];
+}
+function porDepoisDoVizinho(n, a, i, mesmo) { // recoloca a[i] logo depois do item que vinha antes dele
+  for (let j = i - 1; j >= 0; j--) { const p = n.findIndex(x => mesmo(x, a[j])); if (p >= 0) return void n.splice(p + 1, 0, a[i]); }
+  if (i === 0 && a.length > 1) n.unshift(a[i]); else n.push(a[i]);
+}
+function voltar(n, a, d) { // n = como está agora; troca o que a ação mudou pelo que era antes
+  if (igual(a, d)) return n;
+  if (ehObjeto(n) && ehObjeto(a) && ehObjeto(d)) {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(d)])) {
+      if (!(k in a)) { if (k in n && igual(n[k], d[k])) delete n[k]; }
+      else if (!(k in d)) { if (!(k in n)) n[k] = a[k]; }
+      else if (k in n) n[k] = voltar(n[k], a[k], d[k]);
+    }
+    return n;
+  }
+  if (Array.isArray(n) && Array.isArray(a) && Array.isArray(d)) {
+    if (comId(a, d)) {
+      const mesmo = (x, y) => x.id === y.id;
+      a.forEach((x, i) => {
+        const y = d.find(z => mesmo(z, x)), p = n.findIndex(z => mesmo(z, x));
+        if (y) { if (p >= 0) n[p] = voltar(n[p], x, y); } else if (p < 0) porDepoisDoVizinho(n, a, i, mesmo);
+      });
+      return n.filter(x => a.some(z => mesmo(z, x)) || !d.some(z => mesmo(z, x) && igual(z, x)));
+    }
+    if (igual(n.slice(0, d.length), d)) return [...a, ...n.slice(d.length)];
+    if (a.length === d.length && n.length >= a.length) return n.map((x, i) => i < a.length ? voltar(x, a[i], d[i]) : x);
+    const sobra = [...d];
+    a.forEach((x, i) => { const p = sobra.findIndex(y => igual(x, y)); if (p >= 0) sobra.splice(p, 1); else porDepoisDoVizinho(n, a, i, igual); });
+    return n;
+  }
+  return igual(n, d) ? a : n;
+}
+function comVolta(b, fazer, item) { // roda a ação e guarda como voltar; com item, vai também para a lixeira
+  const antes = partesBase(b), r = fazer(), [a, d] = recortar(antes, partesBase(b)), extra = { mudanca: { a, d } };
+  if (item) {
+    extra.lixo = 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    b.lixeira.unshift({ id: extra.lixo, quando: agora(), titulo: String(item.titulo), trecho: String(item.trecho ?? '').replace(/\s+/g, ' ').trim().slice(0, 160), mudanca: copia(extra.mudanca) });
+  }
+  return { ...(typeof r === 'string' ? { mensagem: r } : r), ...extra };
+}
+function desfazerAcao(b, { lixo, mudanca }) {
+  const x = lixo && b.lixeira.find(i => i.id === lixo), m = copia(x?.mudanca || mudanca || null);
+  if (!m) throw new Erro('Isso já saiu da lixeira.');
+  const antes = partesBase(b);
+  voltar(b, m.a, m.d);
+  if (igual(antes, partesBase(b))) throw new Erro('Não deu para trazer de volta: o lead ou o nicho onde isso ficava foi apagado. Traga ele primeiro.');
+  if (lixo) b.lixeira = b.lixeira.filter(i => i.id !== lixo);
+  return 'De volta no lugar.';
+}
+const someEm = x => somarDias(x.quando.slice(0, 10), DIAS_LIXEIRA);
+const anexosEm = x => [...new Set([...JSON.stringify(x).matchAll(/"id":"(A[\w-]+)"/g)].map(m => m[1]))];
+function limparLixeira(b, tudo) { // tudo, ou só o que passou dos 7 dias; devolve os anexos que ninguém mais usa
+  const saem = b.lixeira.filter(x => tudo || someEm(x) <= hoje());
+  if (!saem.length) return { mensagem: '', anexos: [] };
+  b.lixeira = b.lixeira.filter(x => !saem.includes(x));
+  const usados = new Set(anexosEm([partesBase(b), b.lixeira]));
+  return { mensagem: tudo ? 'Lixeira limpa.' : '', anexos: anexosEm(saem).filter(id => !usados.has(id)) };
+}
+
 /* ---------- visão geral para a tela ---------- */
 function montarEstado(b, versao) {
   const h = hoje();
   return {
     versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
-    nichos: listaNichos(b),
+    nichos: listaNichos(b), lixeira: b.lixeira.map(({ mudanca: _, ...x }) => ({ ...x, some_em: diasEntre(h, someEm(x)) })),
     leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: tem(l.whatsapp) ? telefone(l.whatsapp) : '',
       motivo_invalido: motivoInvalido(l), invalido: invalido(l),
       msg_pendente: !invalido(l) && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
@@ -2365,7 +2463,7 @@ return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
   marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
-  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, editarNicho, fichaNicho, lerNicho, MARCAS_NICHO, UNIDADES, lerTempo, nomeTempo, nomeJornada, jornadaPassa, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
+  salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, comVolta, desfazerAcao, limparLixeira, DIAS_LIXEIRA, editarNicho, fichaNicho, lerNicho, MARCAS_NICHO, UNIDADES, lerTempo, nomeTempo, nomeJornada, jornadaPassa, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
 </script>
@@ -2436,6 +2534,10 @@ async function guardarAnexoEm(db, id, blob) {
 }
 async function lerAnexo(id) {
   return comBanco(db => new Promise(ok => { const r = db.transaction('base').objectStore('base').get('anexo:' + id); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }));
+}
+async function apagarAnexos(ids) { // libera o espaço do que saiu da lixeira
+  if (!ids?.length) return;
+  await comBanco(db => new Promise(ok => { const tx = db.transaction('base', 'readwrite'); ids.forEach(id => tx.objectStore('base').delete('anexo:' + id)); tx.oncomplete = tx.onabort = tx.onerror = () => ok(); }));
 }
 async function transacao(alterar, gravar) {
   return comBanco(db => transacaoEm(db, alterar, gravar));
@@ -2508,6 +2610,9 @@ const GRAVACOES = {
   editar_nicho: (b, p) => N.editarNicho(b, p),
   salvar_conjunto: (b, p) => N.salvarConjunto(b, p),
   excluir_conjunto: (b, p) => N.excluirConjunto(b, p.id),
+  com_volta: (b, p) => N.comVolta(b, () => GRAVACOES[p.rota](b, p.corpo), p.item),
+  desfazer_acao: (b, p) => N.desfazerAcao(b, p),
+  limpar_lixeira: (b, p) => N.limparLixeira(b, p.tudo),
   salvar_tipo: (b, p) => N.salvarTipo(b, p.tipo),
   excluir_tipo: (b, p) => N.excluirTipo(b, p.id),
   restaurar: (b, p) => { Object.assign(b, N.lerBackup(p.texto)); return `Backup restaurado: ${b.dados.leads.length} leads.`; },
@@ -2691,18 +2796,40 @@ function avisar(texto, erro = false) {
   // com um diálogo aberto, o aviso precisa estar dentro dele para aparecer por cima
   ($('#claude[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
   $('#avisos').append(d);
-  while ($('#avisos').children.length > 3) $('#avisos').firstChild.remove();
+  while ($$('#avisos > :not(.desfazer)').length > 3) $('#avisos > :not(.desfazer)').remove();
   setTimeout(() => d.remove(), Math.max(4000, texto.length * 75));
 }
+function avisarDesfazer(texto, volta) { // some em 5 segundos, com o contorno enchendo; o mouse em cima segura
+  const d = document.createElement('div');
+  d.className = 'desfazer';
+  d.innerHTML = `<svg aria-hidden="true"><rect/><rect class="anda" pathLength="1"/></svg><span>${esc(texto)}</span><button type="button">Desfazer</button>`;
+  ($('#claude[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  $('#avisos').append(d);
+  const tempo = $('.anda', d).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 5000, fill: 'forwards' });
+  tempo.onfinish = () => d.remove();
+  d.onmouseenter = () => tempo.pause();
+  d.onmouseleave = () => tempo.play();
+  $('button', d).onclick = async () => { tempo.cancel(); d.remove(); editarNota = null; editarParte = null; await agir('desfazer_acao', volta); };
+}
+let ultimoApagar = 0;
+async function apagar(rota, corpo, aviso, item = null) { // apaga na hora e oferece desfazer; com item ({ titulo, trecho }), fica 7 dias na lixeira
+  if (Date.now() - ultimoApagar < 400) return null; // clique duplo não apaga dois
+  ultimoApagar = Date.now();
+  if (tocando) { tocando.som.pause(); tocando = null; }
+  const r = await agir('com_volta', { rota, corpo, item }, null, true);
+  if (r) avisarDesfazer(aviso, { lixo: r.lixo, mudanca: r.mudanca });
+  return r;
+}
+const trechoDe = x => x.texto || (x.anexos || [x.anexo]).filter(Boolean).map(a => ehAudio(a) ? 'Áudio' : a.nome).join(', ');
 async function carregar() { E = await pedir('estado'); desenhar(); }
 const MUDAM_COLUNA = ['feedback', 'marcar_valido', 'marcar_contatado', 'voltar_etapa', 'fechar_venda'];
-async function agir(rota, corpo, limpar) {
+async function agir(rota, corpo, limpar, calado = false) {
   const antes = MUDAM_COLUNA.includes(rota) && corpo?.lead && E ? lead(corpo.lead) : null, colAntes = antes && N.colunaDoLead(antes);
   try {
     const r = await pedir(rota, corpo);
     if (limpar) limparSujo(limpar);
     await carregar();
-    avisar(r.mensagem);
+    if (!calado) avisar(r.mensagem);
     (r.avisos || []).forEach(a => avisar(a, true));
     const depois = antes && lead(corpo.lead), col = depois && N.colunaDoLead(depois);
     if (depois && col !== colAntes && depois.sequencia === antes.sequencia) { // automação da coluna onde ele entrou
@@ -3809,7 +3936,7 @@ function abrirConjunto(id) {
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
-  return `<div class="cab"><div><h1>Ajustes</h1><p>Tipos de mensagem, backup no Drive e conexão com o Claude.</p></div></div>
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Tipos de mensagem, backup no Drive, lixeira e conexão com o Claude.</p></div></div>
 
   <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
     ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
@@ -3838,6 +3965,9 @@ const telaAjustes = () => {
       <label>Ou cole os dados copiados<textarea id="bk-texto" rows="3"></textarea></label>
       ${restaurar ? `<p>Este backup${restaurar.origem ? ` (${esc(restaurar.origem)})` : ''} tem ${restaurar.leads} leads. Ele substitui os ${E.leads.length} leads que estão aqui agora.</p><div class="linha"><button class="forte" data-a="restaurarsim">Substituir pelos dados do backup</button><button data-a="restaurarnao">Cancelar</button></div>` : '<button data-a="restaurar">Ler backup</button>'}</div>
   </section>
+  <section class="painel pilha"><div class="linha entre"><h2>Lixeira</h2>${E.lixeira.length ? '<button class="perigo" data-a="limparlixeira">Limpar lixeira</button>' : ''}</div>
+    <p class="suave">O que você apaga fica aqui por ${N.DIAS_LIXEIRA} dias e depois some sozinho. A lixeira não entra no backup.</p>
+    ${E.lixeira.length ? `<ul class="lixeira">${E.lixeira.map(x => `<li><div><strong>${esc(x.titulo)}</strong>${x.trecho ? `<p class="suave pequeno">${esc(x.trecho)}</p>` : ''}<p class="suave pequeno">Apagado em ${hora(x.quando)} · some ${x.some_em <= 1 ? 'amanhã' : `em ${x.some_em} dias`}</p></div><button data-a="trazerlixo" data-v="${x.id}">Trazer de volta</button></li>`).join('')}</ul>` : '<p class="suave">A lixeira está vazia.</p>'}</section>
   <section class="painel pilha"><h2>Conexão com o Claude</h2>
     ${chave ? `<p>Conectado com a chave que termina em ${esc(chave.slice(-4))}. Os botões “com o Claude” respondem direto na página.</p><button data-a="desconectar">Desconectar</button>`
       : `<p>Sem chave, os botões “com o Claude” usam copiar e colar, na sua conta normal do Claude. Com uma chave da API, a resposta aparece direto aqui.</p>
@@ -3908,7 +4038,7 @@ function abrirApagar(ids) {
   reuniaoDe = ids;
   const nome = ids.length === 1 ? esc(lead(ids[0]).empresa) : `${ids.length} leads`;
   $('#reuniao').innerHTML = `<form data-f="apagar" class="pilha"><h2>Tem certeza que deseja apagar ${nome}?</h2>
-    <p>${ids.length === 1 ? 'O lead, as mensagens, os comentários e o histórico' : 'Esses leads, com mensagens, comentários e histórico,'} somem de vez. Para confirmar, escreva <strong>DELETE</strong>, em maiúsculas.</p>
+    <p>${ids.length === 1 ? 'O lead, com mensagens, comentários e histórico,' : 'Esses leads, com mensagens, comentários e histórico,'} ${ids.length === 1 ? 'vai' : 'vão'} para a lixeira por ${N.DIAS_LIXEIRA} dias. Para confirmar, escreva <strong>DELETE</strong>, em maiúsculas.</p>
     <label>Confirmação<input id="confirma-apagar" autocomplete="off" placeholder="DELETE"></label>
     <div class="linha"><button class="perigo forte-perigo" id="btn-apagar" disabled>Quero apagar</button><button type="button" class="texto" data-a="cancelar">Cancelar</button></div></form>`;
   $('#reuniao').showModal();
@@ -4139,12 +4269,6 @@ function feedback(id, tipo, reuniao) {
   }
   return agir('feedback', corpo);
 }
-function confirmarDuasVezes(b, texto) { // primeiro clique pede confirmação
-  if (b.dataset.certeza) return true;
-  b.dataset.certeza = 1;
-  b.textContent = texto;
-  return false;
-}
 const ACOES = {
   aba: d => irPara(d.v),
   novo: d => abrirNovo(d.v === 'primeiro' ? E.config.sequencias[0].id : d.v || ''),
@@ -4176,12 +4300,11 @@ const ACOES = {
   estrela: (d, b) => { const m = b.closest('.multi'), x = lerMulti(m), i = +d.i; escreverMulti(m, { ...x, estrela: x.estrela === i ? -1 : i }); $$('.estrela', m)[i]?.focus(); },
   tirarlinha: (d, b) => { b.closest('.passo').remove(); editandoSeq = true; },
   excluirfluxo: async (d, b) => {
-    if (!confirmarDuasVezes(b, 'Excluir de vez? Os leads vão para o primeiro fluxo. Clique de novo')) return;
-    const r = await agir('excluir_fluxo', { id: b.closest('form').dataset.id });
+    const id = b.closest('form').dataset.id, nome = nomeFluxo(id), r = await apagar('excluir_fluxo', { id }, `Fluxo ${nome} excluído. Os leads dele mudaram de fluxo.`, { titulo: `Fluxo ${nome}` });
     if (r) { fluxoAberto = null; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); }
   },
   limparsel: () => { sel.clear(); desenhar(); },
-  arquivarsel: async (d, b) => { if (confirmarDuasVezes(b, `Arquivar ${sel.size}? Clique de novo`)) { const ids = [...sel]; sel.clear(); await agir('arquivar_varios', { leads: ids }); } },
+  arquivarsel: async () => { const ids = [...sel]; sel.clear(); await apagar('arquivar_varios', { leads: ids }, ids.length === 1 ? '1 lead arquivado.' : `${ids.length} leads arquivados.`); },
   exportar: d => exportarLeads(d.v),
   moverpara: d => mover(d.lead, d.v),
   transferir: d => agir('mover_fluxo', { lead: d.lead, destino: d.v }),
@@ -4190,9 +4313,9 @@ const ACOES = {
   ignorar: async (d, b) => {
     const ids = [...selInv];
     if (!ids.length) return avisar('Marque os leads que quer ignorar, ou use Marcar todos.', true);
-    if (ids.some(id => lead(id).toques.some(t => t.status === 'pendente' && t.mensagem)) && !confirmarDuasVezes(b, 'Apaga mensagens já escritas. Clique de novo')) return;
+    const escritas = ids.some(id => lead(id).toques.some(t => t.status === 'pendente' && t.mensagem)), quem = ids.length === 1 ? lead(ids[0]).empresa : `${ids.length} leads`;
     selInv.clear();
-    await agir('ignorar', { leads: ids });
+    await apagar('ignorar', { leads: ids }, ids.length === 1 ? `${quem} saiu do fluxo.` : `${quem} saíram do fluxo.`, escritas ? { titulo: `Mensagens de ${quem}`, trecho: 'Apagadas ao ignorar. Trazer de volta põe no fluxo outra vez.' } : null);
   },
   selecionar: () => { modoSel = !modoSel; if (!modoSel) sel.clear(); desenhar(); },
   modoficha: () => { guardado.gravar('ficha', fichaCheia() ? '' : 'cheia'); desenhar(); },
@@ -4205,8 +4328,9 @@ const ACOES = {
   gravarmsg: d => gravarAudio(d.v),
   editarparte: d => { editarParte = d.v || null; desenhar(); $('form[data-f=parte] textarea')?.focus(); },
   tirarparte: (d, b) => {
-    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para apagar'; return; }
-    gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i });
+    const l = lead(d.lead), p = N.partesDe(l.toques.find(t => t.numero === +d.n))[+d.i];
+    gravarFeitos(`${d.lead}-${d.n}`, []);
+    return apagar('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i }, 'Balão apagado.', { titulo: `Balão da mensagem ${d.n} de ${l.empresa}`, trecho: trechoDe(p) });
   },
   moverparte: d => { gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'mover', i: d.i, passo: d.passo }); },
   pegarparte: async (d, b) => {
@@ -4248,7 +4372,7 @@ const ACOES = {
   venda: d => abrirVenda(d.lead),
   arquivar: d => agir('arquivar', { lead: d.lead, valor: true }),
   desarquivar: d => agir('arquivar', { lead: d.lead, valor: false }),
-  arquivartodos: async (d, b) => { if (confirmarDuasVezes(b, 'Clique de novo para arquivar todos')) await agir('arquivar_varios', { leads: d.v.split(',') }); },
+  arquivartodos: async d => { const ids = d.v.split(','); await apagar('arquivar_varios', { leads: ids }, ids.length === 1 ? '1 lead arquivado.' : `${ids.length} leads arquivados.`); },
   nicho: d => { filtro.nicho = d.v; $('#linhas').innerHTML = conteudoLeads(); if ($('#barra-massa')) $('#barra-massa').innerHTML = barraMassa('leads'); $$('[data-a=nicho]').forEach(b => b.setAttribute('aria-pressed', semAcento(b.dataset.v) === semAcento(d.v))); },
   ficha: d => { fichaId = d.lead; $('#ficha').innerHTML = ''; desenhar(); },
   fechar: () => $('#ficha').close(),
@@ -4269,9 +4393,11 @@ const ACOES = {
   mudarcontato: d => { mudarContato = d.v || null; desenhar(); },
   editardados: d => { editarDados = d.v || null; desenhar(); },
   editarnota: d => { editarNota = d.k ? `${d.k}|${d.i}` : null; desenhar(); $('#edita-nota')?.focus(); },
-  apagarnota: async (d, b) => {
-    if (!b.dataset.certeza) { b.dataset.certeza = 1; b.classList.add('certeza'); b.title = 'Clique de novo para apagar'; return avisar('Clique de novo na lixeira para apagar.'); }
-    editarNota = null; await mexerNota(d.k, d.i, { tirar: true });
+  apagarnota: async d => {
+    const nicho = d.k.startsWith('nicho:') && d.k.slice(6), l = !nicho && lead(d.k.slice(4)), x = (nicho ? N.fichaNicho(E.config, nicho).historico : l.comentarios)[+d.i];
+    editarNota = null;
+    await (nicho ? apagar('editar_nicho', { nicho, anotacao: { i: d.i, tirar: true } }, 'Anotação apagada.', { titulo: `Anotação de ${nicho}`, trecho: trechoDe(x) })
+      : apagar('apagar_comentario', { lead: l.id, i: d.i }, 'Comentário apagado.', { titulo: `Comentário de ${l.empresa}`, trecho: trechoDe(x) }));
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
   limparfiltros: () => { CHAVES_FILTRO.forEach(k => { filtro[k] = ''; }); fJornada.leads = jornadaLimpa(); desenhar(); },
@@ -4292,16 +4418,14 @@ const ACOES = {
   importarnao: () => { importar = null; desenhar(); },
   importarsim: async (d, b) => {
     const substituir = d.v === 'substituir', fluxo = novoFluxo;
-    if (substituir) {
-      const n = E.leads.filter(l => fluxo ? l.sequencia === fluxo : !l.sequencia).length;
-      if (n && !confirmarDuasVezes(b, `Apagar os ${n} leads ${fluxo ? 'deste fluxo' : 'sem fluxo'}? Clique de novo`)) return;
-    }
     const leads = [];
     for (const l of importar) {
       const nicho = await ajustarNicho(l.nicho);
       if (nicho === null) return; // cancelou: nada é cadastrado
       leads.push({ ...l, nicho });
     }
+    const saem = substituir ? E.leads.filter(l => fluxo ? l.sequencia === fluxo : !l.sequencia) : [];
+    if (saem.length && !await apagar('apagar_varios', { leads: saem.map(l => l.id) }, saem.length === 1 ? '1 lead antigo apagado.' : `${saem.length} leads antigos apagados.`, { titulo: `${saem.length === 1 ? '1 lead' : `${saem.length} leads`} ${fluxo ? `do fluxo ${nomeFluxo(fluxo)}` : 'sem fluxo'}, trocados por um arquivo`, trecho: saem.map(l => l.empresa).join(', ') })) return;
     const r = await agir('importar_leads', { leads, fluxo, substituir });
     if (r) { importar = null; novoAberto = false; novoFluxo = ''; $('#tela').innerHTML = ''; desenhar(); }
   },
@@ -4317,7 +4441,7 @@ const ACOES = {
   },
   abrirnicho: d => abrirNicho(d.v),
   abrirconjunto: d => abrirConjunto(d.v),
-  tiranicho: async (d, b) => { if (confirmarDuasVezes(b, 'Tirar, com a anotação? Clique de novo') && await agir('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) })) { nichoAberto = null; if (nichoEm === 'janela') $('#reuniao').close(); desenhar(); } },
+  tiranicho: async d => { const f = N.fichaNicho(E.config, d.v); if (await apagar('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }, `${d.v} saiu da lista.`, { titulo: `Nicho ${d.v}`, trecho: f.historico.length ? `Com ${f.historico.length} ${f.historico.length === 1 ? 'anotação' : 'anotações'}` : '' })) { nichoAberto = null; if (nichoEm === 'janela') $('#reuniao').close(); desenhar(); } },
   novonicho: () => abrirNovoNicho(),
   fecharnicho: () => fecharNicho(),
   verconjuntos: () => { guardado.gravar('mercado', guardado.ler('mercado') ? '' : 'conjuntos'); desenhar(); },
@@ -4332,16 +4456,21 @@ const ACOES = {
     $('#nd-' + p.id).open = true;
     $(`#np-${p.id}-nome`).focus();
   },
-  tirarpublico: (d, b) => { if (confirmarDuasVezes(b, 'Apagar este público? Clique de novo')) mexerNicho({ publico: { id: d.p, tirar: true } }); },
+  tirarpublico: d => { const p = N.fichaNicho(E.config, nichoAberto).publicos.find(x => x.id === d.p); return apagar('editar_nicho', { nicho: nichoAberto, publico: { id: d.p, tirar: true } }, 'Público apagado.', { titulo: `Público de ${nichoAberto}`, trecho: p?.nome || p?.problema || '' }); },
   filtronicho: d => { fNicho[d.k] = fNicho[d.k] === d.v ? '' : d.v; desenhar(); },
   maisfiltronicho: () => { fNichoAberto = !fNichoAberto; desenhar(); },
   limparfiltronicho: () => { Object.keys(fNicho).forEach(k => { fNicho[k] = ''; }); fJornada.mercado = jornadaLimpa(); desenhar(); },
   excluirconjunto: async (d, b) => {
-    if (!confirmarDuasVezes(b, 'Excluir o conjunto? Clique de novo')) return;
+    const nome = E.config.conjuntos.find(c => c.id === d.v)?.nome;
     if (filtro.conjunto === d.v) filtro.conjunto = '';
-    if (await agir('excluir_conjunto', { id: d.v })) $('#reuniao').close();
+    if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
-  excluirtipo: async (d, b) => { if (confirmarDuasVezes(b, 'Excluir de vez? Clique de novo')) await agir('excluir_tipo', { id: d.v }); },
+  excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { titulo: `Tipo de mensagem ${nome}` }); },
+  trazerlixo: d => agir('desfazer_acao', { lixo: d.v }),
+  limparlixeira: async () => {
+    const n = E.lixeira.length, sim = await perguntar(`<div class="pilha"><h2>Limpar a lixeira?</h2><p>${n === 1 ? 'O item some' : `Os ${n} itens somem`} de vez, com fotos e áudios.</p><div class="linha"><button class="perigo forte-perigo" data-escolha="sim">Limpar lixeira</button><button class="texto" data-escolha="">Cancelar</button></div></div>`);
+    if (sim) { const r = await agir('limpar_lixeira', { tudo: true }); if (r) await apagarAnexos(r.anexos); }
+  },
   copiarprompt: d => copiar(textoPrompt(d.v)),
   baixar: async () => {
     baixarArquivo(`prospeccao-dados-${N.hoje()}.json`, await backupCompleto());
@@ -4407,15 +4536,16 @@ const FORMS = {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para apagar.', true);
     $('#reuniao').close();
     const ids = [].concat(reuniaoDe);
-    if (ids.length === 1) { if ($('#ficha').open && fichaId === ids[0]) $('#ficha').close(); await agir('apagar_lead', { lead: ids[0] }); }
-    else { ids.forEach(id => sel.delete(id)); await agir('apagar_varios', { leads: ids }); }
+    if (ids.length === 1) { if ($('#ficha').open && fichaId === ids[0]) $('#ficha').close(); const nome = lead(ids[0]).empresa; await apagar('apagar_lead', { lead: ids[0] }, `${nome} apagado.`, { titulo: `Lead ${nome}` }); }
+    else { ids.forEach(id => sel.delete(id)); await apagar('apagar_varios', { leads: ids }, `${ids.length} leads apagados.`, { titulo: `${ids.length} leads`, trecho: ids.map(id => lead(id)?.empresa).filter(Boolean).join(', ') }); }
     ids.forEach(id => sel.delete(id));
   },
   parte: async f => {
     const d = f.dataset;
-    if (await agir('partes', { lead: d.lead, numero: +d.n, op: f.elements.texto.value.trim() ? 'editar' : 'tirar', i: d.i, texto: f.elements.texto.value }, f)) { gravarFeitos(`${d.lead}-${d.n}`, []); editarParte = null; desenhar(); }
+    if (!f.elements.texto.value.trim()) { editarParte = null; return ACOES.tirarparte(d); }
+    if (await agir('partes', { lead: d.lead, numero: +d.n, op: 'editar', i: d.i, texto: f.elements.texto.value }, f)) { gravarFeitos(`${d.lead}-${d.n}`, []); editarParte = null; desenhar(); }
   },
-  nota: async f => { if (await mexerNota(f.dataset.k, f.dataset.i, { texto: f.elements.texto.value })) { editarNota = null; desenhar(); } },
+  nota: async f => { if (!f.elements.texto.value.trim() && !$('.tocador, [data-anexo]', f.closest('li'))) return ACOES.apagarnota(f.dataset); if (await mexerNota(f.dataset.k, f.dataset.i, { texto: f.elements.texto.value })) { editarNota = null; desenhar(); } },
   canal: async f => {
     const nome = f.elements.nome.value.trim(), campo = f.dataset.campo;
     $('#reuniao').close();
@@ -4700,6 +4830,7 @@ let ultimaAutomacao = '';
 async function rodarAutomacao() {
   if (ultimaAutomacao === N.hoje()) return;
   ultimaAutomacao = N.hoje();
+  try { await apagarAnexos((await pedir('limpar_lixeira', { tudo: false })).anexos); if (E.lixeira.some(x => x.some_em <= 0)) await carregar(); } catch { /* tenta no próximo dia */ }
   try { const r = await pedir('automatizar'); if (r.n) { await carregar(); avisar(r.mensagem); } } catch (e) { avisar(e.message, true); }
 }
 carregar().then(rodarAutomacao).catch(e => { $('#tela').innerHTML = vazio(esc(e.message)); });
