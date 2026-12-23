@@ -143,6 +143,8 @@ details > :not(summary) { margin-top: 12px; }
 dialog[open] ~ #atalho-dados { display: none; }
 #avisos { position: fixed; right: 20px; bottom: 86px; z-index: 20; display: grid; gap: 8px; width: min(400px, calc(100vw - 40px)); }
 #avisos div { background: var(--texto); color: #fff; border-radius: 14px; padding: 12px 16px; box-shadow: 0 8px 24px rgba(20, 32, 27, .2); }
+#avisos { pointer-events: none; }
+#avisos .erro, #avisos .desfazer, #avisos > div:not(#desfazeres) { pointer-events: auto; }
 #avisos .erro { background: var(--ruim); }
 #avisos #desfazeres { position: fixed; left: 20px; bottom: 20px; display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 6px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 #avisos .desfazer, [data-tema=escuro] #avisos .desfazer { position: relative; display: inline-flex; align-items: center; gap: 4px; padding: 4px 5px 4px 12px; border: 0; border-radius: 9px; font-size: 12.5px; line-height: 1.3; box-shadow: 0 4px 14px rgba(20, 32, 27, .22); max-width: calc(100vw - 110px); }
@@ -153,11 +155,36 @@ dialog[open] ~ #atalho-dados { display: none; }
 .desfazer button, [data-tema=escuro] .desfazer button { position: relative; flex: none; border: 0; border-radius: 6px; padding: 4px 7px; font-size: 12.5px; font-weight: 700; background: none; color: #8fe0bd; }
 [data-tema=escuro] .desfazer button { color: #e2c587; }
 .desfazer button:hover, [data-tema=escuro] .desfazer button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
-.lixeira { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; font-size: 13.5px; }
-.lixeira li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--linha); }
-.lixeira li:first-child { border-top: 0; }
-.lixeira li > div { flex: 1; min-width: 0; }
-.lixeira li > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abre-lixeira, [data-tema=escuro] .abre-lixeira { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font-size: 17px; font-weight: 700; background: var(--painel); }
+.abre-lixeira span:last-of-type { margin-left: auto; }
+#lixeira { width: min(1180px, 95vw); height: 90dvh; max-width: none; max-height: none; padding: 0; border-radius: var(--raio); overflow: hidden; }
+#lixeira > div:not(#avisos) { height: 100%; display: flex; flex-direction: column; }
+#lixeira header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 18px 24px; border-bottom: 1px solid var(--linha); }
+#lixeira header > div { flex: 1 1 200px; }
+#lixeira header h2 { font-size: 21px; }
+.itens-lixo { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: 0 24px 24px; }
+.itens-lixo li, .cab-lixo { display: grid; grid-template-columns: minmax(0, 1fr) 150px 170px 126px; align-items: center; gap: 18px; }
+.itens-lixo li { padding: 14px 0; border-bottom: 1px solid var(--linha); }
+.cab-lixo { padding: 10px 24px; font-size: 12.5px; font-weight: 600; color: var(--suave); border-bottom: 1px solid var(--linha); }
+.itens-lixo .o-que strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
+.itens-lixo .o-que p { font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.itens-lixo .onde { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 13px; color: var(--suave); }
+.itens-lixo .onde svg { flex: none; }
+.itens-lixo .data { font-size: 14px; }
+.itens-lixo .data small { display: none; color: var(--suave); }
+.itens-lixo .data em { display: block; font-style: normal; font-size: 13px; color: var(--suave); }
+.itens-lixo .data em.logo { color: var(--ruim); font-weight: 600; }
+.restaurar { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; }
+@media (max-width: 760px) {
+  .cab-lixo { display: none; }
+  #lixeira header { position: relative; }
+  #lixeira header > div { flex-basis: 100%; padding-right: 40px; }
+  #lixeira header .fechar-x { position: absolute; top: 12px; right: 12px; }
+  #lixeira header, .itens-lixo { padding-left: 16px; padding-right: 16px; }
+  .itens-lixo li { grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .itens-lixo .o-que, .itens-lixo .restaurar { grid-column: 1 / -1; }
+  .itens-lixo .data small { display: block; font-size: 12px; }
+}
 .passo { display: grid; grid-template-columns: 90px 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 8px; }
 
 @media (max-width: 620px) {
@@ -808,6 +835,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="ficha" aria-label="Ficha do lead"></dialog>
 <dialog id="reuniao" aria-label="Agendar reunião"></dialog>
 <dialog id="claude" aria-label="Pedir ao Claude"></dialog>
+<dialog id="lixeira" aria-label="Lixeira"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -2313,7 +2341,7 @@ function comVolta(b, fazer, item) { // roda a ação e guarda como voltar; com i
   const antes = partesBase(b), r = fazer(), [a, d] = recortar(antes, partesBase(b)), extra = { mudanca: { a, d } };
   if (item) {
     extra.lixo = 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    b.lixeira.unshift({ id: extra.lixo, quando: agora(), titulo: String(item.titulo), trecho: String(item.trecho ?? '').replace(/\s+/g, ' ').trim().slice(0, 160), mudanca: copia(extra.mudanca) });
+    b.lixeira.unshift({ id: extra.lixo, quando: agora(), titulo: String(item.titulo), onde: String(item.onde ?? ''), trecho: String(item.trecho ?? '').replace(/\s+/g, ' ').trim().slice(0, 160), mudanca: copia(extra.mudanca) });
   }
   return { ...(typeof r === 'string' ? { mensagem: r } : r), ...extra };
 }
@@ -2322,7 +2350,7 @@ function desfazerAcao(b, { lixo, mudanca }) {
   if (!m) throw new Erro('Isso já saiu da lixeira.');
   const antes = partesBase(b);
   voltar(b, m.a, m.d);
-  if (igual(antes, partesBase(b))) throw new Erro('Não deu para trazer de volta: o lead ou o nicho onde isso ficava foi apagado. Traga ele primeiro.');
+  if (igual(antes, partesBase(b))) throw new Erro('Não deu para trazer de volta: o lead ou o nicho onde isso ficava foi apagado. Restaure ele primeiro.');
   if (lixo) b.lixeira = b.lixeira.filter(i => i.id !== lixo);
   return 'De volta no lugar.';
 }
@@ -2341,7 +2369,7 @@ function montarEstado(b, versao) {
   const h = hoje();
   return {
     versao, hoje: h, config: b.config, biblioteca: b.biblioteca, feedbacks: FEEDBACKS, etapas: NOMES_ETAPAS,
-    nichos: listaNichos(b), lixeira: b.lixeira.map(({ mudanca: _, ...x }) => ({ ...x, some_em: diasEntre(h, someEm(x)) })),
+    nichos: listaNichos(b), lixeira: b.lixeira.map(({ mudanca: _, ...x }) => ({ ...x, some_em: diasEntre(h, someEm(x)), some_data: someEm(x) })),
     leads: b.dados.leads.map(({ desfazer: d, ...l }) => ({ ...l, pode_desfazer: d?.rotulo || null, dicas: dicas(b, l), telefone: tem(l.whatsapp) ? telefone(l.whatsapp) : '',
       motivo_invalido: motivoInvalido(l), invalido: invalido(l),
       msg_pendente: !invalido(l) && l.situacao === 'ativo' && pendentes(l).some(t => !t.mensagem),
@@ -2796,7 +2824,7 @@ function avisar(texto, erro = false) {
   d.textContent = texto;
   if (erro) d.className = 'erro';
   // com um diálogo aberto, o aviso precisa estar dentro dele para aparecer por cima
-  ($('#claude[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
   $('#avisos').append(d);
   while ($$('#avisos > :not(#desfazeres)').length > 3) $('#avisos > :not(#desfazeres)').remove();
   setTimeout(() => d.remove(), Math.max(4000, texto.length * 75));
@@ -2805,7 +2833,7 @@ function avisarDesfazer(texto, volta) { // pequeno, embaixo à esquerda; some em
   const d = document.createElement('div');
   d.className = 'desfazer';
   d.innerHTML = `<svg aria-hidden="true"><rect/><rect class="anda" pathLength="1"/></svg><span>${esc(texto)}</span><button type="button">Desfazer</button>`;
-  ($('#claude[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
   if (!$('#desfazeres')) $('#avisos').append(Object.assign(document.createElement('div'), { id: 'desfazeres' }));
   $('#desfazeres').append(d);
   const tempo = $('.anda', d).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 5000, fill: 'forwards' });
@@ -2885,6 +2913,7 @@ function desenhar() {
     if (!f.open) { f.showModal(); f.scrollTop = 0; }
   } else if (f.open) f.close();
   if (aba === 'mercado') hidratarAnexos();
+  if ($('#lixeira').open) pintarLixeira();
   if (nichoAberto && nichoEm === 'janela' && $('#reuniao').open) { pintar($('#reuniao'), htmlNicho(nichoAberto)); hidratarAnexos(); }
 }
 const lead = id => E.leads.find(l => l.id === id);
@@ -3204,7 +3233,9 @@ const IC = {
   certo: SVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 17),
   cima: SVG('<path d="M6 15l6-6 6 6"/>', 14),
   baixo: SVG('<path d="M6 9l6 6 6-6"/>', 14),
+  pasta: SVG('<path d="M3 6.500h6l2 2.500h10v10H3z"/>', 14),
   arquivo: SVG('<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>'),
+  restaurar: SVG('<path d="M4 4v6h6"/><path d="M4.600 10a8 8 0 1 1-.5 4"/>', 16),
   estrela: SVG('<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/>', 21),
   play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
@@ -3934,6 +3965,18 @@ function abrirConjunto(id) {
   $('#reuniao').showModal();
   if (!id) $('#cj-nome').focus();
 }
+const ONDE_ANTIGO = [[/^Anotação de (.+)/, 'Mercado › $1 › Contexto'], [/^Comentário de (.+)/, 'Leads › $1 › Comentários'], [/^Balão da mensagem (\d+) de (.+)/, 'Leads › $2 › Mensagem $1'], [/^Mensagens de (.+)/, 'Leads › $1 › Mensagens'],
+  [/^Público de (.+)/, 'Mercado › $1 › Públicos e personas'], [/^Nicho .+/, 'Mercado'], [/^Conjunto .+/, 'Mercado › Conjuntos'], [/^Tipo de mensagem .+/, 'Ajustes › Tipos de mensagem'], [/^Fluxo .+/, 'Fluxos'], [/^(Lead |\d+ lead).+/, 'Leads']]; // itens apagados antes de o app guardar o lugar
+function ondeEstava(x) { const r = !x.onde && ONDE_ANTIGO.find(([re]) => re.test(x.titulo)); return x.onde || (r ? x.titulo.replace(...r) : ''); }
+function htmlLixeira() {
+  const xs = E.lixeira, falta = n => n <= 0 ? 'hoje' : n === 1 ? 'falta 1 dia' : `faltam ${n} dias`;
+  return `<div><header><div><h2>Lixeira</h2><p class="suave pequeno">O que você apaga fica aqui por ${N.DIAS_LIXEIRA} dias e some sozinho. Não entra no backup.</p></div>${xs.length ? '<button class="perigo" data-a="limparlixeira">Limpar lixeira</button>' : ''}<button type="button" class="ic-ficha fechar-x" data-a="fecharlixeira" aria-label="Fechar" title="Fechar">${IC.x}</button></header>
+    ${xs.length ? `<div class="cab-lixo" aria-hidden="true"><span>O que era</span><span>Apagado em</span><span>Some em</span><span></span></div>
+    <ul class="itens-lixo">${xs.map(x => { const onde = ondeEstava(x); return `<li><div class="o-que"><strong>${esc(x.titulo)}</strong>${x.trecho ? `<p>${esc(x.trecho)}</p>` : ''}${onde ? `<span class="onde">${IC.pasta}<span>Estava em ${esc(onde)}</span></span>` : ''}</div>
+      <div class="data"><small>Apagado em</small>${dia(x.quando.slice(0, 10))}<em>às ${x.quando.slice(11, 16)}</em></div><div class="data"><small>Some em</small>${dia(x.some_data)}<em class="${x.some_em <= 1 ? 'logo' : ''}">${falta(x.some_em)}</em></div>
+      <button class="restaurar" data-a="trazerlixo" data-v="${x.id}" aria-label="Restaurar ${esc(x.titulo)}">${IC.restaurar}Restaurar</button></li>`; }).join('')}</ul>` : '<p class="vazio" style="margin:auto">A lixeira está vazia.</p>'}</div>`;
+}
+function pintarLixeira() { const d = $('#lixeira'), alto = $('.itens-lixo', d)?.scrollTop || 0, av = $('#avisos'), dentro = d.contains(av); if (dentro) document.body.append(av); d.innerHTML = htmlLixeira(); if (dentro) d.append(av); if ($('.itens-lixo', d)) $('.itens-lixo', d).scrollTop = alto; }
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
@@ -3966,9 +4009,7 @@ const telaAjustes = () => {
       <label>Ou cole os dados copiados<textarea id="bk-texto" rows="3"></textarea></label>
       ${restaurar ? `<p>Este backup${restaurar.origem ? ` (${esc(restaurar.origem)})` : ''} tem ${restaurar.leads} leads. Ele substitui os ${E.leads.length} leads que estão aqui agora.</p><div class="linha"><button class="forte" data-a="restaurarsim">Substituir pelos dados do backup</button><button data-a="restaurarnao">Cancelar</button></div>` : '<button data-a="restaurar">Ler backup</button>'}</div>
   </section>
-  <section><details class="painel dobra" id="lixeira"><summary>Lixeira <span class="suave pequeno">${E.lixeira.length || 'vazia'}</span></summary><div class="pilha">
-    <div class="linha entre"><span class="suave pequeno">O que você apaga fica aqui por ${N.DIAS_LIXEIRA} dias e some sozinho. Não entra no backup.</span>${E.lixeira.length ? '<button class="perigo mini" data-a="limparlixeira">Limpar lixeira</button>' : ''}</div>
-    ${E.lixeira.length ? `<ul class="lixeira">${E.lixeira.map(x => `<li><div title="${esc(`Apagado em ${hora(x.quando)}`)}"><strong>${esc(x.titulo)}</strong>${x.trecho ? ` <span class="suave">${esc(x.trecho)}</span>` : ''}</div><span class="suave pequeno">${x.some_em <= 1 ? 'some amanhã' : `${x.some_em} dias`}</span><button class="mini" data-a="trazerlixo" data-v="${x.id}">Trazer de volta</button></li>`).join('')}</ul>` : ''}</div></details></section>
+  <section><button class="painel abre-lixeira" data-a="abrirlixeira">${IC.lixo}Lixeira<span class="suave pequeno">${E.lixeira.length === 1 ? '1 item' : E.lixeira.length ? `${E.lixeira.length} itens` : 'Vazia'}</span>${IC.seta}</button></section>
   <section class="painel pilha"><h2>Conexão com o Claude</h2>
     ${chave ? `<p>Conectado com a chave que termina em ${esc(chave.slice(-4))}. Os botões “com o Claude” respondem direto na página.</p><button data-a="desconectar">Desconectar</button>`
       : `<p>Sem chave, os botões “com o Claude” usam copiar e colar, na sua conta normal do Claude. Com uma chave da API, a resposta aparece direto aqui.</p>
@@ -4322,7 +4363,7 @@ const ACOES = {
     if (!ids.length) return avisar('Marque os leads que quer ignorar, ou use Marcar todos.', true);
     const escritas = ids.some(id => lead(id).toques.some(t => t.status === 'pendente' && t.mensagem)), quem = ids.length === 1 ? lead(ids[0]).empresa : `${ids.length} leads`;
     selInv.clear();
-    await apagar('ignorar', { leads: ids }, ids.length === 1 ? `${quem} saiu do fluxo.` : `${quem} saíram do fluxo.`, escritas ? { titulo: `Mensagens de ${quem}`, trecho: 'Apagadas ao ignorar. Trazer de volta põe no fluxo outra vez.' } : null);
+    await apagar('ignorar', { leads: ids }, ids.length === 1 ? `${quem} saiu do fluxo.` : `${quem} saíram do fluxo.`, escritas ? { onde: ids.length === 1 ? `Leads › ${quem} › Mensagens` : 'Mensagens de cada lead', titulo: `Mensagens de ${quem}`, trecho: 'Apagadas ao ignorar. Restaurar põe no fluxo outra vez.' } : null);
   },
   selecionar: () => { modoSel = !modoSel; if (!modoSel) sel.clear(); desenhar(); },
   modoficha: () => { guardado.gravar('ficha', fichaCheia() ? '' : 'cheia'); desenhar(); },
@@ -4337,7 +4378,7 @@ const ACOES = {
   tirarparte: (d, b) => {
     const l = lead(d.lead), p = N.partesDe(l.toques.find(t => t.numero === +d.n))[+d.i];
     gravarFeitos(`${d.lead}-${d.n}`, []);
-    return apagar('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i }, 'Balão apagado.', { titulo: `Balão da mensagem ${d.n} de ${l.empresa}`, trecho: trechoDe(p) });
+    return apagar('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i }, 'Balão apagado.', { onde: `Leads › ${l.empresa} › Mensagem ${d.n}`, titulo: `Balão da mensagem ${d.n} de ${l.empresa}`, trecho: trechoDe(p) });
   },
   moverparte: d => { gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'mover', i: d.i, passo: d.passo }); },
   pegarparte: async (d, b) => {
@@ -4403,8 +4444,8 @@ const ACOES = {
   apagarnota: async d => {
     const nicho = d.k.startsWith('nicho:') && d.k.slice(6), l = !nicho && lead(d.k.slice(4)), x = (nicho ? N.fichaNicho(E.config, nicho).historico : l.comentarios)[+d.i];
     editarNota = null;
-    await (nicho ? apagar('editar_nicho', { nicho, anotacao: { i: d.i, tirar: true } }, 'Anotação apagada.', { titulo: `Anotação de ${nicho}`, trecho: trechoDe(x) })
-      : apagar('apagar_comentario', { lead: l.id, i: d.i }, 'Comentário apagado.', { titulo: `Comentário de ${l.empresa}`, trecho: trechoDe(x) }));
+    await (nicho ? apagar('editar_nicho', { nicho, anotacao: { i: d.i, tirar: true } }, 'Anotação apagada.', { onde: `Mercado › ${nicho} › Contexto`, titulo: `Anotação de ${nicho}`, trecho: trechoDe(x) })
+      : apagar('apagar_comentario', { lead: l.id, i: d.i }, 'Comentário apagado.', { onde: `Leads › ${l.empresa} › Comentários`, titulo: `Comentário de ${l.empresa}`, trecho: trechoDe(x) }));
   },
   filtros: () => { filtrosAbertos = !filtrosAbertos; desenhar(); },
   limparfiltros: () => { CHAVES_FILTRO.forEach(k => { filtro[k] = ''; }); fJornada.leads = jornadaLimpa(); desenhar(); },
@@ -4432,7 +4473,7 @@ const ACOES = {
       leads.push({ ...l, nicho });
     }
     const saem = substituir ? E.leads.filter(l => fluxo ? l.sequencia === fluxo : !l.sequencia) : [];
-    if (saem.length && !await apagar('apagar_varios', { leads: saem.map(l => l.id) }, saem.length === 1 ? '1 lead antigo apagado.' : `${saem.length} leads antigos apagados.`, { titulo: `${saem.length === 1 ? '1 lead' : `${saem.length} leads`} ${fluxo ? `do fluxo ${nomeFluxo(fluxo)}` : 'sem fluxo'}, trocados por um arquivo`, trecho: saem.map(l => l.empresa).join(', ') })) return;
+    if (saem.length && !await apagar('apagar_varios', { leads: saem.map(l => l.id) }, saem.length === 1 ? '1 lead antigo apagado.' : `${saem.length} leads antigos apagados.`, { onde: fluxo ? `Fluxos › ${nomeFluxo(fluxo)}` : 'Leads, sem fluxo', titulo: `${saem.length === 1 ? '1 lead' : `${saem.length} leads`} ${fluxo ? `do fluxo ${nomeFluxo(fluxo)}` : 'sem fluxo'}, trocados por um arquivo`, trecho: saem.map(l => l.empresa).join(', ') })) return;
     const r = await agir('importar_leads', { leads, fluxo, substituir });
     if (r) { importar = null; novoAberto = false; novoFluxo = ''; $('#tela').innerHTML = ''; desenhar(); }
   },
@@ -4448,7 +4489,7 @@ const ACOES = {
   },
   abrirnicho: d => abrirNicho(d.v),
   abrirconjunto: d => abrirConjunto(d.v),
-  tiranicho: async d => { const f = N.fichaNicho(E.config, d.v); if (await apagar('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }, `${d.v} saiu da lista.`, { titulo: `Nicho ${d.v}`, trecho: f.historico.length ? `Com ${f.historico.length} ${f.historico.length === 1 ? 'anotação' : 'anotações'}` : '' })) { nichoAberto = null; if (nichoEm === 'janela') $('#reuniao').close(); desenhar(); } },
+  tiranicho: async d => { const f = N.fichaNicho(E.config, d.v); if (await apagar('salvar_nichos', { nichos: E.nichos.filter(n => n !== d.v) }, `${d.v} saiu da lista.`, { onde: ['Mercado', E.config.conjuntos.filter(c => N.noConjunto(c, d.v)).map(c => c.nome).join(' e ')].filter(Boolean).join(' › '), titulo: `Nicho ${d.v}`, trecho: f.historico.length ? `Com ${f.historico.length} ${f.historico.length === 1 ? 'anotação' : 'anotações'}` : '' })) { nichoAberto = null; if (nichoEm === 'janela') $('#reuniao').close(); desenhar(); } },
   novonicho: () => abrirNovoNicho(),
   fecharnicho: () => fecharNicho(),
   verconjuntos: () => { guardado.gravar('mercado', guardado.ler('mercado') ? '' : 'conjuntos'); desenhar(); },
@@ -4463,17 +4504,19 @@ const ACOES = {
     $('#nd-' + p.id).open = true;
     $(`#np-${p.id}-nome`).focus();
   },
-  tirarpublico: d => { const p = N.fichaNicho(E.config, nichoAberto).publicos.find(x => x.id === d.p); return apagar('editar_nicho', { nicho: nichoAberto, publico: { id: d.p, tirar: true } }, 'Público apagado.', { titulo: `Público de ${nichoAberto}`, trecho: p?.nome || p?.problema || '' }); },
+  tirarpublico: d => { const p = N.fichaNicho(E.config, nichoAberto).publicos.find(x => x.id === d.p); return apagar('editar_nicho', { nicho: nichoAberto, publico: { id: d.p, tirar: true } }, 'Público apagado.', { onde: `Mercado › ${nichoAberto} › Públicos e personas`, titulo: `Público de ${nichoAberto}`, trecho: p?.nome || p?.problema || '' }); },
   filtronicho: d => { fNicho[d.k] = fNicho[d.k] === d.v ? '' : d.v; desenhar(); },
   maisfiltronicho: () => { fNichoAberto = !fNichoAberto; desenhar(); },
   limparfiltronicho: () => { Object.keys(fNicho).forEach(k => { fNicho[k] = ''; }); fJornada.mercado = jornadaLimpa(); desenhar(); },
   excluirconjunto: async (d, b) => {
     const nome = E.config.conjuntos.find(c => c.id === d.v)?.nome;
     if (filtro.conjunto === d.v) filtro.conjunto = '';
-    if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { titulo: `Conjunto ${nome}` })) $('#reuniao').close();
+    if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { onde: 'Mercado › Conjuntos', titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
-  excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { titulo: `Tipo de mensagem ${nome}` }); },
-  trazerlixo: d => agir('desfazer_acao', { lixo: d.v }),
+  excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
+  abrirlixeira: () => { pintarLixeira(); $('#lixeira').showModal(); },
+  fecharlixeira: () => $('#lixeira').close(),
+  trazerlixo: d => agir('desfazer_acao', { lixo: d.v }, null, true),
   limparlixeira: async () => {
     const n = E.lixeira.length, sim = await perguntar(`<div class="pilha"><h2>Limpar a lixeira?</h2><p>${n === 1 ? 'O item some' : `Os ${n} itens somem`} de vez, com fotos e áudios.</p><div class="linha"><button class="perigo forte-perigo" data-escolha="sim">Limpar lixeira</button><button class="texto" data-escolha="">Cancelar</button></div></div>`);
     if (sim) { const r = await agir('limpar_lixeira', { tudo: true }); if (r) await apagarAnexos(r.anexos); }
@@ -4543,14 +4586,14 @@ const FORMS = {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para excluir.', true);
     const id = f.dataset.id, nome = nomeFluxo(id);
     $('#reuniao').close();
-    if (await apagar('excluir_fluxo', { id }, `Fluxo ${nome} excluído.`, { titulo: `Fluxo ${nome}` })) { fluxoAberto = null; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); }
+    if (await apagar('excluir_fluxo', { id }, `Fluxo ${nome} excluído.`, { onde: 'Fluxos', titulo: `Fluxo ${nome}` })) { fluxoAberto = null; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); }
   },
   apagar: async f => {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para apagar.', true);
     $('#reuniao').close();
     const ids = [].concat(reuniaoDe);
-    if (ids.length === 1) { if ($('#ficha').open && fichaId === ids[0]) $('#ficha').close(); const nome = lead(ids[0]).empresa; await apagar('apagar_lead', { lead: ids[0] }, `${nome} apagado.`, { titulo: `Lead ${nome}` }); }
-    else { ids.forEach(id => sel.delete(id)); await apagar('apagar_varios', { leads: ids }, `${ids.length} leads apagados.`, { titulo: `${ids.length} leads`, trecho: ids.map(id => lead(id)?.empresa).filter(Boolean).join(', ') }); }
+    if (ids.length === 1) { if ($('#ficha').open && fichaId === ids[0]) $('#ficha').close(); const l = lead(ids[0]), nome = l.empresa, lugar = l.sequencia ? `Fluxos › ${nomeFluxo(l.sequencia)} › ${N.NOME_COLUNA(N.colunaDoLead(l))}` : 'Leads, sem fluxo'; await apagar('apagar_lead', { lead: ids[0] }, `${nome} apagado.`, { onde: lugar, titulo: `Lead ${nome}` }); }
+    else { ids.forEach(id => sel.delete(id)); await apagar('apagar_varios', { leads: ids }, `${ids.length} leads apagados.`, { onde: [...new Set(ids.map(id => lead(id)?.sequencia))].map(nomeFluxo).map(n => n === 'Sem fluxo' ? 'Leads, sem fluxo' : `Fluxos › ${n}`).join(' e '), titulo: `${ids.length} leads`, trecho: ids.map(id => lead(id)?.empresa).filter(Boolean).join(', ') }); }
     ids.forEach(id => sel.delete(id));
   },
   parte: async f => {
@@ -4702,7 +4745,7 @@ $('#ficha').addEventListener('close', () => {
   $('#ficha').innerHTML = '';
   carregar(); // a ficha pode ter mudado o que a agenda mostra
 });
-for (const d of ['#reuniao', '#claude', '#pergunta']) $(d).addEventListener('close', () => ($('#ficha[open]') || document.body).append($('#avisos')));
+for (const d of ['#reuniao', '#claude', '#pergunta', '#lixeira']) $(d).addEventListener('close', () => ($('#lixeira[open]') || $('#ficha[open]') || document.body).append($('#avisos')));
 
 $('#reuniao').addEventListener('close', async () => { // fechou a janela da ficha do nicho
   if (!nichoAberto || nichoEm !== 'janela') return;
