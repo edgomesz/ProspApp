@@ -3844,8 +3844,8 @@ const botaoFav = (n, id = '') => { const fav = N.fichaNicho(E.config, n).favorit
 function linhaNicho(n) {
   const m = N.fichaNicho(E.config, n).marcas, feitas = Object.keys(m).length, q = E.leads.filter(l => semAcento(l.nicho) === semAcento(n)).length, atual = n === nichoAberto;
   const jornada = N.nomeJornada(N.fichaNicho(E.config, n)), nome = k => k === 'jornada' ? jornada : m[k] && N.MARCAS_NICHO[k].ops[m[k]][1], leads = q === 1 ? '1 lead' : `${q} leads`;
-  const resumo = ['jornada', 'resultado', 'trabalho', 'cobrar'].map(nome).filter(Boolean).join(' · ') || (feitas ? `${feitas} de ${CHAVES_MARCAS.length} marcações` : 'Falta avaliar');
-  return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem anotações no contexto" ${N.fichaNicho(E.config, n).historico.length ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc(`${nome('jornada') || (feitas ? 'Jornada não marcada' : 'Falta avaliar')} · ${leads}`)}</span></span></span>
+  const resumo = ['jornada', 'resultado', 'trabalho', 'cobrar'].map(nome).filter(Boolean).join(' · ') || (feitas ? `${feitas} de ${CHAVES_MARCAS.length} marcações` : '');
+  return `<div class="linha-nicho${atual ? ' atual' : ''}" data-nicho="${esc(n)}">${botaoFav(n)}<button type="button" class="abre" data-a="abrirnicho" data-v="${esc(n)}" aria-expanded="${atual}"><span class="quem"><strong>${esc(n)}<span class="tem-nota" title="Tem anotações no contexto" ${N.fichaNicho(E.config, n).historico.length ? '' : 'hidden'}>${IC.nota}</span></strong><span class="sub"><span>${esc([nome('jornada'), leads].filter(Boolean).join(' · '))}</span></span></span>
     <span class="extra"><span>${esc(resumo)}</span><span>${leads}</span></span>${IC.seta}</button></div>`;
 }
 function telaMercado() {
@@ -3861,7 +3861,7 @@ function telaMercado() {
     <div class="linha"><button data-a="abrirconjunto" data-v="">Novo conjunto</button><button class="forte" data-a="novonicho">Novo nicho</button></div></div>
   ${E.nichos.length ? `<div class="barra-mercado"><button data-a="verconjuntos" aria-pressed="${porConjunto}">Conjuntos</button><button data-a="filtronicho" data-k="fav" data-v="sim" aria-pressed="${!!fNicho.fav}">Favoritos</button><button class="${ativos ? 'com-filtro' : ''}" data-a="maisfiltronicho" aria-expanded="${fNichoAberto}">Filtros${ativos ? ` (${ativos})` : ''}</button>
     ${filtrando ? '<button class="texto" data-a="limparfiltronicho">Limpar</button>' : ''}<span class="suave pequeno">${visiveis.length} de ${E.nichos.length} ${E.nichos.length === 1 ? 'nicho' : 'nichos'}</span></div>
-  ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca${m.tempo ? ' largo' : ''}"><span>${m.nome}</span>${m.tempo ? filtroJornada('mercado') : segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Sem nenhuma marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Falta avaliar</button></span></div></div>` : ''}` : ''}
+  ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca${m.tempo ? ' largo' : ''}"><span>${m.nome}</span>${m.tempo ? filtroJornada('mercado') : segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Nichos sem marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Sem marcação</button></span></div></div>` : ''}` : ''}
   <div class="mercado${nichoAberto ? ' aberta' : ''}"><div class="col-lista">${lista}${E.nichos.length ? (visiveis.length ? '' : vazio('Nenhum nicho com esse filtro.')) : vazio('Nenhum nicho ainda. Clique em Novo nicho. Um nicho digitado no cadastro do lead também entra aqui sozinho.')}</div>
     <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>`;
 }
@@ -3893,10 +3893,8 @@ function htmlNicho(nicho) {
 }
 const caixaNicho = () => $(nichoEm === 'mercado' ? '#ficha-mercado' : '#reuniao');
 function encherNicho() {
-  const d = caixaNicho(), f = N.fichaNicho(E.config, nichoAberto);
+  const d = caixaNicho();
   d.innerHTML = htmlNicho(nichoAberto);
-  if (!Object.keys(f.marcas).length) $('#nd-marcas', d).open = true;
-  if (f.historico.length) $('#nd-contexto', d).open = true;
   d.scrollTop = 0;
   hidratarAnexos();
 }
