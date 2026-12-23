@@ -278,6 +278,7 @@ button.mini { padding: 5px 12px; font-size: 13px; border-radius: 99px; display: 
 details.dobra > summary { list-style: none; display: flex; align-items: center; gap: 10px; }
 details.dobra > summary::-webkit-details-marker { display: none; }
 details.dobra > summary::before { content: ""; width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--verde-claro) center / 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2317694c' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); transition: transform .2s; }
+[data-tema=escuro] details.dobra > summary::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e2c587' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E"); }
 details.dobra[open] > summary::before { transform: rotate(90deg); }
 /* dados: leitura */
 .leitura dl { margin: 6px 0 0; display: grid; }
@@ -297,9 +298,12 @@ details.dobra[open] > summary::before { transform: rotate(90deg); }
 .compositor .gravando i { width: 10px; height: 10px; border-radius: 50%; background: #e0563f; animation: pulsar 1.2s infinite; }
 .compositor:has(textarea:placeholder-shown) .enviar, .compositor:has(textarea:not(:placeholder-shown)) .mic { display: none; } /* vazio: microfone; com texto: seta */
 /* histórico: contexto do nicho e comentários do lead */
-.historia h4 { margin: 4px 0 12px; font-size: 14px; font-weight: 700; }
-.historia h4::first-letter { text-transform: uppercase; }
-.historia ol { list-style: none; margin: 0 0 0 5px; padding: 0 0 0 20px; border-left: 2px solid var(--linha); }
+.historia { display: grid; gap: 6px; }
+.dia-historia > summary { font-size: 14px !important; padding: 5px 0; }
+.dia-historia > summary > span:first-child::first-letter { text-transform: uppercase; }
+.dia-historia > summary > span:first-child { display: inline-block; }
+.dia-historia > ol { margin-top: 10px; }
+.historia ol { list-style: none; margin: 0 0 0 11px; padding: 0 0 0 20px; border-left: 2px solid var(--linha); }
 .historia li { position: relative; padding-bottom: 18px; }
 .historia li::before { content: ""; position: absolute; left: -26px; top: 9px; width: 10px; height: 10px; border-radius: 50%; background: var(--verde); }
 .historia .com-topo time { font-size: 12.5px; color: var(--suave); }
@@ -309,12 +313,14 @@ details.dobra[open] > summary::before { transform: rotate(90deg); }
 .historia p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
 .filtro-historia { display: flex; flex-wrap: wrap; gap: 6px; }
 .filtro-historia button { padding: 6px 14px; font-size: 13.5px; border-radius: 99px; }
-.tocador { display: flex; align-items: center; gap: 12px; margin-top: 4px; max-width: 380px; }
-.tocador .onda { flex: 1; min-width: 0; height: 30px; }
+.tocador { display: flex; align-items: center; gap: 9px; margin-top: 2px; max-width: 230px; }
+.tocador .onda { flex: 1; min-width: 0; height: 18px; gap: 1.5px; }
 .tocador .onda i { flex: 1; min-width: 1px; width: auto; }
-.tocador .duracao { min-width: 34px; font-size: 13px; color: var(--suave); font-variant-numeric: tabular-nums; }
-.tocador .tocar { width: 40px; height: 40px; }
-.balao .tocador { margin: 0; width: 280px; max-width: 100%; }
+.tocador .duracao { min-width: 28px; font-size: 12px; color: var(--suave); font-variant-numeric: tabular-nums; }
+.tocador .tocar { width: 28px; height: 28px; position: relative; }
+.tocador .tocar::after { content: ""; position: absolute; inset: -8px; } /* área de toque maior que o desenho */
+.tocador .tocar svg { width: 13px; height: 13px; }
+.balao .tocador { margin: 0; width: 210px; max-width: 100%; }
 .massa { position: sticky; top: 64px; z-index: 3; margin-bottom: 12px; padding: 12px 16px; background: #14201b; color: #fff; border: 0; }
 .massa select { width: auto; margin: 0; }
 .massa .texto { color: #9fd8bf; }
@@ -2805,7 +2811,7 @@ function compositor(k, dica, rotulo) {
     <input type="file" id="aq-${esc(k)}" data-arqmsg="${esc(k)}" multiple hidden accept="image/*,audio/*,video/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv">`;
 }
 /* histórico: o mais novo em cima, separado por dia, com filtro por tipo */
-const TIPOS_HISTORIA = { textos: 'Textos', audios: 'Áudios', arquivos: 'Fotos e arquivos' }, filtroHistoria = {};
+const TIPOS_HISTORIA = { textos: 'Textos', audios: 'Áudios', arquivos: 'Fotos e arquivos' }, filtroHistoria = {}, diasMexidos = {}; // dias que você abriu ou fechou à mão
 let editarNota = null; // "destino|posição" da anotação em edição
 const ehAudio = a => a.tipo.startsWith('audio/');
 const temTipo = (x, tipo) => tipo === 'textos' ? !!x.texto : (x.anexos || []).some(a => ehAudio(a) === (tipo === 'audios'));
@@ -2819,7 +2825,7 @@ function historia(k, lista, vazia) {
     return `<li><div class="com-topo"><time>${x.quando ? x.quando.slice(11, 16) : 'Anotação antiga'}${x.editado ? ' <span class="editado">(editado)</span>' : ''}</time>${editando ? '' : `<span class="com-acoes">${som ? `<button type="button" class="ic-com" data-a="baixaraudio" data-v="${som.id}" data-nome="${esc(som.nome)}" aria-label="Baixar áudio" title="Baixar áudio">${IC.baixar}</button>` : ''}${x.texto ? ic('editarnota', x, IC.lapis, 'Editar') : ''}${ic('apagarnota', x, IC.lixo, 'Apagar', 'apagar')}</span>`}</div>
       ${editando ? `<form data-f="nota" ${attr(x)} class="pilha"><textarea id="edita-nota" name="texto" rows="3" aria-label="Editar anotação">${esc(x.texto)}</textarea><div class="linha"><button class="forte mini">Salvar</button><button type="button" class="mini" data-a="editarnota">Cancelar</button></div></form>` : x.texto ? `<p>${esc(x.texto)}</p>` : ''}${(x.anexos || []).map(htmlAnexo).join('')}</li>`; };
   return `<div class="filtro-historia" role="group" aria-label="Mostrar">${[['', 'Tudo'], ...Object.entries(TIPOS_HISTORIA)].map(([v, rot]) => `<button type="button" data-a="filtrohistoria" data-k="${esc(k)}" data-v="${v}" aria-pressed="${tipo === v}">${rot}</button>`).join('')}</div>
-    ${xs.length ? `<div class="historia">${[...dias].map(([d, ns]) => `<h4>${esc(nomeDia(d))}</h4><ol>${ns.map(item).join('')}</ol>`).join('')}</div>` : `<p class="suave pequeno">Nada em ${TIPOS_HISTORIA[tipo].toLowerCase()} ainda.</p>`}`;
+    ${xs.length ? `<div class="historia">${[...dias].map(([d, ns], n) => `<details class="dobra dia-historia" data-dia="${esc(`${k}|${d}`)}" ${diasMexidos[`${k}|${d}`] ?? !n ? 'open' : ''}><summary><span>${esc(nomeDia(d))}</span><span class="suave pequeno">${ns.length}</span></summary><ol>${ns.map(item).join('')}</ol></details>`).join('')}</div>` : `<p class="suave pequeno">Nada em ${TIPOS_HISTORIA[tipo].toLowerCase()} ainda.</p>`}`;
 }
 function mexerNota(k, i, op) { // op: { texto } ou { tirar: true }
   if (k.startsWith('nicho:')) return agir('editar_nicho', { nicho: k.slice(6), anotacao: { i, ...op } });
@@ -2850,7 +2856,7 @@ function envioRapido(t) { // no dia: abre, clica na bolinha, cola, próxima
 let tocando = null, editarParte = null;
 const picos = new Map(), rascunhos = (() => { try { return JSON.parse(guardado.ler('rascunhos') || '{}'); } catch { return {}; } })(); // o que você começou a escrever e não enviou
 function rascunhar(id, v) { if (v.trim()) rascunhos[id] = v; else delete rascunhos[id]; guardado.gravar('rascunhos', Object.keys(rascunhos).length ? JSON.stringify(rascunhos) : ''); }
-const barrasOnda = id => (picos.get(id) || Array(36).fill(.2)).map(v => `<i style="height:${Math.round(4 + v * 20)}px"></i>`).join('');
+const barrasOnda = id => (picos.get(id) || Array(36).fill(.2)).map(v => `<i style="height:${Math.round(15 + v * 85)}%"></i>`).join('');
 async function desenharOnda(id) { // forma real da gravação
   if (picos.has(id)) return;
   picos.set(id, null);
@@ -2889,6 +2895,7 @@ async function somarPartes(k, partes) { // k = "L0001-2"
   return partes.length ? agir('partes', { lead: id, numero: +n, op: 'somar', partes }) : null;
 }
 async function anexarEm(k, arquivos) { // cada arquivo vira um item
+  delete diasMexidos[`${k}|${N.hoje()}`]; // o que acabou de entrar fica à vista
   try {
     const anexos = await guardarArquivos(arquivos);
     if (!anexos.length) return;
@@ -2902,6 +2909,7 @@ async function enviarBalao(k) {
   if (gravandoAudio?.destino === k) return gravandoAudio.stop(); // parar já guarda
   const id = 'tm-' + k, e = document.getElementById(id), texto = e?.value.trim();
   if (!texto) return;
+  delete diasMexidos[`${k}|${N.hoje()}`];
   e.value = ''; rascunhar(id, ''); delete e.dataset.sujo;
   const ok = k.startsWith('nicho:') ? await agir('editar_nicho', { nicho: k.slice(6), anotar: [{ texto }] }) : k.startsWith('com:') ? await agir('comentar', { lead: k.slice(4), texto }) : await somarPartes(k, N.dividir(texto));
   if (!ok) { rascunhar(id, texto); desenhar(); }
@@ -4453,6 +4461,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-a]');
   if (b) ACOES[b.dataset.a](b.dataset, b);
 });
+document.addEventListener('click', e => { const d = e.target.closest?.('.dia-historia > summary')?.parentElement; if (d) diasMexidos[d.dataset.dia] = !d.open; });
 document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f](e.target); });
 
 document.addEventListener('input', e => {
