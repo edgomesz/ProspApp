@@ -4467,6 +4467,28 @@ $('#reuniao').addEventListener('close', async () => { // fechou a janela da fich
   desenhar();
 });
 
+/* clicar fora de qualquer janela fecha, como o Cancelar. Com algo escrito e não salvo, pede um segundo clique */
+const foraDe = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+function perderia(d) {
+  if (d.id === 'reuniao' && nichoAberto && nichoEm === 'janela') return !!$('#ni-novo')?.value.trim(); // o resto da ficha do nicho salva sozinho
+  if (d.id === 'ficha' && (pendentesAnexo.length || (gravandoAudio && !gravandoAudio.destino))) return true;
+  return $$('form:not([data-f=apagar]) :is(input, textarea, select), #cl-resposta', d).some(x => x.type === 'file' ? false : ['checkbox', 'radio'].includes(x.type) ? x.checked !== x.defaultChecked
+    : x.tagName === 'SELECT' ? x.value !== (([...x.options].find(o => o.defaultSelected) || x.options[0])?.value ?? '') : x.value !== x.defaultValue) || !!$('.multi[data-sujo]', d);
+}
+let apertouFora = null, avisouFora = { d: null, ate: 0 };
+document.addEventListener('pointerdown', e => { // precisa apertar e soltar fora: selecionar texto e soltar fora não fecha
+  const d = e.target;
+  apertouFora = d.matches?.('dialog[open]') && e.button === 0 && foraDe(d, e) && !selAberto && !$('details.menu[open]', d) ? d : null;
+}, true);
+document.addEventListener('click', e => {
+  const d = apertouFora;
+  apertouFora = null;
+  if (!d || e.target !== d || !d.open || !foraDe(d, e)) return;
+  if (perderia(d) && !(avisouFora.d === d && Date.now() < avisouFora.ate)) { avisouFora = { d, ate: Date.now() + 5000 }; return avisar('Você tem algo sem salvar. Clique fora de novo para sair mesmo assim.'); }
+  avisouFora = { d: null, ate: 0 };
+  d.close();
+});
+
 /* arrastar cartões no pipeline */
 document.addEventListener('dragstart', e => {
   const camada = e.target.closest?.('.camada');
