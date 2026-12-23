@@ -157,6 +157,30 @@ dialog[open] ~ #atalho-dados { display: none; }
 .desfazer button:hover, [data-tema=escuro] .desfazer button:hover { background: rgba(255, 255, 255, .12); color: #fff; }
 .abre-lixeira, [data-tema=escuro] .abre-lixeira { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font-size: 17px; font-weight: 700; background: var(--painel); }
 .abre-lixeira span:last-of-type { margin-left: auto; }
+/* fluxo aberto: uma linha de topo e a pipeline logo abaixo */
+main:has(.tela-fluxo) { max-width: 1560px; padding-top: 16px; }
+.tela-fluxo { padding-bottom: 120px; }
+.tela-fluxo .coluna { min-height: 340px; }
+.topo-fluxo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
+.topo-fluxo > div:first-child { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.topo-fluxo h1 { font-size: 22px; overflow-wrap: anywhere; }
+.topo-fluxo .texto { font-size: 13.5px; padding-left: 0; }
+.acoes-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acoes-topo #botao-filtros { display: contents; }
+.acoes-topo button.com-filtro { color: var(--verde); border-color: var(--verde); background: var(--verde-claro); }
+.acoes-topo button b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 11px; padding: 0 5px; }
+.acoes-topo .ic-topo { width: 34px; height: 34px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; }
+.acoes-topo .busca-topo { width: 250px; margin: 0; padding: 7px 12px; font-size: 14px; border-radius: 99px; animation: abre-busca .22s ease-out; }
+@keyframes abre-busca { from { width: 34px; opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .acoes-topo .busca-topo { animation: none; } }
+/* configuração do fluxo: janela grande por cima da pipeline */
+#config-fluxo { width: min(1080px, 95vw); height: 90dvh; max-width: none; max-height: none; padding: 0; border-radius: var(--raio); overflow: hidden; background: var(--fundo); }
+#config-fluxo > .janela { height: 100%; display: flex; flex-direction: column; }
+#config-fluxo header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 24px; background: var(--painel); border-bottom: 1px solid var(--linha); }
+#config-fluxo header h2 { font-size: 20px; overflow-wrap: anywhere; }
+#config-fluxo form { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 0; }
+#config-fluxo form > :last-child { position: sticky; bottom: 0; margin: 18px -24px 0; padding: 12px 24px; background: var(--painel); border-top: 1px solid var(--linha); }
+@media (max-width: 760px) { #config-fluxo header, #config-fluxo form { padding-left: 14px; padding-right: 14px; } #config-fluxo form > :last-child { margin-left: -14px; margin-right: -14px; padding-left: 14px; padding-right: 14px; } }
 #lixeira { width: min(1180px, 95vw); height: 90dvh; max-width: none; max-height: none; padding: 0; border-radius: var(--raio); overflow: hidden; }
 #lixeira > div:not(#avisos) { height: 100%; display: flex; flex-direction: column; }
 #lixeira header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 18px 24px; border-bottom: 1px solid var(--linha); }
@@ -397,7 +421,7 @@ input.marca:focus { box-shadow: 0 0 0 3px var(--verde-claro); outline: none; }
 [data-tema=escuro] .pipeline::-webkit-scrollbar-thumb { background-color: rgba(214, 178, 106, .25); }
 [data-tema=escuro] .pipeline:hover::-webkit-scrollbar-thumb { background-color: rgba(214, 178, 106, .5); }
 /* filtros escondidos */
-.barra-filtros { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.barra-filtros { flex-direction: row-reverse; justify-content: flex-end; display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
 .barra-filtros button.mini { color: var(--suave); }
 .barra-filtros button.com-filtro { color: var(--verde); border-color: var(--verde); background: var(--verde-claro); }
 .barra-filtros b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; border-radius: 9px; background: var(--verde); color: #fff; font-size: 11px; padding: 0 5px; }
@@ -836,6 +860,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="reuniao" aria-label="Agendar reunião"></dialog>
 <dialog id="claude" aria-label="Pedir ao Claude"></dialog>
 <dialog id="lixeira" aria-label="Lixeira"></dialog>
+<dialog id="config-fluxo" aria-label="Configurar o fluxo"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -2523,7 +2548,7 @@ const pedida = location.hash.slice(1);
 let aba = ABAS[pedida] ? pedida : ANTIGAS[pedida] || 'agenda';
 let fichaId = null, reuniaoDe = null, repetido = false;
 let novoAberto = false, novoFluxo = '', diaSel = null, mesCal = null;
-let fluxoAberto = null, fluxoAba = 'pipeline'; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
+let fluxoAberto = null; // fluxo aberto na aba Fluxos ('todos' = pipeline geral, 'novo' = criando)
 const sel = new Set(); // leads marcados para ações em massa // formulário de novo lead; dia e mês escolhidos no calendário
 let editandoSeq = false; // configuração de fluxo com mudanças ainda não salvas
 const filtro = { busca: '', etapa: '', situacao: '', conjunto: '', nicho: '', cidade: '', bairro: '', insta: '', whats: '', site: '', nota: '', aval: '', prio: '', nfav: '', ...Object.fromEntries(Object.keys(N.MARCAS_NICHO).map(k => ['n_' + k, ''])) };
@@ -2824,7 +2849,7 @@ function avisar(texto, erro = false) {
   d.textContent = texto;
   if (erro) d.className = 'erro';
   // com um diálogo aberto, o aviso precisa estar dentro dele para aparecer por cima
-  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
   $('#avisos').append(d);
   while ($$('#avisos > :not(#desfazeres)').length > 3) $('#avisos > :not(#desfazeres)').remove();
   setTimeout(() => d.remove(), Math.max(4000, texto.length * 75));
@@ -2833,7 +2858,7 @@ function avisarDesfazer(texto, volta) { // pequeno, embaixo à esquerda; some em
   const d = document.createElement('div');
   d.className = 'desfazer';
   d.innerHTML = `<svg aria-hidden="true"><rect/><rect class="anda" pathLength="1"/></svg><span>${esc(texto)}</span><button type="button">Desfazer</button>`;
-  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
   if (!$('#desfazeres')) $('#avisos').append(Object.assign(document.createElement('div'), { id: 'desfazeres' }));
   $('#desfazeres').append(d);
   const tempo = $('.anda', d).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 5000, fill: 'forwards' });
@@ -3235,6 +3260,8 @@ const IC = {
   baixo: SVG('<path d="M6 9l6 6 6-6"/>', 14),
   pasta: SVG('<path d="M3 6.500h6l2 2.500h10v10H3z"/>', 14),
   arquivo: SVG('<path d="M6 3h8l4 4v14H6zM14 3v4h4"/>'),
+  lupa: SVG('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 17),
+  engrenagem: SVG('<circle cx="12" cy="12" r="3.2"/><path d="M19.400 15a1.650 1.650 0 0 0 .33 1.820l.06.06a2 2 0 1 1-2.830 2.830l-.06-.06a1.650 1.650 0 0 0-2.800 1.170V21a2 2 0 1 1-4 0v-.09a1.650 1.650 0 0 0-2.880-1.110l-.06.06a2 2 0 1 1-2.830-2.830l.06-.06A1.650 1.650 0 0 0 3.090 14H3a2 2 0 1 1 0-4h.09a1.650 1.650 0 0 0 1.110-2.880l-.06-.06a2 2 0 1 1 2.830-2.830l.06.06A1.650 1.650 0 0 0 10 3.090V3a2 2 0 1 1 4 0v.09a1.650 1.650 0 0 0 2.880 1.110l.06-.06a2 2 0 1 1 2.830 2.830l-.06.06A1.650 1.650 0 0 0 20.910 10H21a2 2 0 1 1 0 4h-.09a1.650 1.650 0 0 0-1.510 1z"/>', 17),
   restaurar: SVG('<path d="M4 4v6h6"/><path d="M4.600 10a8 8 0 1 1-.5 4"/>', 16),
   estrela: SVG('<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1L3.2 9.6l6.1-.8z"/>', 21),
   play: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
@@ -3276,14 +3303,16 @@ function nichoCombina(nicho, fav, quer) { // o nicho passa no filtro de favorito
   return (!fav || f.favorito) && ks.every(k => k === 'jornada' ? N.jornadaPassa(f, quer(k)) : f.marcas[k] === quer(k));
 }
 const CHAVES_FILTRO = ['nfav', ...CHAVES_MARCAS.map(k => 'n_' + k), 'conjunto', 'nicho', 'cidade', 'bairro', 'insta', 'whats', 'site', 'nota', 'aval', 'prio', 'etapa', 'situacao'];
-function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica acima do buscar
-  const ativos = CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
+const filtrosAtivos = leads => CHAVES_FILTRO.filter(k => (leads || !['etapa', 'situacao'].includes(k)) && filtro[k]).length;
+function botaoFiltros(leads) { const n = filtrosAtivos(leads); return `${n ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}<button class="mini${n ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${n ? ` <b>${n}</b>` : ''}</button>`; }
+function painelFiltros(leads) { // grupos de filtro; em Leads vem com o botão, no fluxo o botão fica no topo
+  const ativos = filtrosAtivos(leads);
   const lista = c => [...new Map(E.leads.filter(l => l[c]).map(l => [semAcento(l[c]), l[c]])).values()].sort((x, y) => x.localeCompare(y));
   const caixa = (k, rot, ops) => `<select class="sel-filtro" data-filtro="${k}" aria-label="${rot}">${opcoes([['', rot], ...ops], filtro[k])}</select>`;
   const seg = (k, rot) => `<div class="seg-linha"><span>${rot}</span><span class="seg-f" role="group" aria-label="${rot}">${[['sim', 'Tem'], ['nao', 'Não']].map(([v, t]) => `<button data-a="filtroval" data-k="${k}" data-v="${v}" aria-pressed="${filtro[k] === v}">${t}</button>`).join('')}</span></div>`;
   const avalDigitada = AVALS.some(([v]) => v === filtro.aval) ? '' : filtro.aval;
   const notaDigitada = NOTAS.some(([v]) => v === filtro.nota) ? '' : filtro.nota;
-  return `<div class="barra-filtros"><button class="mini${ativos ? ' com-filtro' : ''}" data-a="filtros" aria-expanded="${filtrosAbertos}">${IC.filtro} Filtros${ativos ? ` <b>${ativos}</b>` : ''}</button>${ativos ? '<button class="texto pequeno" data-a="limparfiltros">Limpar filtros</button>' : ''}</div>
+  return `${leads ? `<div class="barra-filtros">${botaoFiltros(true)}</div>` : ''}
   ${filtrosAbertos ? `<div class="grupos-filtro${leads ? '' : ' tres'}">
     <div class="grupo-f"><span class="titulo-f">Onde está</span>${E.config.conjuntos.length ? caixa('conjunto', 'Conjunto de nichos', E.config.conjuntos.map(c => [c.id, c.nome])) : ''}${caixa('nicho', 'Nicho', E.nichos.map(n => [n, n]))}${caixa('cidade', 'Cidade', lista('cidade').map(c => [c, c]))}${caixa('bairro', 'Bairro', lista('bairro').map(c => [c, c]))}</div>
     <div class="grupo-f"><span class="titulo-f">Contatos</span>${seg('insta', 'Instagram')}${seg('whats', 'WhatsApp')}${seg('site', 'Site')}</div>
@@ -3305,6 +3334,7 @@ function painelFiltros(leads) { // botão "Filtros" que abre os grupos; fica aci
 function atualizarFiltros() {
   $('#linhas').innerHTML = conteudoLeads();
   if ($('#filtros')) $('#filtros').innerHTML = painelFiltros(aba === 'leads');
+  if ($('#botao-filtros')) $('#botao-filtros').innerHTML = botaoFiltros(false);
   if ($('#barra-massa')) $('#barra-massa').innerHTML = barraMassa('leads');
 }
 function filtrados() {
@@ -3389,10 +3419,7 @@ function pipeline(fluxoId) {
   const geral = fluxoId === 'todos';
   const todos = E.leads.filter(x => !x.arquivado && x.sequencia && (geral || x.sequencia === fluxoId) && filtroTexto(x));
   const leads = todos.filter(x => !x.invalido), ruins = todos.filter(x => x.invalido);
-  return `<div class="linha entre" style="margin-bottom:8px"><p class="suave pequeno">Arraste os cartões entre as colunas. Mais opções nos três pontinhos.</p>
-    <div class="linha" style="gap:6px">${geral ? '' : `<button class="mini" data-a="importarleads" data-v="${fluxoId}">Importar</button><button class="mini" data-a="exportarfluxoleads" data-v="${fluxoId}">Exportar</button><button class="mini forte" data-a="novo" data-v="${fluxoId}">+ Novo lead</button>`}
-    ${menu('Opções do pipeline', `<button data-a="selecionar">${modoSel ? 'Sair da seleção' : 'Selecionar vários'}</button>`)}</div></div>
-  ${barraMassa('pipeline')}
+  return `${barraMassa('pipeline')}
   <div class="pipeline">${COLUNAS().map(([k, n]) => {
     const aqui = leads.filter(l => colunaDe(l) === k);
     const total = k === 'fechado' ? aqui.reduce((s, l) => s + (l.venda ? l.venda.total ?? l.venda.mensal : 0), 0) : 0;
@@ -3765,18 +3792,26 @@ function configFluxo(f) {
     <div class="linha entre"><button class="forte">Salvar fluxo</button>${f.id && E.config.sequencias.length > 1 ? '<button type="button" class="perigo" data-a="excluirfluxo">Excluir fluxo</button>' : ''}</div>
   </form>`;
 }
+let buscaAberta = false; // a lupa do topo abre o campo de busca
 function telaFluxo() {
-  const geral = fluxoAberto === 'todos', novo = fluxoAberto === 'novo';
-  const f = novo ? { nome: '', passos: [{ dia: 1, tipo: '', canal: 'WhatsApp' }], fim: { acao: 'nada', dias: 30, destino: '' }, regras: [] } : E.config.sequencias.find(s => s.id === fluxoAberto);
-  const pos = !geral && !novo ? E.config.sequencias.indexOf(f) : -1;
-  if (novo) fluxoAba = 'config';
-  const ativos = E.leads.filter(l => l.sequencia && (geral || l.sequencia === fluxoAberto) && !l.arquivado).length;
-  return `<div class="cab"><div><button class="texto" data-a="voltarfluxos" style="padding-left:0">← Todos os fluxos</button>
-    <h1>${geral ? 'Pipeline geral' : novo ? 'Novo fluxo' : esc(f.nome)}</h1>
-    <p>${geral ? `Todos os fluxos juntos: ${ativos} leads.` : novo ? 'Monte as mensagens e diga o que acontece no fim.' : `${ativos} ${ativos === 1 ? 'lead' : 'leads'}. ${resumoFim(f)}`}</p></div>
-    ${geral || novo ? '' : `<div class="linha" role="group" aria-label="Ver">${[['pipeline', 'Pipeline'], ['config', 'Configurar']].map(([k, n]) => `<button data-a="fluxoaba" data-v="${k}" aria-pressed="${fluxoAba === k}">${n}</button>`).join('')}</div>`}</div>
-  ${!novo && !geral && fluxoAba === 'pipeline' && novoAberto && novoFluxo === fluxoAberto ? blocoNovo() : ''}
-  ${!novo && (geral || fluxoAba === 'pipeline') ? `<div id="filtros">${painelFiltros(false)}</div><div class="busca"><input id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Buscar por empresa, bairro, decisor" aria-label="Buscar"></div><div id="linhas">${pipeline(fluxoAberto)}</div>` : configFluxo(f)}`;
+  const geral = fluxoAberto === 'todos', voltar = '<button class="texto" data-a="voltarfluxos">← Todos os fluxos</button>';
+  if (fluxoAberto === 'novo') return `<div class="cab"><div>${voltar}<h1>Novo fluxo</h1><p>Monte as mensagens e diga o que acontece no fim.</p></div></div>
+    ${configFluxo({ nome: '', passos: [{ dia: 1, tipo: '', canal: 'WhatsApp' }], fim: { acao: 'nada', dias: 30, destino: '' }, regras: [] })}`;
+  const id = fluxoAberto, busca = buscaAberta || !!filtro.busca, ic = (a, svg, rot, extra = '') => `<button class="ic-topo" data-a="${a}" aria-label="${rot}" title="${rot}" ${extra}>${svg}</button>`;
+  return `<div class="tela-fluxo"><div class="topo-fluxo"><div>${voltar}<h1>${geral ? 'Pipeline geral' : esc(nomeFluxo(id))}</h1></div>
+    <div class="acoes-topo">${geral ? '' : `<button class="mini" data-a="importarleads" data-v="${id}">Importar</button><button class="mini" data-a="exportarfluxoleads" data-v="${id}">Exportar</button><button class="mini forte" data-a="novo" data-v="${id}">+ Novo lead</button>`}
+      <span id="botao-filtros">${botaoFiltros(false)}</span>${busca ? `<input class="busca-topo" id="f-busca" data-filtro="busca" value="${esc(filtro.busca)}" placeholder="Empresa, bairro, decisor" aria-label="Buscar leads neste quadro">` : ''}${ic('abrirbusca', busca ? IC.x : IC.lupa, busca ? 'Fechar a busca' : 'Buscar', `aria-expanded="${busca}"`)}
+      ${geral ? '' : ic('configfluxo', IC.engrenagem, 'Configurar o fluxo')}${menu('Opções do pipeline', `<button data-a="selecionar">${modoSel ? 'Sair da seleção' : 'Selecionar vários'}</button>`)}</div></div>
+  ${!geral && novoAberto && novoFluxo === id ? blocoNovo() : ''}
+  <div id="filtros">${painelFiltros(false)}</div><div id="linhas">${pipeline(id)}</div></div>`;
+}
+function abrirConfigFluxo() {
+  const f = E.config.sequencias.find(x => x.id === fluxoAberto), d = $('#config-fluxo');
+  if (!f) return;
+  editandoSeq = false;
+  d.innerHTML = `<div class="janela"><header><h2>Configurar ${esc(f.nome)}</h2><button type="button" class="ic-ficha fechar-x" data-a="fecharconfig" aria-label="Fechar" title="Fechar">${IC.x}</button></header>${configFluxo(f)}</div>`;
+  d.showModal();
+  $('form', d).scrollTop = 0;
 }
 
 /* ---------- ferramentas ---------- */
@@ -4095,7 +4130,7 @@ function abrirApagarFluxo(id) {
 }
 function abrirNovo(fluxo = '') {
   if ($('#ficha').open) $('#ficha').close();
-  if (fluxo) { if (aba !== 'fluxos') irPara('fluxos'); fluxoAberto = fluxo; fluxoAba = 'pipeline'; }
+  if (fluxo) { if (aba !== 'fluxos') irPara('fluxos'); fluxoAberto = fluxo; }
   else if (aba !== 'leads') irPara('leads');
   if (!novoAberto || novoFluxo !== fluxo) { novoAberto = true; novoFluxo = fluxo; importar = null; $('#tela').innerHTML = ''; desenhar(); }
   $('.novo')?.scrollIntoView({ block: 'start' });
@@ -4334,9 +4369,16 @@ const ACOES = {
     mesCal = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`;
     desenhar();
   },
-  abrirfluxo: d => { invAberto = false; selInv.clear(); fluxoAberto = d.v; fluxoAba = 'pipeline'; editandoSeq = false; sel.clear(); modoSel = false; $('#tela').innerHTML = ''; desenhar(); scrollTo(0, 0); },
+  abrirfluxo: d => { invAberto = false; selInv.clear(); fluxoAberto = d.v; buscaAberta = false; editandoSeq = false; sel.clear(); modoSel = false; $('#tela').innerHTML = ''; desenhar(); scrollTo(0, 0); },
   voltarfluxos: () => { fluxoAberto = null; editandoSeq = false; sel.clear(); $('#tela').innerHTML = ''; desenhar(); },
-  fluxoaba: d => { fluxoAba = d.v; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); },
+  configfluxo: () => abrirConfigFluxo(),
+  fecharconfig: () => fecharComCuidado($('#config-fluxo')),
+  abrirbusca: () => {
+    buscaAberta = !(buscaAberta || filtro.busca); // fechar a busca também limpa o que foi digitado
+    if (!buscaAberta) { filtro.busca = ''; delete $('#f-busca')?.dataset.sujo; }
+    desenhar();
+    if (buscaAberta) $('#f-busca').focus();
+  },
   ordemfluxo: d => agir('ordenar_fluxo', { id: d.v, pos: +d.pos }),
   maispasso: (d, b) => {
     const lista = $('.passos', b.closest('form')), dias = $$('[name=dia]', lista).map(x => +x.value);
@@ -4576,7 +4618,8 @@ const FORMS = {
     const r = await agir('salvar_fluxo', { fluxo: { id, nome: v('nome'), passos, regras, dias_modo, dias_semana, fim: { acao: v('fim_acao'), dias: v('fim_dias') || 0, destino: v('fim_destino') } } }, f);
     if (!r) return;
     editandoSeq = false;
-    if (!id) { fluxoAberto = E.config.sequencias.at(-1).id; fluxoAba = 'pipeline'; }
+    if (!id) fluxoAberto = E.config.sequencias.at(-1).id;
+    if ($('#config-fluxo').open) $('#config-fluxo').close();
     $('#tela').innerHTML = '';
     desenhar();
   },
@@ -4584,7 +4627,7 @@ const FORMS = {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para excluir.', true);
     const id = f.dataset.id, nome = nomeFluxo(id);
     $('#reuniao').close();
-    if (await apagar('excluir_fluxo', { id }, `Fluxo ${nome} excluído.`, { onde: 'Fluxos', titulo: `Fluxo ${nome}` })) { fluxoAberto = null; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); }
+    if (await apagar('excluir_fluxo', { id }, `Fluxo ${nome} excluído.`, { onde: 'Fluxos', titulo: `Fluxo ${nome}` })) { editandoSeq = false; if ($('#config-fluxo').open) $('#config-fluxo').close(); fluxoAberto = null; editandoSeq = false; $('#tela').innerHTML = ''; desenhar(); }
   },
   apagar: async f => {
     if ($('#confirma-apagar').value !== 'DELETE') return avisar('Escreva DELETE, em maiúsculas, para apagar.', true);
@@ -4743,7 +4786,9 @@ $('#ficha').addEventListener('close', () => {
   $('#ficha').innerHTML = '';
   carregar(); // a ficha pode ter mudado o que a agenda mostra
 });
-for (const d of ['#reuniao', '#claude', '#pergunta', '#lixeira']) $(d).addEventListener('close', () => ($('#lixeira[open]') || $('#ficha[open]') || document.body).append($('#avisos')));
+for (const d of ['#reuniao', '#claude', '#pergunta', '#lixeira', '#config-fluxo']) $(d).addEventListener('close', () => ($('#lixeira[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos')));
+$('#config-fluxo').addEventListener('close', () => { editandoSeq = false; $('#config-fluxo').innerHTML = ''; });
+$('#config-fluxo').addEventListener('cancel', e => { e.preventDefault(); fecharComCuidado($('#config-fluxo')); });
 
 $('#reuniao').addEventListener('close', async () => { // fechou a janela da ficha do nicho
   if (!nichoAberto || nichoEm !== 'janela') return;
@@ -4755,9 +4800,15 @@ $('#reuniao').addEventListener('close', async () => { // fechou a janela da fich
 /* clicar fora de qualquer janela fecha, como o Cancelar. Com algo escrito e não salvo, pede um segundo clique */
 const foraDe = (d, e) => { const r = d.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
 function perderia(d) {
+  if (d.id === 'config-fluxo') return editandoSeq;
   if (d.id === 'reuniao' && nichoAberto && nichoEm === 'janela') return !!$('#ni-novo')?.value.trim(); // o resto da ficha do nicho salva sozinho
   return $$('form:not([data-f=apagar], [data-f=apagarfluxo]) :is(input, textarea, select), #cl-resposta', d).some(x => x.type === 'file' ? false : ['checkbox', 'radio'].includes(x.type) ? x.checked !== x.defaultChecked
     : x.tagName === 'SELECT' ? x.value !== (([...x.options].find(o => o.defaultSelected) || x.options[0])?.value ?? '') : x.value !== x.defaultValue) || !!$('.multi[data-sujo]', d);
+}
+function fecharComCuidado(d) { // com algo sem salvar, só fecha na segunda vez
+  if (perderia(d) && !(avisouFora.d === d && Date.now() < avisouFora.ate)) { avisouFora = { d, ate: Date.now() + 5000 }; return avisar('Você tem algo sem salvar. Clique fora de novo para sair mesmo assim.'); }
+  avisouFora = { d: null, ate: 0 };
+  d.close();
 }
 let apertouFora = null, avisouFora = { d: null, ate: 0 };
 document.addEventListener('pointerdown', e => { // precisa apertar e soltar fora: selecionar texto e soltar fora não fecha
@@ -4768,9 +4819,7 @@ document.addEventListener('click', e => {
   const d = apertouFora;
   apertouFora = null;
   if (!d || e.target !== d || !d.open || !foraDe(d, e)) return;
-  if (perderia(d) && !(avisouFora.d === d && Date.now() < avisouFora.ate)) { avisouFora = { d, ate: Date.now() + 5000 }; return avisar('Você tem algo sem salvar. Clique fora de novo para sair mesmo assim.'); }
-  avisouFora = { d: null, ate: 0 };
-  d.close();
+  fecharComCuidado(d);
 });
 
 /* arrastar cartões no pipeline */
