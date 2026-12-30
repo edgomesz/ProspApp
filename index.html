@@ -159,7 +159,8 @@ dialog[open] ~ #atalho-dados { display: none; }
 .abre-lixeira span:last-of-type { margin-left: auto; }
 /* fluxo aberto: uma linha de topo e a pipeline logo abaixo */
 main:has(.tela-fluxo) { max-width: 1560px; padding-top: 16px; }
-.tela-fluxo { padding-bottom: 120px; }
+.tela-fluxo { padding-bottom: 16px; }
+main:has(.tela-fluxo) { padding-bottom: 0; }
 .tela-fluxo .coluna { min-height: 340px; }
 .topo-fluxo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .topo-fluxo > div:first-child { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
@@ -514,6 +515,10 @@ select.sel-oculto { position: absolute !important; opacity: 0 !important; pointe
 #linhas input.marca { width: 16px; height: 16px; margin-top: 3px; }
 .pipeline.movendo { cursor: grabbing; user-select: none; }
 .pipeline .cartao { cursor: grab; }
+/* quadro na altura da tela: cada coluna rola sozinha */
+.tela-fluxo .coluna { display: flex; flex-direction: column; max-height: max(340px, calc(100dvh - var(--topo-quadro, 190px) - 42px)); }
+.tela-fluxo .cartoes { flex: 1; min-height: 0; overflow-y: auto; align-content: start; margin: 0 -4px; padding: 2px 4px; scrollbar-width: thin; scrollbar-color: rgba(23, 105, 76, .3) transparent; }
+[data-tema=escuro] .tela-fluxo .cartoes { scrollbar-color: rgba(214, 178, 106, .3) transparent; }
 .chave { margin-left: auto; display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 6px 4px; font-size: 13px; color: var(--suave); }
 .chave:hover { background: none; border: 0; color: var(--texto); }
 .chave .trilha { width: 42px; height: 24px; border-radius: 99px; background: var(--borda); position: relative; flex: none; }
@@ -2903,6 +2908,7 @@ function pintar(alvo, html) {
   const foco = alvo.contains(document.activeElement) ? document.activeElement : null;
   const pos = foco && 'selectionStart' in foco ? [foco.selectionStart, foco.selectionEnd] : null;
   const rolagem = alvo.scrollTop, avisos = $('#avisos'), dentro = alvo.contains(avisos), lado = $('.pipeline', alvo)?.scrollLeft, altoFicha = $('#ficha-mercado', alvo)?.scrollTop;
+  const altos = $$('.coluna', alvo).map(c => [c.dataset.coluna, $('.cartoes', c)?.scrollTop]);
   if (dentro) document.body.append(avisos);
   alvo.innerHTML = html;
   if (dentro && alvo.open) alvo.append(avisos);
@@ -2920,7 +2926,14 @@ function pintar(alvo, html) {
   alvo.scrollTop = rolagem;
   if (altoFicha && $('#ficha-mercado', alvo)) $('#ficha-mercado', alvo).scrollTop = altoFicha;
   if (lado) { const q = $('.pipeline', alvo); if (q) q.scrollLeft = lado; }
+  ajustarQuadro();
+  for (const [k, y] of altos) { const q = y && $(`.coluna[data-coluna="${k}"] .cartoes`, alvo); if (q) q.scrollTop = y; }
 }
+function ajustarQuadro() { // mede onde o quadro começa, para ele caber na tela
+  const q = $('.tela-fluxo .pipeline');
+  if (q) q.style.setProperty('--topo-quadro', Math.round(q.getBoundingClientRect().top + scrollY) + 'px');
+}
+addEventListener('resize', ajustarQuadro);
 function desenhar() {
   if (!E) return;
   const hojeX = itensDoDia(E.hoje);
@@ -4907,11 +4920,12 @@ document.addEventListener('toggle', e => {
 }, true);
 document.addEventListener('scroll', e => { if (!e.target.closest?.('.menu-lista')) $$('details.menu[open]').forEach(m => { m.open = false; }); }, true);
 
-/* pipeline: arrastar o fundo com o mouse e rolar com a rodinha para os lados */
+/* pipeline: arrastar o fundo com o mouse para os lados */
 let pan = null;
 document.addEventListener('pointerdown', e => {
   const q = e.target.closest?.('.pipeline');
   if (!q || e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('.cartao, button, select, input, a, label, .menu')) return;
+  if (e.target.matches('.cartoes') && e.offsetX >= e.target.clientWidth) return; // barra de rolagem da coluna
   e.preventDefault();
   pan = { q, x: e.clientX, inicio: q.scrollLeft };
   q.classList.add('movendo');
@@ -4920,14 +4934,6 @@ document.addEventListener('pointermove', e => { if (pan) pan.q.scrollLeft = pan.
 const soltarPan = () => { if (pan) { pan.q.classList.remove('movendo'); pan = null; } };
 document.addEventListener('pointerup', soltarPan);
 document.addEventListener('pointercancel', soltarPan);
-document.addEventListener('wheel', e => {
-  const q = e.target.closest?.('.pipeline');
-  if (!q || e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-  const max = q.scrollWidth - q.clientWidth;
-  if (max <= 0 || (e.deltaY < 0 && q.scrollLeft <= 0) || (e.deltaY > 0 && q.scrollLeft >= max - 1)) return; // nas pontas, a página rola normal
-  e.preventDefault();
-  q.scrollLeft += e.deltaY;
-}, { passive: false });
 
 let ultimaAutomacao = '';
 async function rodarAutomacao() {
