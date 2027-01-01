@@ -2080,15 +2080,26 @@ function prever(leads, t) {
   const respostas = leads * t.resposta, reunioes = respostas * t.reuniao;
   return { leads, respostas, reunioes, fechamentos: reunioes * t.fechamento, fechamentos_otimista: reunioes * t.fechamento_otimista };
 }
-function metasCalculadas(m, ref = hoje()) { // semana e dia saem do mês, divididos pelos dias de trabalho do mês
+function metasCalculadas(m, ref = hoje()) {
+  // A meta de leads anda em ciclos de 4 semanas de trabalho, contínuos: cada semana começa no
+  // primeiro dia de trabalho marcado, e o ciclo prepara os disparos do mês seguinte.
   let dias = [0, 1, 2, 3, 4, 5, 6].filter(i => ((m.dias_trabalho ?? 31) & (1 << i)) !== 0);
   if (!dias.length) dias = [0, 1, 2, 3, 4];
   const [ini, fim] = mesDe(ref);
   let diasMes = 0;
   for (let d = ini; d <= fim; d = somarDias(d, 1)) if (dias.includes(diaSemana(d))) diasMes++;
-  const porDia = diasMes ? m.leads_mes / diasMes : 0;
+  const ancora = '2026-12-28'; // segunda-feira de referência dos ciclos
+  const diff = Math.round((Date.parse(ref) - Date.parse(ancora)) / 864e5);
+  let base = somarDias(ancora, Math.floor(diff / 28) * 28);
+  if (ref < somarDias(base, dias[0])) base = somarDias(base, -28);
+  const ciclo = { inicio: somarDias(base, dias[0]), fim: somarDias(base, 21 + dias.at(-1)) };
+  const semanaIndice = Math.min(3, Math.max(0, Math.floor((Date.parse(ref) - Date.parse(ciclo.inicio)) / (7 * 864e5))));
+  ciclo.inicioSemana = somarDias(ciclo.inicio, semanaIndice * 7);
+  ciclo.fimSemana = somarDias(ciclo.inicioSemana, dias.at(-1) - dias[0]);
+  ciclo.semanaIndice = semanaIndice;
+  const diasCiclo = 4 * dias.length, porDia = m.leads_mes / diasCiclo;
   const faturamentoMes = m.clientes_desejados * m.ticket;
-  return { dias, diasMes, leadsDia: Math.ceil(porDia), leadsSemana: Math.ceil(porDia) * dias.length, // semana cheia = meta do dia × dias de trabalho
+  return { dias, diasMes, diasCiclo, ciclo, leadsDia: Math.ceil(porDia), leadsSemana: Math.ceil(porDia) * dias.length,
     faturamentoMes, faturamentoSemana: diasMes ? faturamentoMes * dias.length / diasMes : 0 };
 }
 function plano(b) {
@@ -3322,9 +3333,10 @@ function dadosMetas() {
   const daFonte = E.leads.filter(l => !fluxoFonte || l.sequencia === fluxoFonte);
   const dataFonte = l => fluxoFonte ? (l.marcos?.[colunaFonte] || (colunaFonte === 'extraido' ? l.criado_em : '')) : l.criado_em;
   const contar = (ini, fim) => daFonte.filter(l => entre(dataFonte(l), ini, fim)).length;
-  let leadsMes = contar(iniMes, fimMes);
+  const iniCiclo = calc.ciclo.inicio, fimCiclo = calc.ciclo.fim;
+  let leadsMes = contar(iniCiclo, fimCiclo);
   const iniSemMes = iniSem < iniMes ? iniMes : iniSem, fimSemMes = fimSem > fimMes ? fimMes : fimSem; // semana quebrada só conta os dias dentro do mês
-  const leadsSemana = contar(iniSemMes, fimSemMes);
+  const leadsSemana = contar(calc.ciclo.inicioSemana, calc.ciclo.fimSemana);
   const leadsHoje = contar(E.hoje, E.hoje);
   const estoque = fluxoFonte ? daFonte.filter(l => N.colunaDoLead(l) === colunaFonte).length : null;
   const fechouEm = l => l.venda?.data || l.marcos?.fechado || '';
@@ -3332,15 +3344,13 @@ function dadosMetas() {
   const fatMes = fechMes.reduce((t, l) => t + (l.venda?.mensal || 0), 0);
   const fatSemana = E.leads.filter(l => entre(fechouEm(l), iniSemMes, fimSemMes)).reduce((t, l) => t + (l.venda?.mensal || 0), 0);
   let diasRestantes = 0;
-  for (let d = E.hoje; d <= fimMes; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasRestantes++;
-  let diasTrabalhoSemana = 0; // semana quebrada nas pontas do mês tem meta menor, proporcional
-  for (let d = iniSemMes; d <= fimSemMes; d = N.somarDias(d, 1))
-    if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasTrabalhoSemana++;
-  const metaLeadsSemana = calc.leadsDia * diasTrabalhoSemana;
+  for (let d = E.hoje; d <= fimCiclo; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasRestantes++;
+  const diasTrabalhoSemana = calc.dias.length;
+  const metaLeadsSemana = calc.leadsSemana;
   // sobra carrega: extraiu o dobro numa semana, a seguinte já nasce batida; quando a sobra acaba, volta a precisar extrair
-  const diasTrabalhoAntes = (fim) => { let n = 0; for (let d = iniMes; d < fim; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) n++; return n; };
-  let creditoSemana = Math.max(0, contar(iniMes, N.somarDias(iniSemMes, -1)) - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
-  let creditoHoje = Math.max(0, contar(iniMes, N.somarDias(E.hoje, -1)) - calc.leadsDia * diasTrabalhoAntes(E.hoje));
+  const diasTrabalhoAntes = (fim) => { let n = 0; for (let d = iniCiclo; d < fim; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) n++; return n; };
+  let creditoSemana = Math.max(0, contar(iniCiclo, N.somarDias(calc.ciclo.inicioSemana, -1)) - calc.leadsDia * diasTrabalhoAntes(calc.ciclo.inicioSemana));
+  let creditoHoje = Math.max(0, contar(iniCiclo, N.somarDias(E.hoje, -1)) - calc.leadsDia * diasTrabalhoAntes(E.hoje));
   let progressoSemana = leadsSemana + creditoSemana, progressoHoje = leadsHoje + creditoHoje;
   if (fluxoFonte) {
     // com fonte escolhida, o estoque da coluna conta: lead extraído antes do mês e ainda parado lá vale para a meta.
@@ -3348,12 +3358,12 @@ function dadosMetas() {
     const ordem = N.COLUNAS_FLUXO, idx = ordem.indexOf(colunaFonte);
     const estoqueUtil = daFonte.filter(l => {
       const d = dataFonte(l);
-      if (!d || d > fimMes) return false;
-      if (d >= iniMes || N.colunaDoLead(l) === colunaFonte) return true;
-      return ordem.slice(idx + 1).some(c => (l.marcos?.[c] || '') >= iniMes); // saiu da coluna neste mês: já foi usado, não perde o crédito
+      if (!d || d > fimCiclo) return false;
+      if (d >= iniCiclo || N.colunaDoLead(l) === colunaFonte) return true;
+      return ordem.slice(idx + 1).some(c => (l.marcos?.[c] || '') >= iniCiclo); // saiu da coluna neste ciclo: já foi usado, não perde o crédito
     }).length;
     leadsMes = estoqueUtil;
-    progressoSemana = Math.max(0, estoqueUtil - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
+    progressoSemana = Math.max(0, estoqueUtil - calc.leadsDia * diasTrabalhoAntes(calc.ciclo.inicioSemana));
     progressoHoje = Math.max(0, estoqueUtil - calc.leadsDia * diasTrabalhoAntes(E.hoje));
     creditoSemana = Math.max(0, progressoSemana - leadsSemana);
     creditoHoje = Math.max(0, progressoHoje - leadsHoje);
@@ -3377,7 +3387,7 @@ function telaAgenda() {
   const barra = `<div class="trilho fino"><i style="width:${dm.m.leads_mes ? Math.min(100, dm.leadsMes / dm.m.leads_mes * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
   return `<div class="agenda-layout"><div class="agenda-coluna"><div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
-  <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${dm.leadsMes} de ${dm.m.leads_mes}`, 'leads no mês', barra)}${cartao(pend.length, 'leads sem mensagem')}</section>
+  <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${dm.leadsMes} de ${dm.m.leads_mes}`, 'leads no ciclo', barra)}${cartao(pend.length, 'leads sem mensagem')}</section>
   ${esperando.length ? `<section class="esperando"><div class="esperando-topo"><h2>Esperando você <span>${esperando.length}</span></h2>${temOcultos ? '<button class="esperando-ver-todos" data-a="abriresperando">Ver todos</button>' : ''}</div>
     <ul class="esperando-lista">${esperando.slice(0, limiteLista).map(([l, data]) => itemEsperando(l, data)).join('')}</ul>
     ${temOcultos ? `<div class="esperando-rodape">${esperandoExpandido
@@ -3419,8 +3429,8 @@ function telaMetas() {
     <div class="trilho fino" style="margin:12px 0"><i style="width:${calc.faturamentoMes ? Math.min(100, dm.fatMes / calc.faturamentoMes * 100) : 0}%"></i></div>
     <p class="suave">${m.clientes_desejados} ${m.clientes_desejados === 1 ? 'fechamento' : 'fechamentos'} × ticket de ${reais(m.ticket)} · por semana: ${reais(calc.faturamentoSemana)}</p></section>
   <section class="duas" style="margin-top:8px"><div>
-    ${barraMeta('Leads no mês', `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
-    ${barraMeta('Leads na semana', `${dm.progressoSemana} de ${dm.metaLeadsSemana}`, dm.progressoSemana, dm.metaLeadsSemana, dm.progressoSemana >= dm.metaLeadsSemana ? `meta da semana batida 🎉${dm.fluxoFonte ? ` · estoque de ${dm.estoque} na coluna` : dm.creditoSemana ? ` · sobra de ${dm.creditoSemana} das semanas anteriores` : ''}` : `faltam ${dm.metaLeadsSemana - dm.progressoSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
+    ${barraMeta(`Leads no ciclo (${dia(calc.ciclo.inicio)} a ${dia(calc.ciclo.fim)})`, `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
+    ${barraMeta('Leads na semana', `${dm.progressoSemana} de ${dm.metaLeadsSemana}`, dm.progressoSemana, dm.metaLeadsSemana, dm.progressoSemana >= dm.metaLeadsSemana ? `meta da semana batida 🎉${dm.fluxoFonte ? ` · estoque de ${dm.estoque} na coluna` : dm.creditoSemana ? ` · sobra de ${dm.creditoSemana} das semanas anteriores` : ''}` : `faltam ${dm.metaLeadsSemana - dm.progressoSemana} · semana ${calc.ciclo.semanaIndice + 1} de 4 do ciclo`)}
     ${barraMeta('Leads hoje', `${dm.progressoHoje} de ${calc.leadsDia}`, dm.progressoHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.progressoHoje >= calc.leadsDia ? `meta do dia batida 🎉${dm.fluxoFonte ? ` · estoque de ${dm.estoque} na coluna` : dm.creditoHoje ? ` · sobra de ${dm.creditoHoje} de antes` : ''}` : `faltam ${calc.leadsDia - dm.progressoHoje} hoje`) : 'hoje não é dia de trabalho')}
     ${dm.fluxoFonte ? `<p class="suave pequeno">contando de ${esc(nomeFluxo(dm.fluxoFonte))} › ${esc(N.NOME_COLUNA(dm.colunaFonte))} · estoque na coluna: ${dm.estoque}</p>` : ''}
   </div><div>
