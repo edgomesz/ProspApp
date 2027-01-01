@@ -281,6 +281,11 @@ input[type=file] { padding: 7px; }
 .dias-trabalho input:focus-visible + span { outline: 2px solid var(--verde); outline-offset: 2px; }
 .metas-calculadas { background: var(--verde-claro); border-radius: 14px; padding: 14px 16px; }
 dialog#editar-metas { width: min(520px, 94vw); }
+.meta-leads-linha { display: flex; align-items: end; gap: 8px; }
+.meta-leads-linha label { flex: 1; }
+.engrenagem { flex: none; width: 42px; height: 42px; border-radius: 99px; font-size: 19px; color: var(--suave); background: none; border: 1px solid transparent; }
+.engrenagem:hover, .engrenagem[aria-expanded=true] { color: var(--verde); border-color: var(--borda); background: var(--verde-claro); }
+.fonte-metas { border: 1px solid var(--linha); border-radius: 14px; padding: 14px 16px; display: grid; gap: 12px; }
 h2.mes { font-size: 16px; }
 h2.mes::first-letter { text-transform: uppercase; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -2121,6 +2126,7 @@ function migrar(b) {
   const fs = b.config.sequencias;
   b.config.conjuntos ??= [];
   b.config.metas.dias_trabalho ??= 31; // seg a sex, até ele escolher outros dias na aba Metas
+  b.config.fonte_metas ??= { fluxo: '', coluna: 'extraido' }; // de onde a meta de leads puxa; '' = todos os leads cadastrados
   b.config.notas_nicho ??= {};
   b.config.fichas_nicho ??= {};
   for (const [k, texto] of Object.entries(b.config.notas_nicho)) { // a anotação única virou a primeira do histórico, sem data
@@ -2295,6 +2301,12 @@ function salvarMetas(b, p) {
     throw new Erro('Confira as metas: leads e fechamentos pelo menos 1, ticket a partir de zero e pelo menos um dia de trabalho.');
   }
   m.leads_semana = metasCalculadas(m).leadsSemana; // a semana é calculada, não preenchida
+  if (p.fonte) {
+    const fluxo = String(p.fonte.fluxo || ''), coluna = String(p.fonte.coluna || 'extraido');
+    if (fluxo && !b.config.sequencias.some(f => f.id === fluxo)) throw new Erro('Esse fluxo não existe mais.');
+    if (!COLUNAS_FLUXO.includes(coluna) || coluna === 'perdido') throw new Erro('Coluna desconhecida: ' + coluna);
+    b.config.fonte_metas = { fluxo, coluna };
+  }
   return 'Metas salvas.';
 }
 function salvarPerfil(b, nome) {
@@ -3304,22 +3316,35 @@ function dadosMetas() {
   const m = E.config.metas, calc = N.metasCalculadas(m, E.hoje);
   const [iniMes, fimMes] = N.mesDe(E.hoje), [iniSem, fimSem] = N.semanaDe(E.hoje);
   const entre = (d, ini, fim) => d && d >= ini && d <= fim;
-  const leadsMes = E.leads.filter(l => entre(l.criado_em, iniMes, fimMes)).length;
-  const leadsSemana = E.leads.filter(l => entre(l.criado_em, iniSem, fimSem)).length;
-  const leadsHoje = E.leads.filter(l => l.criado_em === E.hoje).length;
+  const fonteCfg = E.config.fonte_metas || { fluxo: '', coluna: 'extraido' };
+  const fluxoFonte = fonteCfg.fluxo && E.config.sequencias.some(f => f.id === fonteCfg.fluxo) ? fonteCfg.fluxo : '';
+  const colunaFonte = fonteCfg.coluna || 'extraido';
+  const daFonte = E.leads.filter(l => !fluxoFonte || l.sequencia === fluxoFonte);
+  const dataFonte = l => fluxoFonte ? (l.marcos?.[colunaFonte] || (colunaFonte === 'extraido' ? l.criado_em : '')) : l.criado_em;
+  const contar = (ini, fim) => daFonte.filter(l => entre(dataFonte(l), ini, fim)).length;
+  const leadsMes = contar(iniMes, fimMes);
+  const iniSemMes = iniSem < iniMes ? iniMes : iniSem, fimSemMes = fimSem > fimMes ? fimMes : fimSem; // semana quebrada só conta os dias dentro do mês
+  const leadsSemana = contar(iniSemMes, fimSemMes);
+  const leadsHoje = contar(E.hoje, E.hoje);
+  const estoque = fluxoFonte ? daFonte.filter(l => N.colunaDoLead(l) === colunaFonte).length : null;
   const fechouEm = l => l.venda?.data || l.marcos?.fechado || '';
   const fechMes = E.leads.filter(l => entre(fechouEm(l), iniMes, fimMes));
   const fatMes = fechMes.reduce((t, l) => t + (l.venda?.mensal || 0), 0);
-  const fatSemana = E.leads.filter(l => entre(fechouEm(l), iniSem, fimSem)).reduce((t, l) => t + (l.venda?.mensal || 0), 0);
+  const fatSemana = E.leads.filter(l => entre(fechouEm(l), iniSemMes, fimSemMes)).reduce((t, l) => t + (l.venda?.mensal || 0), 0);
   let diasRestantes = 0;
   for (let d = E.hoje; d <= fimMes; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasRestantes++;
   let diasTrabalhoSemana = 0; // semana quebrada nas pontas do mês tem meta menor, proporcional
-  for (let d = iniSem < iniMes ? iniMes : iniSem; d <= (fimSem > fimMes ? fimMes : fimSem); d = N.somarDias(d, 1))
+  for (let d = iniSemMes; d <= fimSemMes; d = N.somarDias(d, 1))
     if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasTrabalhoSemana++;
   const metaLeadsSemana = calc.leadsDia * diasTrabalhoSemana;
+  // sobra carrega: extraiu o dobro numa semana, a seguinte já nasce batida; quando a sobra acaba, volta a precisar extrair
+  const diasTrabalhoAntes = (fim) => { let n = 0; for (let d = iniMes; d < fim; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) n++; return n; };
+  const creditoSemana = Math.max(0, contar(iniMes, N.somarDias(iniSemMes, -1)) - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
+  const creditoHoje = Math.max(0, contar(iniMes, N.somarDias(E.hoje, -1)) - calc.leadsDia * diasTrabalhoAntes(E.hoje));
+  const progressoSemana = leadsSemana + creditoSemana, progressoHoje = leadsHoje + creditoHoje;
   const metaFatSemana = calc.diasMes ? calc.faturamentoMes * diasTrabalhoSemana / calc.diasMes : 0;
   const faltamLeads = Math.max(0, m.leads_mes - leadsMes);
-  return { m, calc, leadsMes, leadsSemana, leadsHoje, fechMes: fechMes.length, fatMes, fatSemana, diasTrabalhoSemana, metaLeadsSemana, metaFatSemana,
+  return { m, calc, leadsMes, leadsSemana, leadsHoje, fluxoFonte, colunaFonte, estoque, creditoSemana, creditoHoje, progressoSemana, progressoHoje, fechMes: fechMes.length, fatMes, fatSemana, diasTrabalhoSemana, metaLeadsSemana, metaFatSemana,
     diasRestantes, faltamLeads, porDiaRestante: diasRestantes ? Math.ceil(faltamLeads / diasRestantes) : faltamLeads,
     hojeTrabalha: calc.dias.includes((new Date(E.hoje + 'T12:00').getDay() + 6) % 7) };
 }
@@ -3353,9 +3378,9 @@ function telaAgenda() {
   </div></div>
   <aside class="agenda-lateral"><h2 class="sr">Calendário</h2>${calendario()}
     <section class="painel meta-hoje"><p class="rotulo-meta">META DE HOJE</p>
-      <p class="numero-meta">${dm.leadsHoje} de ${dm.calc.leadsDia} leads</p>
-      <div class="trilho fino"><i style="width:${dm.calc.leadsDia ? Math.min(100, dm.leadsHoje / dm.calc.leadsDia * 100) : 0}%"></i></div>
-      <p class="suave pequeno" style="margin-top:8px">${dm.hojeTrabalha ? (dm.leadsHoje >= dm.calc.leadsDia ? 'Meta do dia batida. 🎉' : `faltam ${dm.calc.leadsDia - dm.leadsHoje} para o dia`) : 'hoje não é dia de trabalho'}</p>
+      <p class="numero-meta">${dm.progressoHoje} de ${dm.calc.leadsDia} leads</p>
+      <div class="trilho fino"><i style="width:${dm.calc.leadsDia ? Math.min(100, dm.progressoHoje / dm.calc.leadsDia * 100) : 0}%"></i></div>
+      <p class="suave pequeno" style="margin-top:8px">${dm.hojeTrabalha ? (dm.progressoHoje >= dm.calc.leadsDia ? `Meta do dia batida. 🎉${dm.creditoHoje ? ` (sobra de ${dm.creditoHoje} de antes)` : ''}` : `faltam ${dm.calc.leadsDia - dm.progressoHoje} para o dia`) : 'hoje não é dia de trabalho'}</p>
     </section></aside>
   </div>`;
 }
@@ -3379,8 +3404,9 @@ function telaMetas() {
     <p class="suave">${m.clientes_desejados} ${m.clientes_desejados === 1 ? 'fechamento' : 'fechamentos'} × ticket de ${reais(m.ticket)} · por semana: ${reais(calc.faturamentoSemana)}</p></section>
   <section class="duas" style="margin-top:8px"><div>
     ${barraMeta('Leads no mês', `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
-    ${barraMeta('Leads na semana', `${dm.leadsSemana} de ${dm.metaLeadsSemana}`, dm.leadsSemana, dm.metaLeadsSemana, dm.leadsSemana >= dm.metaLeadsSemana ? 'meta da semana batida 🎉' : `faltam ${dm.metaLeadsSemana - dm.leadsSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
-    ${barraMeta('Leads hoje', `${dm.leadsHoje} de ${calc.leadsDia}`, dm.leadsHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.leadsHoje >= calc.leadsDia ? 'meta do dia batida 🎉' : `faltam ${calc.leadsDia - dm.leadsHoje} hoje`) : 'hoje não é dia de trabalho')}
+    ${barraMeta('Leads na semana', `${dm.progressoSemana} de ${dm.metaLeadsSemana}`, dm.progressoSemana, dm.metaLeadsSemana, dm.progressoSemana >= dm.metaLeadsSemana ? `meta da semana batida 🎉${dm.creditoSemana ? ` · sobra de ${dm.creditoSemana} das semanas anteriores` : ''}` : `faltam ${dm.metaLeadsSemana - dm.progressoSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
+    ${barraMeta('Leads hoje', `${dm.progressoHoje} de ${calc.leadsDia}`, dm.progressoHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.progressoHoje >= calc.leadsDia ? `meta do dia batida 🎉${dm.creditoHoje ? ` · sobra de ${dm.creditoHoje} de antes` : ''}` : `faltam ${calc.leadsDia - dm.progressoHoje} hoje`) : 'hoje não é dia de trabalho')}
+    ${dm.fluxoFonte ? `<p class="suave pequeno">contando de ${esc(nomeFluxo(dm.fluxoFonte))} › ${esc(N.NOME_COLUNA(dm.colunaFonte))} · estoque na coluna: ${dm.estoque}</p>` : ''}
   </div><div>
     ${barraMeta('Fechamentos no mês', `${dm.fechMes} de ${m.clientes_desejados}`, dm.fechMes, m.clientes_desejados, faltamFech ? `faltam ${faltamFech}` : 'meta batida 🎉')}
     ${barraMeta('Faturamento na semana', `${reais(dm.fatSemana)} de ${reais(dm.metaFatSemana)}`, dm.fatSemana, dm.metaFatSemana, dm.fatSemana ? '' : 'nenhum fechamento ainda nesta semana')}
@@ -3389,10 +3415,22 @@ function telaMetas() {
     <p style="margin-top:8px">${dm.faltamLeads ? `Faltam <strong>${dm.faltamLeads} leads</strong> em <strong>${dm.diasRestantes} ${dm.diasRestantes === 1 ? 'dia' : 'dias'} de trabalho</strong>: <strong>${dm.porDiaRestante} por dia</strong>.` : 'Meta de leads do mês batida. 🎉'} ${faltamFech ? `Faltam <strong>${faltamFech} ${faltamFech === 1 ? 'fechamento' : 'fechamentos'}</strong>.` : 'Meta de fechamentos batida. 🎉'}</p></section>`;
 }
 function abrirEditarMetas() {
-  const m = E.config.metas, d = $('#editar-metas');
+  const m = E.config.metas, d = $('#editar-metas'), fonte = E.config.fonte_metas || { fluxo: '', coluna: 'extraido' };
   d.innerHTML = `<form data-f="metas" class="pilha">
     <div class="linha entre"><h2>Editar metas</h2><button type="button" class="ic-ficha fechar-x" data-a="fecharmetas" aria-label="Fechar" title="Fechar">✕</button></div>
-    <label>Leads por mês<input id="meta-leads" name="leads_mes" inputmode="numeric" value="${m.leads_mes}" required></label>
+    <div class="meta-leads-linha"><label>Leads por mês<input id="meta-leads" name="leads_mes" inputmode="numeric" value="${m.leads_mes}" required></label>
+    <button type="button" class="engrenagem" data-a="fonte_metas" aria-expanded="false" aria-label="De onde a meta puxa os leads" title="De onde a meta puxa os leads">⚙</button></div>
+    <div class="fonte-metas" id="fonte-metas" hidden>
+      <p class="suave pequeno">De onde a meta de leads puxa os dados:</p>
+      <label>Fluxo<select name="fonte_fluxo">
+        <option value="" ${!fonte.fluxo ? 'selected' : ''}>Todos os leads cadastrados</option>
+        ${E.config.sequencias.map(f => `<option value="${esc(f.id)}" ${fonte.fluxo === f.id ? 'selected' : ''}>${esc(f.nome)}</option>`).join('')}
+      </select></label>
+      <label>Coluna<select name="fonte_coluna">
+        ${N.COLUNAS_FLUXO.filter(c => c !== 'perdido').map(c => `<option value="${c}" ${fonte.coluna === c ? 'selected' : ''}>${esc(N.NOME_COLUNA(c))}</option>`).join('')}
+      </select></label>
+      <p class="suave pequeno">A sobra de uma semana cobre a seguinte: extraiu o dobro, na outra semana não precisa extrair. Quando a sobra acaba, a meta volta a cobrar.</p>
+    </div>
     <div><span class="rotulo">Dias de trabalho</span><div class="dias-trabalho">
       ${NOMES_DIAS.map((nome, i) => `<label><input type="checkbox" name="dia" value="${1 << i}" ${(m.dias_trabalho & (1 << i)) ? 'checked' : ''}><span>${nome}</span></label>`).join('')}
     </div></div>
@@ -4766,6 +4804,7 @@ const ACOES = {
   },
   excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
   editarmetas: () => abrirEditarMetas(),
+  fonte_metas: (d, b) => { const caixa = $('#fonte-metas'); caixa.hidden = !caixa.hidden; b.setAttribute('aria-expanded', String(!caixa.hidden)); },
   fecharmetas: () => $('#editar-metas').close(),
   expandiresperando: () => { esperandoExpandido = !esperandoExpandido; const y = scrollY; desenhar(); scrollTo(0, y); },
   abriresperando: () => { buscaEsperando = ''; pintarEsperando(); $('#esperando-todos').showModal(); if (matchMedia('(pointer: fine)').matches) $('#busca-esperando')?.focus(); },
@@ -4879,7 +4918,8 @@ const FORMS = {
     const numero = nome => Number(String(f.elements[nome].value).trim().replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
     const metas = { leads_mes: numero('leads_mes'), clientes_desejados: numero('clientes_desejados'), ticket: numero('ticket'), dias_trabalho: dias };
     if (Object.values(metas).some(v => !Number.isFinite(v))) return avisar('Preencha as metas com números.', true);
-    if (await agir('salvar_metas', { metas }, f)) $('#editar-metas').close();
+    const fonte = { fluxo: f.elements.fonte_fluxo.value, coluna: f.elements.fonte_coluna.value };
+    if (await agir('salvar_metas', { metas, fonte }, f)) $('#editar-metas').close();
   },
   nicho: async f => {
     const v = $('#novo-nicho').value.trim(), ja = E.nichos.find(n => semAcento(n) === semAcento(v));
