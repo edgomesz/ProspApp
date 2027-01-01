@@ -867,7 +867,10 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 .esperando-item small { font-size: 12px; color: var(--suave); overflow-wrap: anywhere; }
 .esperando-item .acao { font-size: 12.5px; font-weight: 600; color: var(--verde); }
 .esperando-corpo .acao { grid-column: 2; font-size: 12px; }
-.esperando-ocultos { margin-top: 14px; text-align: center; font-size: 13.5px; color: var(--suave); opacity: .65; }
+.esperando-rodape { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 12px; }
+.esperando-ocultos { border: 0; background: none; padding: 4px 0; font-size: 13.5px; color: var(--suave); opacity: .65; text-align: left; }
+.esperando-ocultos:hover { color: var(--verde); opacity: 1; }
+.esperando-rodape .nota { font-size: 13px; color: var(--suave); opacity: .65; }
 #esperando-todos { width: min(1280px, 96vw); height: min(920px, 94dvh); max-width: none; max-height: none; padding: 0; border-radius: 20px; overflow: hidden; background: var(--fundo); }
 .esperando-janela { height: 100%; display: flex; flex-direction: column; }
 .esperando-janela > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 18px 24px; background: var(--painel); border-bottom: 1px solid var(--linha); }
@@ -3219,8 +3222,9 @@ function calendario() {
   </div>`;
 }
 /* “Esperando você”: a Agenda mostra só os primeiros; o resto fica na janela grande */
-const LIMITE_ESPERANDO = 6;
-let buscaEsperando = '';
+const LIMITE_ESPERANDO = 6; // quantos aparecem de cara
+const LIMITE_EXPANDIDO = 100; // até onde a lista abre na própria Agenda; o “Ver todos” não tem limite
+let buscaEsperando = '', esperandoExpandido = false;
 const esperandoAgora = () => ({
   pend: E.leads.filter(l => l.msg_pendente),
   semData: E.leads.filter(l => l.sem_data && !l.msg_pendente),
@@ -3260,16 +3264,20 @@ function telaAgenda() {
   const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
   const { pend, semData } = esperandoAgora();
   const esperando = [...pend.map(l => [l, false]), ...semData.map(l => [l, true])];
-  const ocultos = esperando.length - LIMITE_ESPERANDO;
+  const limiteLista = esperandoExpandido ? LIMITE_EXPANDIDO : LIMITE_ESPERANDO;
+  const ocultos = esperando.length - Math.min(esperando.length, limiteLista);
+  const temOcultos = esperando.length > LIMITE_ESPERANDO;
   const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao && d.acao !== 'claude_toques')).slice(0, 8);
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
   const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
   return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
   <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
-  ${esperando.length ? `<section class="esperando"><div class="esperando-topo"><h2>Esperando você <span>${esperando.length}</span></h2>${ocultos > 0 ? '<button class="esperando-ver-todos" data-a="abriresperando">Ver todos</button>' : ''}</div>
-    <ul class="esperando-lista">${esperando.slice(0, LIMITE_ESPERANDO).map(([l, data]) => itemEsperando(l, data)).join('')}</ul>
-    ${ocultos > 0 ? `<p class="esperando-ocultos">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'}</p>` : ''}</section>` : ''}
+  ${esperando.length ? `<section class="esperando"><div class="esperando-topo"><h2>Esperando você <span>${esperando.length}</span></h2>${temOcultos ? '<button class="esperando-ver-todos" data-a="abriresperando">Ver todos</button>' : ''}</div>
+    <ul class="esperando-lista">${esperando.slice(0, limiteLista).map(([l, data]) => itemEsperando(l, data)).join('')}</ul>
+    ${temOcultos ? `<div class="esperando-rodape">${esperandoExpandido
+      ? `<button class="esperando-ocultos" data-a="expandiresperando" aria-expanded="true">Mostrar menos ▴</button>${ocultos > 0 ? `<span class="nota">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'} aqui (limite de ${LIMITE_EXPANDIDO}) — no “Ver todos” aparecem todos</span>` : ''}`
+      : `<button class="esperando-ocultos" data-a="expandiresperando" aria-expanded="false">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'} ▾</button>`}</div>` : ''}</section>` : ''}
   <div class="agenda">
     <div class="principal">
       ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${htmlDonos(x)}</div>`).join('')}</section>` : ''}
@@ -4644,6 +4652,7 @@ const ACOES = {
     if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { onde: 'Mercado › Conjuntos', titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
   excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
+  expandiresperando: () => { esperandoExpandido = !esperandoExpandido; const y = scrollY; desenhar(); scrollTo(0, y); },
   abriresperando: () => { buscaEsperando = ''; pintarEsperando(); $('#esperando-todos').showModal(); if (matchMedia('(pointer: fine)').matches) $('#busca-esperando')?.focus(); },
   fecharesperando: () => $('#esperando-todos').close(),
   abrirlixeira: () => { pintarLixeira(); $('#lixeira').showModal(); },
