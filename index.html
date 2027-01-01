@@ -2083,7 +2083,7 @@ function metasCalculadas(m, ref = hoje()) { // semana e dia saem do mês, dividi
   for (let d = ini; d <= fim; d = somarDias(d, 1)) if (dias.includes(diaSemana(d))) diasMes++;
   const porDia = diasMes ? m.leads_mes / diasMes : 0;
   const faturamentoMes = m.clientes_desejados * m.ticket;
-  return { dias, diasMes, leadsDia: Math.ceil(porDia), leadsSemana: Math.ceil(porDia * dias.length),
+  return { dias, diasMes, leadsDia: Math.ceil(porDia), leadsSemana: Math.ceil(porDia) * dias.length, // semana cheia = meta do dia × dias de trabalho
     faturamentoMes, faturamentoSemana: diasMes ? faturamentoMes * dias.length / diasMes : 0 };
 }
 function plano(b) {
@@ -3313,8 +3313,13 @@ function dadosMetas() {
   const fatSemana = E.leads.filter(l => entre(fechouEm(l), iniSem, fimSem)).reduce((t, l) => t + (l.venda?.mensal || 0), 0);
   let diasRestantes = 0;
   for (let d = E.hoje; d <= fimMes; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasRestantes++;
+  let diasTrabalhoSemana = 0; // semana quebrada nas pontas do mês tem meta menor, proporcional
+  for (let d = iniSem < iniMes ? iniMes : iniSem; d <= (fimSem > fimMes ? fimMes : fimSem); d = N.somarDias(d, 1))
+    if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasTrabalhoSemana++;
+  const metaLeadsSemana = calc.leadsDia * diasTrabalhoSemana;
+  const metaFatSemana = calc.diasMes ? calc.faturamentoMes * diasTrabalhoSemana / calc.diasMes : 0;
   const faltamLeads = Math.max(0, m.leads_mes - leadsMes);
-  return { m, calc, leadsMes, leadsSemana, leadsHoje, fechMes: fechMes.length, fatMes, fatSemana,
+  return { m, calc, leadsMes, leadsSemana, leadsHoje, fechMes: fechMes.length, fatMes, fatSemana, diasTrabalhoSemana, metaLeadsSemana, metaFatSemana,
     diasRestantes, faltamLeads, porDiaRestante: diasRestantes ? Math.ceil(faltamLeads / diasRestantes) : faltamLeads,
     hojeTrabalha: calc.dias.includes((new Date(E.hoje + 'T12:00').getDay() + 6) % 7) };
 }
@@ -3374,11 +3379,11 @@ function telaMetas() {
     <p class="suave">${m.clientes_desejados} ${m.clientes_desejados === 1 ? 'fechamento' : 'fechamentos'} × ticket de ${reais(m.ticket)} · por semana: ${reais(calc.faturamentoSemana)}</p></section>
   <section class="duas" style="margin-top:8px"><div>
     ${barraMeta('Leads no mês', `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
-    ${barraMeta('Leads na semana', `${dm.leadsSemana} de ${calc.leadsSemana}`, dm.leadsSemana, calc.leadsSemana, dm.leadsSemana >= calc.leadsSemana ? 'meta da semana batida 🎉' : `faltam ${calc.leadsSemana - dm.leadsSemana}`)}
+    ${barraMeta('Leads na semana', `${dm.leadsSemana} de ${dm.metaLeadsSemana}`, dm.leadsSemana, dm.metaLeadsSemana, dm.leadsSemana >= dm.metaLeadsSemana ? 'meta da semana batida 🎉' : `faltam ${dm.metaLeadsSemana - dm.leadsSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
     ${barraMeta('Leads hoje', `${dm.leadsHoje} de ${calc.leadsDia}`, dm.leadsHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.leadsHoje >= calc.leadsDia ? 'meta do dia batida 🎉' : `faltam ${calc.leadsDia - dm.leadsHoje} hoje`) : 'hoje não é dia de trabalho')}
   </div><div>
     ${barraMeta('Fechamentos no mês', `${dm.fechMes} de ${m.clientes_desejados}`, dm.fechMes, m.clientes_desejados, faltamFech ? `faltam ${faltamFech}` : 'meta batida 🎉')}
-    ${barraMeta('Faturamento na semana', `${reais(dm.fatSemana)} de ${reais(calc.faturamentoSemana)}`, dm.fatSemana, calc.faturamentoSemana, dm.fatSemana ? '' : 'nenhum fechamento ainda nesta semana')}
+    ${barraMeta('Faturamento na semana', `${reais(dm.fatSemana)} de ${reais(dm.metaFatSemana)}`, dm.fatSemana, dm.metaFatSemana, dm.fatSemana ? '' : 'nenhum fechamento ainda nesta semana')}
   </div></section>
   <section class="painel"><h2>Para bater a meta</h2>
     <p style="margin-top:8px">${dm.faltamLeads ? `Faltam <strong>${dm.faltamLeads} leads</strong> em <strong>${dm.diasRestantes} ${dm.diasRestantes === 1 ? 'dia' : 'dias'} de trabalho</strong>: <strong>${dm.porDiaRestante} por dia</strong>.` : 'Meta de leads do mês batida. 🎉'} ${faltamFech ? `Faltam <strong>${faltamFech} ${faltamFech === 1 ? 'fechamento' : 'fechamentos'}</strong>.` : 'Meta de fechamentos batida. 🎉'}</p></section>`;
