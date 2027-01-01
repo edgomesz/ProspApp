@@ -259,9 +259,28 @@ input[type=file] { padding: 7px; }
 .chip[aria-pressed=true] span { color: var(--verde); }
 .chip .x { border: 0; background: none; padding: 0 2px; font-size: 16px; line-height: 1; color: var(--suave); }
 .chip .x:hover { color: var(--ruim); }
-.agenda { display: flex; flex-wrap: wrap; gap: 24px; align-items: start; }
-.agenda > .principal { flex: 999 1 520px; min-width: 0; }
-.agenda > aside { flex: 1 1 300px; min-width: 0; }
+.agenda-layout { display: flex; gap: 28px; align-items: start; }
+.agenda-coluna { flex: 1 1 0; min-width: 0; }
+.agenda-lateral { flex: 0 0 340px; min-width: 0; position: sticky; top: 92px; display: grid; gap: 16px; }
+@media (max-width: 900px) { .agenda-layout { flex-direction: column; } .agenda-lateral { position: static; flex: none; width: 100%; } }
+.meta-hoje { background: var(--verde-claro); border: 0; }
+.meta-hoje .rotulo-meta { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--verde); }
+.meta-hoje .numero-meta { font-size: 28px; font-weight: 800; margin: 4px 0 10px; }
+.metas-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; }
+.faturamento { background: var(--verde-claro); border: 0; }
+.faturamento .rotulo-meta { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--verde); }
+.faturamento .valor-meta { font-size: clamp(36px, 6vw, 52px); font-weight: 800; line-height: 1.1; }
+.faturamento .valor-meta small { font-size: 20px; font-weight: 500; color: var(--suave); }
+.progresso-meta { margin-bottom: 22px; }
+.progresso-meta .linha { justify-content: space-between; }
+.dias-trabalho { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.dias-trabalho label { margin: 0; }
+.dias-trabalho input { position: absolute; opacity: 0; pointer-events: none; }
+.dias-trabalho span { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 99px; border: 1.5px solid var(--borda); color: var(--suave); font-weight: 700; cursor: pointer; }
+.dias-trabalho input:checked + span { background: var(--verde); border-color: var(--verde); color: #fff; }
+.dias-trabalho input:focus-visible + span { outline: 2px solid var(--verde); outline-offset: 2px; }
+.metas-calculadas { background: var(--verde-claro); border-radius: 14px; padding: 14px 16px; }
+dialog#editar-metas { width: min(520px, 94vw); }
 h2.mes { font-size: 16px; }
 h2.mes::first-letter { text-transform: uppercase; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
@@ -909,6 +928,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="lixeira" aria-label="Lixeira"></dialog>
 <dialog id="config-fluxo" aria-label="Configurar o fluxo"></dialog>
 <dialog id="esperando-todos" aria-label="Esperando você: todos os leads"></dialog>
+<dialog id="editar-metas" aria-label="Editar metas"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -937,7 +957,8 @@ const CONFIG_PADRAO = {
   "min_extracao": 8.4,
   "min_mensagens": 15,
   "horas_dia": 4,
-  "clientes_desejados": 3
+  "clientes_desejados": 3,
+  "dias_trabalho": 31
  },
  "taxas": {
   "validos": 0.8,
@@ -2054,6 +2075,17 @@ function prever(leads, t) {
   const respostas = leads * t.resposta, reunioes = respostas * t.reuniao;
   return { leads, respostas, reunioes, fechamentos: reunioes * t.fechamento, fechamentos_otimista: reunioes * t.fechamento_otimista };
 }
+function metasCalculadas(m, ref = hoje()) { // semana e dia saem do mês, divididos pelos dias de trabalho do mês
+  let dias = [0, 1, 2, 3, 4, 5, 6].filter(i => ((m.dias_trabalho ?? 31) & (1 << i)) !== 0);
+  if (!dias.length) dias = [0, 1, 2, 3, 4];
+  const [ini, fim] = mesDe(ref);
+  let diasMes = 0;
+  for (let d = ini; d <= fim; d = somarDias(d, 1)) if (dias.includes(diaSemana(d))) diasMes++;
+  const porDia = diasMes ? m.leads_mes / diasMes : 0;
+  const faturamentoMes = m.clientes_desejados * m.ticket;
+  return { dias, diasMes, leadsDia: Math.ceil(porDia), leadsSemana: Math.ceil(porDia * dias.length),
+    faturamentoMes, faturamentoSemana: diasMes ? faturamentoMes * dias.length / diasMes : 0 };
+}
 function plano(b) {
   const m = b.config.metas, t = b.config.taxas, h = hoje();
   const periodo = ([ini, fim], meta) => {
@@ -2063,7 +2095,7 @@ function plano(b) {
     const dias = uteisEntre(somarDias(h > ini ? h : ini, -1), fim, b.config);
     return { inicio: ini, fim, meta, cadastrados, prontos, horas_restantes: minutos / 60, dias_uteis: dias, horas_disponiveis: dias * m.horas_dia, previsao_meta: prever(meta, t), previsao_atual: prever(cadastrados, t) };
   };
-  return { semana: periodo(semanaDe(h), m.leads_semana), mes: periodo(mesDe(h), m.leads_mes), horas_semana_cheia: m.leads_semana * (m.min_extracao + m.min_mensagens) / 60, taxas_reais: taxasReais(b) };
+  return { semana: periodo(semanaDe(h), metasCalculadas(m, h).leadsSemana), mes: periodo(mesDe(h), m.leads_mes), horas_semana_cheia: m.leads_semana * (m.min_extracao + m.min_mensagens) / 60, taxas_reais: taxasReais(b) };
 }
 function usarTaxasReais(b) {
   const r = taxasReais(b), t = b.config.taxas, trocadas = [];
@@ -2088,6 +2120,7 @@ function migrar(b) {
   b.lixeira ??= []; // dados de versões anteriores ganham os campos novos
   const fs = b.config.sequencias;
   b.config.conjuntos ??= [];
+  b.config.metas.dias_trabalho ??= 31; // seg a sex, até ele escolher outros dias na aba Metas
   b.config.notas_nicho ??= {};
   b.config.fichas_nicho ??= {};
   for (const [k, texto] of Object.entries(b.config.notas_nicho)) { // a anotação única virou a primeira do histórico, sem data
@@ -2249,13 +2282,20 @@ function lerNumero(v, nome, min, max, inteiro = false) {
   return inteiro ? Math.trunc(n) : n;
 }
 function salvarMetas(b, p) {
+  const antes = { ...b.config.metas };
   for (const [secao, min, max] of [['metas', -Infinity, Infinity], ['taxas', -Infinity, Infinity], ['regras', 1, 1000]]) {
     for (const [k, v] of Object.entries(p[secao] || {})) {
       if (!(k in b.config[secao])) throw new Erro('Configuração desconhecida: ' + k);
-      b.config[secao][k] = lerNumero(v, k.replace(/_/g, ' '), min, max, secao === 'regras' || k.startsWith('leads_') || k === 'clientes_desejados');
+      b.config[secao][k] = lerNumero(v, k.replace(/_/g, ' '), min, max, secao === 'regras' || k.startsWith('leads_') || k === 'clientes_desejados' || k === 'dias_trabalho');
     }
   }
-  return 'Plano salvo.';
+  const m = b.config.metas;
+  if (m.leads_mes < 1 || m.clientes_desejados < 1 || m.ticket < 0 || m.dias_trabalho < 1 || m.dias_trabalho > 127) {
+    Object.assign(m, antes); // nada muda se a meta vier inválida
+    throw new Erro('Confira as metas: leads e fechamentos pelo menos 1, ticket a partir de zero e pelo menos um dia de trabalho.');
+  }
+  m.leads_semana = metasCalculadas(m).leadsSemana; // a semana é calculada, não preenchida
+  return 'Metas salvas.';
 }
 function salvarPerfil(b, nome) {
   b.config.perfil.nome = String(nome ?? '').trim();
@@ -2565,7 +2605,7 @@ function lerResposta(texto) {
 return {
   hoje, agora, feriados, somarUteis, somarDias, semanaDe, mesDe, br, baseNova, telefone, interpretarTexto, checar, parecidas, desfazer, definirPrimeiroContato,
   reprogramar, iniciarSequencia, adicionarToque, salvarMensagens, marcarEnviado, marcarAgendado, confirmarCancelamento, trocarCanal, novoLead, editarLead,
-  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
+  marcarValido, marcarContatado, voltarEtapa, fecharVenda, arquivarLead, arquivarVarios, comentar, apagarVarios, editarComentario, apagarComentario, salvarCanal, mesesContrato, apagarLead, registrarFeedback, concluirLembrete, dicas, pendentes, agenda, funil, periodos, plano, metasCalculadas, usarTaxasReais, salvarMetas, salvarPerfil, salvarFeriados,
   salvarSequencia, salvarFluxo, exportarFluxo, importarFluxo, dataSugerida, somarFluxo, DIAS_SEMANA, ordenarFluxo, excluirFluxo, moverParaFluxo, aplicarRegra, automatizar, migrar, colunaDoLead, COLUNAS_FLUXO, NOME_COLUNA, fimDoFluxo, salvarTipo, excluirTipo, salvarNichos, exportarParaIA, exportar, lerBackup, montarEstado, PEDIDOS, pedidoParaCopiar, lerResposta, INSTRUCOES, lerLeads, importarLeads, ignorarLeads, mexerPartes, partesDe, dividir, tipoAnexo, VARIOS, salvarConjunto, excluirConjunto, comVolta, desfazerAcao, limparLixeira, DIAS_LIXEIRA, editarNicho, fichaNicho, lerNicho, MARCAS_NICHO, UNIDADES, lerTempo, nomeTempo, nomeJornada, jornadaPassa, notaNicho, noConjunto, acharLead, Erro, FEEDBACKS, ETAPA_DO_FEEDBACK,
 };
 })();
@@ -2589,7 +2629,7 @@ const vazio = t => `<p class="vazio">${t}</p>`;
 const tem = v => !!v && v !== 'não tem'; // "não tem" quer dizer que o lead não tem esse contato
 const semAcento = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-const ABAS = { agenda: 'Agenda', leads: 'Leads', fluxos: 'Fluxos', mercado: 'Mercado', painel: 'Painel', ferramentas: 'Ferramentas', ajustes: 'Ajustes' };
+const ABAS = { agenda: 'Agenda', leads: 'Leads', fluxos: 'Fluxos', metas: 'Metas', mercado: 'Mercado', painel: 'Painel', ferramentas: 'Ferramentas', ajustes: 'Ajustes' };
 const ANTIGAS = { hoje: 'agenda', amanha: 'agenda', novo: 'leads', funil: 'painel', plano: 'painel', cadencia: 'fluxos' }; // links salvos da versão anterior
 let E = null; // estado lido do banco
 const pedida = location.hash.slice(1);
@@ -3260,8 +3300,26 @@ function pintarEsperando() {
   filtrarEsperando();
   if ($('.esperando-corpo', d)) $('.esperando-corpo', d).scrollTop = alto;
 }
+function dadosMetas() {
+  const m = E.config.metas, calc = N.metasCalculadas(m, E.hoje);
+  const [iniMes, fimMes] = N.mesDe(E.hoje), [iniSem, fimSem] = N.semanaDe(E.hoje);
+  const entre = (d, ini, fim) => d && d >= ini && d <= fim;
+  const leadsMes = E.leads.filter(l => entre(l.criado_em, iniMes, fimMes)).length;
+  const leadsSemana = E.leads.filter(l => entre(l.criado_em, iniSem, fimSem)).length;
+  const leadsHoje = E.leads.filter(l => l.criado_em === E.hoje).length;
+  const fechouEm = l => l.venda?.data || l.marcos?.fechado || '';
+  const fechMes = E.leads.filter(l => entre(fechouEm(l), iniMes, fimMes));
+  const fatMes = fechMes.reduce((t, l) => t + (l.venda?.mensal || 0), 0);
+  const fatSemana = E.leads.filter(l => entre(fechouEm(l), iniSem, fimSem)).reduce((t, l) => t + (l.venda?.mensal || 0), 0);
+  let diasRestantes = 0;
+  for (let d = E.hoje; d <= fimMes; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) diasRestantes++;
+  const faltamLeads = Math.max(0, m.leads_mes - leadsMes);
+  return { m, calc, leadsMes, leadsSemana, leadsHoje, fechMes: fechMes.length, fatMes, fatSemana,
+    diasRestantes, faltamLeads, porDiaRestante: diasRestantes ? Math.ceil(faltamLeads / diasRestantes) : faltamLeads,
+    hojeTrabalha: calc.dias.includes((new Date(E.hoje + 'T12:00').getDay() + 6) % 7) };
+}
 function telaAgenda() {
-  const a = E.agenda.hoje, s = E.plano.semana, r = E.plano.taxas_reais;
+  const a = E.agenda.hoje, dm = dadosMetas();
   const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
   const { pend, semData } = esperandoAgora();
   const esperando = [...pend.map(l => [l, false]), ...semData.map(l => [l, true])];
@@ -3270,25 +3328,84 @@ function telaAgenda() {
   const temOcultos = esperando.length > LIMITE_ESPERANDO;
   const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao && d.acao !== 'claude_toques')).slice(0, 8);
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
-  const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
+  const barra = `<div class="trilho fino"><i style="width:${dm.m.leads_mes ? Math.min(100, dm.leadsMes / dm.m.leads_mes * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
-  return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
-  <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
+  return `<div class="agenda-layout"><div class="agenda-coluna"><div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
+  <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${dm.leadsMes} de ${dm.m.leads_mes}`, 'leads no mês', barra)}${cartao(pend.length, 'leads sem mensagem')}</section>
   ${esperando.length ? `<section class="esperando"><div class="esperando-topo"><h2>Esperando você <span>${esperando.length}</span></h2>${temOcultos ? '<button class="esperando-ver-todos" data-a="abriresperando">Ver todos</button>' : ''}</div>
     <ul class="esperando-lista">${esperando.slice(0, limiteLista).map(([l, data]) => itemEsperando(l, data)).join('')}</ul>
     ${temOcultos ? `<div class="esperando-rodape">${esperandoExpandido
       ? `<button class="esperando-ocultos" data-a="expandiresperando" aria-expanded="true">Mostrar menos ▴</button>${ocultos > 0 ? `<span class="nota">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'} aqui (limite de ${LIMITE_EXPANDIDO}) — no “Ver todos” aparecem todos</span>` : ''}`
       : `<button class="esperando-ocultos" data-a="expandiresperando" aria-expanded="false">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'} ▾</button>`}</div>` : ''}</section>` : ''}
-  <div class="agenda">
-    <div class="principal">
+  <div>
+    <div>
       ${a.reunioes.length ? `<section><h2>Reuniões de hoje</h2>${a.reunioes.map(x => `<div class="painel"><strong>${x.quando.slice(11)}</strong> <button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${htmlDonos(x)}</div>`).join('')}</section>` : ''}
       ${a.lembretes.length ? `<section><h2>Falar de novo</h2>${a.lembretes.map(x => `<div class="painel linha entre"><span><button class="texto" data-a="ficha" data-lead="${x.lead}">${esc(x.empresa)}</button> ${esc(x.motivo)}</span><button data-a="lembrete" data-lead="${x.lead}">Concluir</button></div>`).join('')}</section>` : ''}
       <section><h2>Mensagens de hoje</h2>${a.toques.map(cartaoToque).join('') || vazio(E.leads.length ? 'Nenhuma mensagem para hoje.' : 'Nenhum lead ainda. Comece em Leads › Novo lead.')}</section>
       <section><h2>Próximos dias</h2>${proximos.length ? `<div class="painel">${proximos.map(d => `<h3 class="dia-titulo">${esc(diaLongo(d))}</h3>${listaDia(d)}`).join('')}</div>` : vazio('Nada marcado para os próximos 7 dias.')}</section>
       ${comAcao.length ? `<section><h2>Dicas</h2><div class="painel">${comAcao.map(l => htmlDicas(l, true)).join('')}</div></section>` : ''}
     </div>
-    <aside><h2 class="sr">Calendário</h2>${calendario()}</aside>
+  </div></div>
+  <aside class="agenda-lateral"><h2 class="sr">Calendário</h2>${calendario()}
+    <section class="painel meta-hoje"><p class="rotulo-meta">META DE HOJE</p>
+      <p class="numero-meta">${dm.leadsHoje} de ${dm.calc.leadsDia} leads</p>
+      <div class="trilho fino"><i style="width:${dm.calc.leadsDia ? Math.min(100, dm.leadsHoje / dm.calc.leadsDia * 100) : 0}%"></i></div>
+      <p class="suave pequeno" style="margin-top:8px">${dm.hojeTrabalha ? (dm.leadsHoje >= dm.calc.leadsDia ? 'Meta do dia batida. 🎉' : `faltam ${dm.calc.leadsDia - dm.leadsHoje} para o dia`) : 'hoje não é dia de trabalho'}</p>
+    </section></aside>
   </div>`;
+}
+
+/* ---------- metas ---------- */
+const NOMES_DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+function barraMeta(rotulo, valor, feito, meta, detalhe) {
+  return `<div class="progresso-meta"><div class="linha"><span class="suave">${rotulo}</span><strong>${valor}</strong></div>
+    <div class="trilho fino" style="margin:8px 0 6px"><i style="width:${meta ? Math.min(100, feito / meta * 100) : 0}%"></i></div>
+    <p class="suave pequeno">${detalhe}</p></div>`;
+}
+function telaMetas() {
+  const dm = dadosMetas(), { m, calc } = dm;
+  const nomeMes = new Date(E.hoje + 'T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const faltamFech = Math.max(0, m.clientes_desejados - dm.fechMes);
+  return `<div class="metas-topo"><div><h1>Metas</h1><p class="suave">${nomeMes}</p></div>
+    <button data-a="editarmetas">Editar metas</button></div>
+  <section class="painel faturamento" style="margin-top:22px"><p class="rotulo-meta">FATURAMENTO DO MÊS</p>
+    <p class="valor-meta">${reais(dm.fatMes)} <small>de ${reais(calc.faturamentoMes)}</small></p>
+    <div class="trilho fino" style="margin:12px 0"><i style="width:${calc.faturamentoMes ? Math.min(100, dm.fatMes / calc.faturamentoMes * 100) : 0}%"></i></div>
+    <p class="suave">${m.clientes_desejados} ${m.clientes_desejados === 1 ? 'fechamento' : 'fechamentos'} × ticket de ${reais(m.ticket)} · por semana: ${reais(calc.faturamentoSemana)}</p></section>
+  <section class="duas" style="margin-top:8px"><div>
+    ${barraMeta('Leads no mês', `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
+    ${barraMeta('Leads na semana', `${dm.leadsSemana} de ${calc.leadsSemana}`, dm.leadsSemana, calc.leadsSemana, dm.leadsSemana >= calc.leadsSemana ? 'meta da semana batida 🎉' : `faltam ${calc.leadsSemana - dm.leadsSemana}`)}
+    ${barraMeta('Leads hoje', `${dm.leadsHoje} de ${calc.leadsDia}`, dm.leadsHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.leadsHoje >= calc.leadsDia ? 'meta do dia batida 🎉' : `faltam ${calc.leadsDia - dm.leadsHoje} hoje`) : 'hoje não é dia de trabalho')}
+  </div><div>
+    ${barraMeta('Fechamentos no mês', `${dm.fechMes} de ${m.clientes_desejados}`, dm.fechMes, m.clientes_desejados, faltamFech ? `faltam ${faltamFech}` : 'meta batida 🎉')}
+    ${barraMeta('Faturamento na semana', `${reais(dm.fatSemana)} de ${reais(calc.faturamentoSemana)}`, dm.fatSemana, calc.faturamentoSemana, dm.fatSemana ? '' : 'nenhum fechamento ainda nesta semana')}
+  </div></section>
+  <section class="painel"><h2>Para bater a meta</h2>
+    <p style="margin-top:8px">${dm.faltamLeads ? `Faltam <strong>${dm.faltamLeads} leads</strong> em <strong>${dm.diasRestantes} ${dm.diasRestantes === 1 ? 'dia' : 'dias'} de trabalho</strong>: <strong>${dm.porDiaRestante} por dia</strong>.` : 'Meta de leads do mês batida. 🎉'} ${faltamFech ? `Faltam <strong>${faltamFech} ${faltamFech === 1 ? 'fechamento' : 'fechamentos'}</strong>.` : 'Meta de fechamentos batida. 🎉'}</p></section>`;
+}
+function abrirEditarMetas() {
+  const m = E.config.metas, d = $('#editar-metas');
+  d.innerHTML = `<form data-f="metas" class="pilha">
+    <div class="linha entre"><h2>Editar metas</h2><button type="button" class="ic-ficha fechar-x" data-a="fecharmetas" aria-label="Fechar" title="Fechar">✕</button></div>
+    <label>Leads por mês<input id="meta-leads" name="leads_mes" inputmode="numeric" value="${m.leads_mes}" required></label>
+    <div><span class="rotulo">Dias de trabalho</span><div class="dias-trabalho">
+      ${NOMES_DIAS.map((nome, i) => `<label><input type="checkbox" name="dia" value="${1 << i}" ${(m.dias_trabalho & (1 << i)) ? 'checked' : ''}><span>${nome}</span></label>`).join('')}
+    </div></div>
+    <div class="metas-calculadas"><p class="suave pequeno"><strong>O app calcula sozinho:</strong></p><p id="metas-preview" style="font-size:19px;font-weight:700"></p></div>
+    <label>Fechamentos por mês<input id="meta-fechamentos" name="clientes_desejados" inputmode="numeric" value="${m.clientes_desejados}" required></label>
+    <label>Ticket (R$)<input id="meta-ticket" name="ticket" inputmode="decimal" value="${String(m.ticket).replace('.', ',')}" required></label>
+    <button class="forte">Salvar metas</button></form>`;
+  d.showModal();
+  atualizarPreviewMetas();
+}
+function atualizarPreviewMetas() {
+  const f = $('form[data-f=metas]'), alvo = $('#metas-preview');
+  if (!f || !alvo) return;
+  const leads = Number(f.elements.leads_mes.value.replace(',', '.')) || 0;
+  const dias = $$('input[name=dia]:checked', f).reduce((t, x) => t + (+x.value), 0);
+  if (!leads || !dias) { alvo.textContent = 'preencha os leads e marque pelo menos um dia'; return; }
+  const calc = N.metasCalculadas({ ...E.config.metas, leads_mes: leads, dias_trabalho: dias }, E.hoje);
+  alvo.textContent = `${calc.leadsSemana} leads por semana · ${calc.leadsDia} por dia`;
 }
 
 /* ---------- leads e novo lead ---------- */
@@ -3743,18 +3860,12 @@ function ficha(l) {
 }
 
 /* ---------- painel: funil e plano juntos ---------- */
-const METAS = [['leads_semana', 'Leads por semana'], ['leads_mes', 'Leads por mês'], ['ticket', 'Ticket mensal (R$)'],
-  ['min_extracao', 'Minutos para achar e cadastrar um lead'], ['min_mensagens', 'Minutos para escrever as mensagens de um lead'], ['horas_dia', 'Horas por dia para prospectar']];
-const TAXAS = [['resposta', 'Contatados que respondem (%)'], ['reuniao', 'Respostas que viram reunião (%)'], ['fechamento', 'Reuniões que fecham (%)'],
-
-  ['validos', 'Extraídos que são válidos (%)'],
-  ['contatados', 'Válidos que são contatados (%)'], ['qualificacao', 'Respostas que se qualificam (%)']];
 function progresso(titulo, p) {
   const barra = (n, t) => `<p>${n} de ${p.meta} ${t}</p><div class="trilho fino"><i style="width:${p.meta ? Math.min(100, n / p.meta * 100) : 0}%"></i></div>`;
-  const falta = p.horas_restantes - p.horas_disponiveis;
+  const faltam = Math.max(0, p.meta - p.cadastrados);
   return `<div class="painel"><h2>${titulo}</h2><p class="suave pequeno" style="margin-bottom:12px">${dia(p.inicio)} a ${dia(p.fim)}</p>
     ${barra(p.cadastrados, 'leads cadastrados')}${barra(p.prontos, 'com mensagens escritas')}
-    <p>Restam <strong>${num(p.horas_restantes)} h</strong> de trabalho. Você tem ${num(p.horas_disponiveis)} h em ${p.dias_uteis} dias úteis${falta > 0 ? `, ou seja, ${num(falta)} h a menos que o necessário` : ''}.</p></div>`;
+    <p>${faltam ? `Faltam <strong>${faltam} leads</strong> para a meta.` : 'Meta batida. 🎉'}</p></div>`;
 }
 function telaPainel() {
   const lista = verFunil.tipo === 'tudo' ? null : E.funil[verFunil.tipo];
@@ -3766,7 +3877,7 @@ function telaPainel() {
   const cartao = (n, t) => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p></div>`;
   const linha = (t, k, fmt = num) => `<tr><td>${t}</td>${[s.previsao_atual, s.previsao_meta, m.previsao_atual, m.previsao_meta].map(p => `<td class="num">${fmt(k(p))}</td>`).join('')}</tr>`;
   const duasCasas = v => num(v, 2);
-  return `<div class="cab"><div><h1>Painel</h1><p>Dos leads cadastrados no período, até onde cada um chegou. Mais abaixo, metas e previsão.</p></div>
+  return `<div class="cab"><div><h1>Painel</h1><p>Dos leads cadastrados no período, até onde cada um chegou. As metas ficam na aba Metas.</p></div>
     <div class="linha">
       ${[['semanas', 'Semana'], ['meses', 'Mês'], ['tudo', 'Tudo']].map(([k, t]) => `<button data-a="periodo" data-v="${k}" aria-pressed="${verFunil.tipo === k}">${t}</button>`).join('')}
       ${lista ? `<select id="p-indice" aria-label="Período" style="width:auto;margin:0">${opcoes(lista.map((x, i) => [i, x.rotulo]), verFunil.indice)}</select>` : ''}
@@ -3792,12 +3903,7 @@ function telaPainel() {
   ${lista ? `<section><h2>${verFunil.tipo === 'semanas' ? 'Últimas semanas' : 'Últimos meses'}</h2><div class="painel rolar"><table>
     <thead><tr><th>Período</th>${Object.values(E.etapas).map(n => `<th class="num">${n}</th>`).join('')}</tr></thead>
     <tbody>${lista.map(x => `<tr><td>${x.rotulo}</td>${x.etapas.map(e => `<td class="num">${e.quantidade}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>` : ''}
-  <section><details class="painel" id="premissas"><summary>Metas e taxas que o painel usa</summary>
-    <p class="suave" style="margin-top:12px">A meta de leads vale para a Agenda e para o Painel. Os minutos e as horas servem para calcular se a meta cabe no seu tempo. As taxas são estimativas até você ter números reais.</p>
-    <form class="pilha" data-f="metas"><div class="campos">
-    ${METAS.map(([k, t]) => `<label>${t}<input id="m-${k}" name="metas.${k}" inputmode="decimal" value="${String(c.metas[k]).replace('.', ',')}"></label>`).join('')}
-    ${TAXAS.map(([k, t]) => `<label>${t}<input id="x-${k}" name="taxas.${k}" inputmode="decimal" value="${num(c.taxas[k] * 100, 2)}"></label>`).join('')}
-    </div><button class="forte">Salvar metas e taxas</button></form></details></section>`;
+  `;
 }
 function vendas() {
   const clientes = E.leads.filter(l => l.situacao === 'fechado'), comValor = clientes.filter(l => l.venda);
@@ -3820,10 +3926,11 @@ function calcular() {
   const n = Math.max(1, Math.floor(+$('#clientes').value || 1)), t = E.config.taxas, m = E.config.metas;
   const conta = f => {
     const leads = Math.ceil(n / (t.resposta * t.reuniao * f) - 1e-9);
-    if (!Number.isFinite(leads) || leads < 0) return '<td class="num">–</td><td class="num">–</td><td class="num">–</td>';
-    return `<td class="num">${num(leads)}</td><td class="num">${m.leads_semana ? num(leads / m.leads_semana) : '–'}</td><td class="num">${num(leads * (m.min_extracao + m.min_mensagens) / 60)} h</td>`;
+    if (!Number.isFinite(leads) || leads < 0) return '<td class="num">–</td><td class="num">–</td>';
+    const porSemana = N.metasCalculadas(m, E.hoje).leadsSemana;
+    return `<td class="num">${num(leads)}</td><td class="num">${porSemana ? num(leads / porSemana) : '–'}</td>`;
   };
-  $('#conta').innerHTML = `<table><thead><tr><th></th><th class="num">Leads</th><th class="num">Semanas</th><th class="num">Trabalho</th></tr></thead>
+  $('#conta').innerHTML = `<table><thead><tr><th></th><th class="num">Leads</th><th class="num">Semanas</th></tr></thead>
     <tbody><tr><td>Precisa de</td>${conta(t.fechamento)}</tr></tbody></table>
     <p class="suave pequeno">${n} ${n > 1 ? 'clientes' : 'cliente'} = ${reais(n * m.ticket)} por mês. Conta leads contatados.</p>`;
 }
@@ -4149,7 +4256,7 @@ const telaAjustes = () => {
     <p class="suave">A chave é cobrada por uso, separada da assinatura do Claude. Ela fica só neste navegador e não entra no backup. Quando você usa o Claude, os dados daquele lead vão para a Anthropic.</p></section>`;
 };
 
-const TELAS = { agenda: telaAgenda, leads: telaLeads, fluxos: telaFluxos, mercado: telaMercado, ferramentas: telaFerramentas, painel: telaPainel, ajustes: telaAjustes };
+const TELAS = { agenda: telaAgenda, leads: telaLeads, fluxos: telaFluxos, metas: telaMetas, mercado: telaMercado, ferramentas: telaFerramentas, painel: telaPainel, ajustes: telaAjustes };
 
 /* ---------- nicho: evita criar um parecido com um que já existe ---------- */
 const FRACAS = new Set(['e', 'de', 'da', 'do', 'das', 'dos', 'em', 'para', 'com']);
@@ -4653,6 +4760,8 @@ const ACOES = {
     if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { onde: 'Mercado › Conjuntos', titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
   excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
+  editarmetas: () => abrirEditarMetas(),
+  fecharmetas: () => $('#editar-metas').close(),
   expandiresperando: () => { esperandoExpandido = !esperandoExpandido; const y = scrollY; desenhar(); scrollTo(0, y); },
   abriresperando: () => { buscaEsperando = ''; pintarEsperando(); $('#esperando-todos').showModal(); if (matchMedia('(pointer: fine)').matches) $('#busca-esperando')?.focus(); },
   fecharesperando: () => $('#esperando-todos').close(),
@@ -4759,14 +4868,13 @@ const FORMS = {
     agir('fechar_venda', { lead: reuniaoDe, ...p });
   },
   reuniao: f => { const q = new FormData(f).get('quando'); $('#reuniao').close(); feedback(reuniaoDe, 'agendou', q); },
-  metas: f => {
-    const c = { metas: {}, taxas: {} };
-    for (const [k, v] of new FormData(f)) {
-      const [secao, nome] = k.split('.'), x = Number(v.trim().replace(',', '.'));
-      if (!v.trim() || !Number.isFinite(x)) return avisar('Preencha todas as metas e taxas com números.', true);
-      c[secao][nome] = secao === 'taxas' ? x / 100 : x;
-    }
-    agir('salvar_metas', c, f);
+  metas: async f => {
+    const dias = $$('input[name=dia]:checked', f).reduce((t, x) => t + (+x.value), 0);
+    if (!dias) return avisar('Marque pelo menos um dia de trabalho.', true);
+    const numero = nome => Number(String(f.elements[nome].value).trim().replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'));
+    const metas = { leads_mes: numero('leads_mes'), clientes_desejados: numero('clientes_desejados'), ticket: numero('ticket'), dias_trabalho: dias };
+    if (Object.values(metas).some(v => !Number.isFinite(v))) return avisar('Preencha as metas com números.', true);
+    if (await agir('salvar_metas', { metas }, f)) $('#editar-metas').close();
   },
   nicho: async f => {
     const v = $('#novo-nicho').value.trim(), ja = E.nichos.find(n => semAcento(n) === semAcento(v));
@@ -4805,6 +4913,7 @@ document.addEventListener('input', e => {
   if (x.closest('form[data-f=fluxo]')) editandoSeq = true;
   if (x.name === 'dias_modo') { const fm = x.closest('form'); $('.dias-semana', fm).hidden = x.value !== 'semana'; $('#explica-dias', fm).textContent = explicaDias(x.value); }
   if (x.id === 'clientes') calcular();
+  if (x.closest('#editar-metas')) atualizarPreviewMetas();
   if (x.id?.startsWith('vd-') && $('#vd-total')) $('#vd-total').innerHTML = resumoContrato();
   if (x.id === 'confirma-apagar') $('#btn-apagar').disabled = x.value !== 'DELETE';
   if (x.id === 'p-indice') { delete x.dataset.sujo; verFunil.indice = +x.value; desenhar(); }
