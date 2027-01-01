@@ -757,13 +757,18 @@ details.tipo-msg > summary::-webkit-details-marker { display: none; }
 .tipo-linha:hover { border-color: var(--verde); }
 .tipo-linha.aberto { border-color: #c9a45c; }
 .modelo-baloes { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.balao-caixa { position: relative; width: min(640px, 92%); background: var(--bolha); border: 1px solid var(--linha); border-radius: 18px; padding: 6px 34px 6px 16px; }
+.balao-caixa { position: relative; width: min(640px, 92%); background: var(--bolha); border: 1px solid var(--linha); border-radius: 18px; padding: 6px 72px 6px 16px; }
 .balao-caixa textarea { width: 100%; border: 0; background: none; box-shadow: none; resize: none; padding: 8px 0; margin: 0; font-size: 15px; field-sizing: content; }
 .balao-caixa textarea:focus { box-shadow: none; }
+.balao-caixa .copiar { position: absolute; top: 6px; right: 38px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--suave); display: grid; place-items: center; }
+.balao-caixa .copiar:hover { color: var(--verde); background: var(--painel2); }
 .balao-caixa .tirar { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--suave); opacity: 0; transition: opacity .15s; }
 .balao-caixa:hover .tirar, .balao-caixa:focus-within .tirar { opacity: 1; }
 .balao-caixa .tirar:hover { color: var(--ruim); background: var(--painel2); }
-.compositor-modelo { width: min(680px, 100%); margin: 0 auto; }
+.compositor-modelo { width: min(680px, 100%); margin: 22px auto 0; }
+.botao-sugestao { font-size: .88em; padding: 5px 14px; border-radius: 999px; }
+#sugestao-modelo { width: min(680px, 94vw); }
+#sugestao-modelo .modelo-msg { border: 0; padding: 0; }
 details.msg-ficha > summary { justify-content: flex-start; font-size: 16px; }
 .tit-msg { flex: 1; min-width: 0; }
 .tit-msg .suave { font-weight: 500; margin-left: 6px; }
@@ -967,6 +972,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="config-fluxo" aria-label="Configurar o fluxo"></dialog>
 <dialog id="esperando-todos" aria-label="Esperando você: todos os leads"></dialog>
 <dialog id="editar-metas" aria-label="Editar metas"></dialog>
+<dialog id="sugestao-modelo" aria-label="Sugestão de modelo"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -3831,17 +3837,25 @@ function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
 const baloesDoModelo = (exemplo, l) => String(exemplo || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => x
   .replaceAll('{empresa}', l.empresa || '').replaceAll('{decisor}', l.decisor || '').replaceAll('{nicho}', l.nicho || '')
   .replaceAll('{cidade}', l.cidade || '').replaceAll('{bairro}', l.bairro || '').replaceAll('{meu nome}', E.config.perfil?.nome || ''));
-function modelosMensagem(l, t) { // o modelo é a sequência inteira de balões, não um balão solto
+function modelosDaMensagem(l, t) {
   const tipos = E.biblioteca.tipos.filter(x => (x.exemplos || []).some(e => baloesDoModelo(e, l).length));
   const doToque = t.tipo ? tipos.filter(x => x.id === t.tipo) : [];
-  const usar = doToque.length ? doToque : tipos;
-  if (!usar.length) return '';
-  return `<div class="modelos-msg"><p class="suave pequeno" style="margin:0">Comece por um modelo — ele preenche todos os balões de uma vez e você ajusta depois. Os modelos ficam em Mercado › Tipos de mensagem.</p>
-    ${usar.flatMap(x => x.exemplos.map((e, i) => ({ x, i, baloes: baloesDoModelo(e, l) })).filter(m => m.baloes.length)).map(m => `<div class="modelo-msg">
-      <div class="linha entre"><strong>Modelo: ${esc(m.x.nome)}${m.x.exemplos.length > 1 ? ` ${m.i + 1}` : ''}</strong><span class="suave pequeno">${m.baloes.length} ${m.baloes.length === 1 ? 'balão' : 'balões'}</span></div>
+  return (doToque.length ? doToque : tipos)
+    .flatMap(x => x.exemplos.map((e, i) => ({ x, i, baloes: baloesDoModelo(e, l) })).filter(m => m.baloes.length));
+}
+function botaoSugestaoModelo(l, t) { // só um botãozinho discreto; o modelo abre num pop-up
+  return modelosDaMensagem(l, t).length
+    ? `<div class="linha" style="margin-top:8px"><button type="button" class="botao-fantasma botao-sugestao" data-a="abrirmodelo" data-lead="${l.id}" data-n="${t.numero}">💡 Sugestão de modelo</button></div>` : '';
+}
+function htmlSugestaoModelo(l, t) {
+  return `<div class="pilha">
+    <div class="linha entre"><h2 style="margin:0">Sugestão de modelo</h2><button type="button" class="ic-ficha fechar-x" data-a="fecharmodelo" aria-label="Fechar" title="Fechar">${IC.x}</button></div>
+    ${modelosDaMensagem(l, t).map(m => `<div class="modelo-msg">
+      <div class="linha entre"><strong>${esc(m.x.nome)}${m.x.exemplos.length > 1 ? ` ${m.i + 1}` : ''}</strong><span class="suave pequeno">${m.baloes.length} ${m.baloes.length === 1 ? 'balão' : 'balões'}</span></div>
       <div class="baloes">${m.baloes.map(b => `<span class="balao-modelo">${esc(b)}</span>`).join('')}</div>
-      <div class="linha"><button class="forte" data-a="usarmodelo" data-lead="${l.id}" data-n="${t.numero}" data-tipo="${esc(m.x.id)}" data-ex="${m.i}">Usar este modelo</button></div>
-    </div>`).join('')}</div>`;
+      <div class="linha" style="justify-content:center"><button class="forte" data-a="usarmodelo" data-lead="${l.id}" data-n="${t.numero}" data-tipo="${esc(m.x.id)}" data-ex="${m.i}">Usar este modelo</button></div>
+    </div>`).join('') || '<p class="suave">Nenhum modelo cadastrado ainda. Cadastre em Mercado › Tipos de mensagem.</p>'}
+  </div>`;
 }
 function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`, ps = N.partesDe(t), enviada = t.status === 'enviado';
@@ -3850,11 +3864,11 @@ function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const canais = [...E.config.canais.map(c => [c, c]), ['__novo', '+ Novo canal…']];
   const lista = ps.length ? `<ol class="partes">${ps.map((p, i) => linhaParte(l.id, t, p, i, ps.length, enviada ? 'lida' : 'ficha')).join('')}</ol>` : '';
   return `<details class="msg-ficha dobra${enviada ? ' enviada' : pronta ? '' : ' pendente'}" id="msg-${k}"><summary><span class="tit-msg">Mensagem ${t.numero} <span class="suave pequeno">${ps.length ? quantos(ps.length) : 'Nenhum balão ainda'}</span></span><span class="linha">${estado}${enviada ? '' : seloToque(t)}</span></summary>
-    ${lista}${enviada ? '' : `${ps.length ? '' : modelosMensagem(l, t)}${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Ou escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
+    ${lista}${enviada ? '' : `${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
     <div class="campos">
       <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
       <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
-    </div>${recomendacao(l, t)}
+    </div>${recomendacao(l, t)}${ps.length ? '' : botaoSugestaoModelo(l, t)}
     ${t.mensagem ? `<div class="linha"><button data-a="enviado" ${attr}>Marcar como enviada</button>${pronta ? botaoAgendado(t, attr) : ''}</div>` : ''}`}
   </details>`;
 }
@@ -4154,7 +4168,7 @@ function formTipo(t) {
   const k = 'tp-' + (t.id || 'novo');
   const baloes = String((t.exemplos || [])[0] || '').split('\n').map(x => x.trim()).filter(Boolean);
   const extras = (t.exemplos || []).slice(1);
-  const linha = texto => `<div class="balao-caixa"><textarea name="balao" rows="1" aria-label="Mensagem do modelo">${esc(texto)}</textarea><button type="button" class="tirar" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">${IC.x}</button></div>`;
+  const linha = texto => `<div class="balao-caixa"><textarea name="balao" rows="1" aria-label="Mensagem do modelo">${esc(texto)}</textarea><button type="button" class="copiar" data-a="copiarbalao" aria-label="Copiar esta mensagem" title="Copiar esta mensagem">${IC.copiar}</button><button type="button" class="tirar" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">${IC.x}</button></div>`;
   return `<form data-f="tipo" data-id="${t.id || ''}" class="pilha form-tipo" id="form-${k}" style="margin-top:14px">
     <label>Nome do modelo<input id="${k}-n" name="nome" required value="${esc(t.nome)}" placeholder="Ex.: Contato 1"></label>
     <label>Objetivo<input id="${k}-o" name="objetivo" value="${esc(t.objetivo)}" placeholder="Curto e direto"></label>
@@ -4773,7 +4787,7 @@ const ACOES = {
   somarbalao: d => {
     const caixa = $('#baloes-' + d.k), entrada = $('#comp-' + d.k);
     const texto = entrada?.value.trim(); if (!caixa || !texto) { entrada?.focus(); return; }
-    caixa.insertAdjacentHTML('beforeend', `<div class="balao-caixa"><textarea name="balao" rows="1" aria-label="Mensagem do modelo"></textarea><button type="button" class="tirar" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">${IC.x}</button></div>`);
+    caixa.insertAdjacentHTML('beforeend', `<div class="balao-caixa"><textarea name="balao" rows="1" aria-label="Mensagem do modelo"></textarea><button type="button" class="copiar" data-a="copiarbalao" aria-label="Copiar esta mensagem" title="Copiar esta mensagem">${IC.copiar}</button><button type="button" class="tirar" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">${IC.x}</button></div>`);
     caixa.lastElementChild.querySelector('textarea').value = texto;
     entrada.value = ''; entrada.focus();
   },
@@ -4786,8 +4800,24 @@ const ACOES = {
     rec.onresult = ev => { entrada.value = (entrada.value + ' ' + ev.results[0][0].transcript).trim(); entrada.focus(); };
     rec.start();
   },
+  copiarbalao: async (d, b) => {
+    const texto = b.closest('.balao-caixa')?.querySelector('textarea')?.value || '';
+    if (!texto) return;
+    try { await navigator.clipboard.writeText(texto); }
+    catch { const ta = b.closest('.balao-caixa').querySelector('textarea'); ta.select(); document.execCommand('copy'); }
+    const antes = b.innerHTML; b.innerHTML = IC.certo; b.title = 'Copiada!';
+    setTimeout(() => { b.innerHTML = antes; b.title = 'Copiar esta mensagem'; }, 1400);
+  },
   tirarbalao: (d, b) => { b.closest('.balao-caixa')?.remove(); },
+  abrirmodelo: d => {
+    const l = E.leads.find(x => x.id === d.lead), t = l?.toques.find(x => x.numero === +d.n), dlg = $('#sugestao-modelo');
+    if (!l || !t || !dlg) return;
+    dlg.innerHTML = htmlSugestaoModelo(l, t);
+    if (!dlg.open) dlg.showModal();
+  },
+  fecharmodelo: () => $('#sugestao-modelo')?.close(),
   usarmodelo: async d => {
+    $('#sugestao-modelo')?.close();
     const l = E.leads.find(x => x.id === d.lead), tipo = E.biblioteca.tipos.find(x => x.id === d.tipo);
     const baloes = l && tipo ? baloesDoModelo(tipo.exemplos[+d.ex], l) : [];
     if (baloes.length) await somarPartes(`${d.lead}-${d.n}`, baloes);
