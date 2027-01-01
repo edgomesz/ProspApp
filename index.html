@@ -733,7 +733,7 @@ details.msg-ficha[open] { padding-bottom: 18px; }
 .msg-ficha > .partes, .envio > .partes { margin-top: 12px; }
 .modelos-msg { display: grid; gap: 12px; margin-top: 12px; }
 .modelo-msg { border: 1px solid var(--linha); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
-.modelo-msg .baloes { display: grid; gap: 6px; justify-items: start; }
+.modelo-msg .baloes { display: grid; gap: 6px; justify-items: center; }
 .balao-modelo { background: var(--verde-claro, #e3f1eb); border-radius: 14px; padding: 8px 12px; max-width: 92%; white-space: pre-wrap; }
 .tipos-mercado { margin-top: 28px; }
 .botao-fantasma { background: transparent; border: 1px solid var(--linha); opacity: .6; transition: opacity .15s, background .15s, border-color .15s; }
@@ -744,6 +744,17 @@ details.msg-ficha[open] { padding-bottom: 18px; }
 .linha-balao { display: flex; gap: 8px; align-items: start; }
 .linha-balao .num-balao { flex: 0 0 auto; font-size: .85em; color: var(--suave, #607068); padding-top: 10px; min-width: 74px; }
 .linha-balao textarea { flex: 1; }
+.botao-mais { width: 42px; height: 42px; border-radius: 50%; font-size: 22px; line-height: 1; padding: 0; }
+details.tipo-msg > summary { display: flex; align-items: center; gap: 12px; border: 1px solid var(--linha); border-radius: 16px; padding: 12px 16px; cursor: pointer; list-style: none; }
+details.tipo-msg > summary::-webkit-details-marker { display: none; }
+details.tipo-msg[open] > summary { border-color: var(--ouro, #d8b26a); }
+.letra-tipo { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--ouro, #d8b26a); color: #171410; }
+.selo-objetivo { margin-left: auto; border-radius: 999px; padding: 5px 14px; font-size: .88em; font-weight: 700; background: var(--verde-claro, #e3f1eb); color: var(--verde, #17694c); }
+.modelo-baloes { justify-items: center; }
+.linha-balao { width: 100%; justify-content: center; }
+.balao-edit { flex: 0 1 640px !important; max-width: 88%; border-radius: 16px; padding: 12px 16px; resize: vertical; }
+.compositor-modelo { display: flex; gap: 8px; align-items: center; width: min(640px, 100%); margin: 0 auto; }
+.compositor-modelo input { flex: 1; border-radius: 999px; padding: 12px 18px; }
 details.msg-ficha > summary { justify-content: flex-start; font-size: 16px; }
 .tit-msg { flex: 1; min-width: 0; }
 .tit-msg .suave { font-weight: 500; margin-left: 6px; }
@@ -4134,16 +4145,16 @@ function formTipo(t) {
   const k = 'tp-' + (t.id || 'novo');
   const baloes = String((t.exemplos || [])[0] || '').split('\n').map(x => x.trim()).filter(Boolean);
   const extras = (t.exemplos || []).slice(1);
-  const linha = (texto, i) => `<div class="linha-balao"><span class="num-balao">Mensagem ${i + 1}</span><textarea name="balao" rows="2" placeholder="Escreva esta mensagem…">${esc(texto)}</textarea><button type="button" class="texto perigo" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">✕</button></div>`;
-  return `<form data-f="tipo" data-id="${t.id || ''}" class="pilha form-tipo" id="form-${k}">
+  const linha = texto => `<div class="linha-balao"><textarea class="balao-edit" name="balao" rows="${Math.max(1, Math.ceil(texto.length / 72))}" placeholder="Escreva esta mensagem…">${esc(texto)}</textarea><button type="button" class="texto perigo" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">✕</button></div>`;
+  return `<form data-f="tipo" data-id="${t.id || ''}" class="pilha form-tipo" id="form-${k}" style="margin-top:14px">
     <label>Nome do modelo<input id="${k}-n" name="nome" required value="${esc(t.nome)}" placeholder="Ex.: Contato 1"></label>
     <div class="curtos">
       <label>Objetivo<input id="${k}-o" name="objetivo" value="${esc(t.objetivo)}" placeholder="Curto e direto"></label>
       <label>Detalhes<textarea id="${k}-c" name="como" rows="2" placeholder="Como escrever, o que evitar…">${esc(t.como)}</textarea></label>
     </div>
-    <div class="pilha" style="gap:8px"><span><strong>Modelo de mensagem</strong> <span class="suave pequeno">— cadastre mensagem por mensagem, na ordem do envio. Marcadores: {empresa}, {decisor}, {nicho}, {cidade}, {bairro}, {meu nome}.</span></span>
-      <div class="modelo-baloes" id="baloes-${k}">${(baloes.length ? baloes : ['']).map(linha).join('')}</div>
-      <div class="linha"><button type="button" class="botao-fantasma" data-a="somarbalao" data-k="${k}">+ Adicionar mensagem</button></div>
+    <div class="pilha" style="gap:10px"><span><strong>Modelo de mensagem</strong> <span class="suave pequeno">— um balão embaixo do outro, na ordem do envio. Marcadores: {empresa}, {decisor}, {nicho}, {cidade}, {bairro}, {meu nome}.</span></span>
+      <div class="modelo-baloes" id="baloes-${k}">${baloes.map(linha).join('')}</div>
+      <div class="compositor-modelo"><input id="comp-${k}" class="comp-modelo" data-k="${k}" placeholder="Escreva a próxima mensagem…" autocomplete="off"><button type="button" class="botao-fantasma botao-mais" data-a="somarbalao" data-k="${k}" aria-label="Adicionar mensagem" title="Adicionar mensagem">➤</button></div>
     </div>
     ${extras.length ? `<input type="hidden" name="exemplos_extra" value="${esc(extras.join('\n---\n'))}">` : ''}
     <div class="linha entre"><button class="forte">Salvar tipo</button>${t.id ? `<button type="button" class="perigo" data-a="excluirtipo" data-v="${esc(t.id)}">Excluir tipo</button>` : ''}</div></form>`;
@@ -4217,9 +4228,9 @@ function telaMercado() {
   <div class="mercado${nichoAberto ? ' aberta' : ''}"><div class="col-lista">${lista}${E.nichos.length ? (visiveis.length ? '' : vazio('Nenhum nicho com esse filtro.')) : vazio('Nenhum nicho ainda. Clique em Novo nicho. Um nicho digitado no cadastro do lead também entra aqui sozinho.')}</div>
     <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>
   <section class="painel pilha tipos-mercado">
-    <div class="linha entre"><h2 style="margin:0">Tipos de mensagem</h2><button type="button" class="botao-fantasma" data-a="abrirtiponovo">+ Novo tipo</button></div>
+    <div class="linha entre"><h2 style="margin:0">Tipos de mensagem</h2><button type="button" class="botao-fantasma botao-mais" data-a="abrirtiponovo" aria-label="Novo tipo de mensagem" title="Novo tipo de mensagem">+</button></div>
     <details id="tipo-novo"><summary style="display:none"></summary>${formTipo({})}</details>
-    ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
+    ${E.biblioteca.tipos.map(t => `<details class="tipo-msg" id="tipo-${esc(t.id)}"><summary><span class="letra-tipo">${esc((t.nome || '?').trim().charAt(0).toUpperCase())}</span><strong>${esc(t.nome)}</strong>${t.objetivo ? `<span class="selo-objetivo">${esc(t.objetivo)}</span>` : ''}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
   </section>`;
 }
 const opcaoChip = (nome, valor, rotulo, marcado) => `<label class="chip opcao"><input type="checkbox" name="${nome}" value="${esc(valor)}" ${marcado ? 'checked' : ''}>${esc(rotulo)}</label>`;
@@ -4740,18 +4751,14 @@ const ACOES = {
     return apagar('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i }, 'Balão apagado.', { onde: `Leads › ${l.empresa} › Mensagem ${d.n}`, titulo: `Balão da mensagem ${d.n} de ${l.empresa}`, trecho: trechoDe(p) });
   },
   abrirtiponovo: () => { const d = $('#tipo-novo'); if (d) { d.open = !d.open; if (d.open) $('#tp-novo-n')?.focus(); } },
-  somarbalao: (d, b) => {
-    const caixa = $('#baloes-' + d.k); if (!caixa) return;
-    const n = caixa.querySelectorAll('.linha-balao').length;
-    caixa.insertAdjacentHTML('beforeend', `<div class="linha-balao"><span class="num-balao">Mensagem ${n + 1}</span><textarea name="balao" rows="2" placeholder="Escreva esta mensagem…"></textarea><button type="button" class="texto perigo" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">✕</button></div>`);
-    caixa.lastElementChild.querySelector('textarea').focus();
+  somarbalao: d => {
+    const caixa = $('#baloes-' + d.k), entrada = $('#comp-' + d.k);
+    const texto = entrada?.value.trim(); if (!caixa || !texto) { entrada?.focus(); return; }
+    caixa.insertAdjacentHTML('beforeend', `<div class="linha-balao"><textarea class="balao-edit" name="balao" rows="${Math.max(1, Math.ceil(texto.length / 72))}"></textarea><button type="button" class="texto perigo" data-a="tirarbalao" aria-label="Tirar esta mensagem" title="Tirar esta mensagem">✕</button></div>`);
+    caixa.lastElementChild.querySelector('textarea').value = texto;
+    entrada.value = ''; entrada.focus();
   },
-  tirarbalao: (d, b) => {
-    const caixa = b.closest('.modelo-baloes'), linha = b.closest('.linha-balao');
-    if (!caixa || !linha) return;
-    if (caixa.querySelectorAll('.linha-balao').length > 1) linha.remove(); else linha.querySelector('textarea').value = '';
-    caixa.querySelectorAll('.num-balao').forEach((x, i) => x.textContent = `Mensagem ${i + 1}`);
-  },
+  tirarbalao: (d, b) => { b.closest('.linha-balao')?.remove(); },
   usarmodelo: async d => {
     const l = E.leads.find(x => x.id === d.lead), tipo = E.biblioteca.tipos.find(x => x.id === d.tipo);
     const baloes = l && tipo ? baloesDoModelo(tipo.exemplos[+d.ex], l) : [];
@@ -5036,6 +5043,10 @@ document.addEventListener('click', e => {
   if (b) ACOES[b.dataset.a](b.dataset, b);
 });
 document.addEventListener('click', e => { const d = e.target.closest?.('.dia-historia > summary')?.parentElement; if (d) diasMexidos[d.dataset.dia] = !d.open; });
+document.addEventListener('keydown', e => {
+  const entrada = e.target.closest?.('.comp-modelo');
+  if (entrada && e.key === 'Enter') { e.preventDefault(); ACOES.somarbalao({ k: entrada.dataset.k }); }
+});
 document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.dataset.f](e.target); });
 
 document.addEventListener('input', e => {
