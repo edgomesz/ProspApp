@@ -3322,7 +3322,7 @@ function dadosMetas() {
   const daFonte = E.leads.filter(l => !fluxoFonte || l.sequencia === fluxoFonte);
   const dataFonte = l => fluxoFonte ? (l.marcos?.[colunaFonte] || (colunaFonte === 'extraido' ? l.criado_em : '')) : l.criado_em;
   const contar = (ini, fim) => daFonte.filter(l => entre(dataFonte(l), ini, fim)).length;
-  const leadsMes = contar(iniMes, fimMes);
+  let leadsMes = contar(iniMes, fimMes);
   const iniSemMes = iniSem < iniMes ? iniMes : iniSem, fimSemMes = fimSem > fimMes ? fimMes : fimSem; // semana quebrada só conta os dias dentro do mês
   const leadsSemana = contar(iniSemMes, fimSemMes);
   const leadsHoje = contar(E.hoje, E.hoje);
@@ -3339,9 +3339,25 @@ function dadosMetas() {
   const metaLeadsSemana = calc.leadsDia * diasTrabalhoSemana;
   // sobra carrega: extraiu o dobro numa semana, a seguinte já nasce batida; quando a sobra acaba, volta a precisar extrair
   const diasTrabalhoAntes = (fim) => { let n = 0; for (let d = iniMes; d < fim; d = N.somarDias(d, 1)) if (calc.dias.includes((new Date(d + 'T12:00').getDay() + 6) % 7)) n++; return n; };
-  const creditoSemana = Math.max(0, contar(iniMes, N.somarDias(iniSemMes, -1)) - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
-  const creditoHoje = Math.max(0, contar(iniMes, N.somarDias(E.hoje, -1)) - calc.leadsDia * diasTrabalhoAntes(E.hoje));
-  const progressoSemana = leadsSemana + creditoSemana, progressoHoje = leadsHoje + creditoHoje;
+  let creditoSemana = Math.max(0, contar(iniMes, N.somarDias(iniSemMes, -1)) - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
+  let creditoHoje = Math.max(0, contar(iniMes, N.somarDias(E.hoje, -1)) - calc.leadsDia * diasTrabalhoAntes(E.hoje));
+  let progressoSemana = leadsSemana + creditoSemana, progressoHoje = leadsHoje + creditoHoje;
+  if (fluxoFonte) {
+    // com fonte escolhida, o estoque da coluna conta: lead extraído antes do mês e ainda parado lá vale para a meta.
+    // O estoque é gasto pelas metas das semanas anteriores: 120 na coluna com meta de 60/semana cobre 2 semanas, na 3ª volta a cobrar.
+    const ordem = N.COLUNAS_FLUXO, idx = ordem.indexOf(colunaFonte);
+    const estoqueUtil = daFonte.filter(l => {
+      const d = dataFonte(l);
+      if (!d || d > fimMes) return false;
+      if (d >= iniMes || N.colunaDoLead(l) === colunaFonte) return true;
+      return ordem.slice(idx + 1).some(c => (l.marcos?.[c] || '') >= iniMes); // saiu da coluna neste mês: já foi usado, não perde o crédito
+    }).length;
+    leadsMes = estoqueUtil;
+    progressoSemana = Math.max(0, estoqueUtil - calc.leadsDia * diasTrabalhoAntes(iniSemMes));
+    progressoHoje = Math.max(0, estoqueUtil - calc.leadsDia * diasTrabalhoAntes(E.hoje));
+    creditoSemana = Math.max(0, progressoSemana - leadsSemana);
+    creditoHoje = Math.max(0, progressoHoje - leadsHoje);
+  }
   const metaFatSemana = calc.diasMes ? calc.faturamentoMes * diasTrabalhoSemana / calc.diasMes : 0;
   const faltamLeads = Math.max(0, m.leads_mes - leadsMes);
   return { m, calc, leadsMes, leadsSemana, leadsHoje, fluxoFonte, colunaFonte, estoque, creditoSemana, creditoHoje, progressoSemana, progressoHoje, fechMes: fechMes.length, fatMes, fatSemana, diasTrabalhoSemana, metaLeadsSemana, metaFatSemana,
@@ -3404,8 +3420,8 @@ function telaMetas() {
     <p class="suave">${m.clientes_desejados} ${m.clientes_desejados === 1 ? 'fechamento' : 'fechamentos'} × ticket de ${reais(m.ticket)} · por semana: ${reais(calc.faturamentoSemana)}</p></section>
   <section class="duas" style="margin-top:8px"><div>
     ${barraMeta('Leads no mês', `${dm.leadsMes} de ${m.leads_mes}`, dm.leadsMes, m.leads_mes, dm.faltamLeads ? `faltam ${dm.faltamLeads}` : 'meta batida 🎉')}
-    ${barraMeta('Leads na semana', `${dm.progressoSemana} de ${dm.metaLeadsSemana}`, dm.progressoSemana, dm.metaLeadsSemana, dm.progressoSemana >= dm.metaLeadsSemana ? `meta da semana batida 🎉${dm.creditoSemana ? ` · sobra de ${dm.creditoSemana} das semanas anteriores` : ''}` : `faltam ${dm.metaLeadsSemana - dm.progressoSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
-    ${barraMeta('Leads hoje', `${dm.progressoHoje} de ${calc.leadsDia}`, dm.progressoHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.progressoHoje >= calc.leadsDia ? `meta do dia batida 🎉${dm.creditoHoje ? ` · sobra de ${dm.creditoHoje} de antes` : ''}` : `faltam ${calc.leadsDia - dm.progressoHoje} hoje`) : 'hoje não é dia de trabalho')}
+    ${barraMeta('Leads na semana', `${dm.progressoSemana} de ${dm.metaLeadsSemana}`, dm.progressoSemana, dm.metaLeadsSemana, dm.progressoSemana >= dm.metaLeadsSemana ? `meta da semana batida 🎉${dm.fluxoFonte ? ` · estoque de ${dm.estoque} na coluna` : dm.creditoSemana ? ` · sobra de ${dm.creditoSemana} das semanas anteriores` : ''}` : `faltam ${dm.metaLeadsSemana - dm.progressoSemana} · semana com ${dm.diasTrabalhoSemana} ${dm.diasTrabalhoSemana === 1 ? 'dia' : 'dias'} de trabalho`)}
+    ${barraMeta('Leads hoje', `${dm.progressoHoje} de ${calc.leadsDia}`, dm.progressoHoje, calc.leadsDia, dm.hojeTrabalha ? (dm.progressoHoje >= calc.leadsDia ? `meta do dia batida 🎉${dm.fluxoFonte ? ` · estoque de ${dm.estoque} na coluna` : dm.creditoHoje ? ` · sobra de ${dm.creditoHoje} de antes` : ''}` : `faltam ${calc.leadsDia - dm.progressoHoje} hoje`) : 'hoje não é dia de trabalho')}
     ${dm.fluxoFonte ? `<p class="suave pequeno">contando de ${esc(nomeFluxo(dm.fluxoFonte))} › ${esc(N.NOME_COLUNA(dm.colunaFonte))} · estoque na coluna: ${dm.estoque}</p>` : ''}
   </div><div>
     ${barraMeta('Fechamentos no mês', `${dm.fechMes} de ${m.clientes_desejados}`, dm.fechMes, m.clientes_desejados, faltamFech ? `faltam ${faltamFech}` : 'meta batida 🎉')}
