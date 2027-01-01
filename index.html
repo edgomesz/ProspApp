@@ -731,6 +731,10 @@ label.todos-inv { font-size: 14px; color: var(--texto); cursor: pointer; }
 details.msg-ficha { display: block; border-radius: 20px; padding: 10px 16px; }
 details.msg-ficha[open] { padding-bottom: 18px; }
 .msg-ficha > .partes, .envio > .partes { margin-top: 12px; }
+.modelos-msg { display: grid; gap: 12px; margin-top: 12px; }
+.modelo-msg { border: 1px solid var(--linha); border-radius: 16px; padding: 14px; display: grid; gap: 10px; }
+.modelo-msg .baloes { display: grid; gap: 6px; justify-items: start; }
+.balao-modelo { background: var(--verde-claro, #e3f1eb); border-radius: 14px; padding: 8px 12px; max-width: 92%; white-space: pre-wrap; }
 details.msg-ficha > summary { justify-content: flex-start; font-size: 16px; }
 .tit-msg { flex: 1; min-width: 0; }
 .tit-msg .suave { font-weight: 500; margin-left: 6px; }
@@ -3795,6 +3799,21 @@ function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
   return `<p class="recomenda">Este fluxo recomenda: <b>${esc(canal)}</b>, ${f.dias_modo === 'semana' ? `${t.dia}º dia marcado` : `dia ${t.dia}`}, sugestão <b>${N.DIAS_SEMANA[(new Date(sug + 'T12:00').getDay() + 6) % 7].toLowerCase()}, ${dia(sug)}</b>.
     ${t.data === sug ? '' : `<button type="button" class="texto" data-a="usardata" data-lead="${l.id}" data-n="${t.numero}" data-v="${sug}">Usar esta data</button>`}</p>`;
 }
+const baloesDoModelo = (exemplo, l) => String(exemplo || '').split('\n').map(x => x.trim()).filter(Boolean).map(x => x
+  .replaceAll('{empresa}', l.empresa || '').replaceAll('{decisor}', l.decisor || '').replaceAll('{nicho}', l.nicho || '')
+  .replaceAll('{cidade}', l.cidade || '').replaceAll('{bairro}', l.bairro || '').replaceAll('{meu nome}', E.config.perfil?.nome || ''));
+function modelosMensagem(l, t) { // o modelo é a sequência inteira de balões, não um balão solto
+  const tipos = E.biblioteca.tipos.filter(x => (x.exemplos || []).some(e => baloesDoModelo(e, l).length));
+  const doToque = t.tipo ? tipos.filter(x => x.id === t.tipo) : [];
+  const usar = doToque.length ? doToque : tipos;
+  if (!usar.length) return '';
+  return `<div class="modelos-msg"><p class="suave pequeno" style="margin:0">Comece por um modelo — ele preenche todos os balões de uma vez e você ajusta depois. Os modelos ficam em Mercado › Tipos de mensagem.</p>
+    ${usar.flatMap(x => x.exemplos.map((e, i) => ({ x, i, baloes: baloesDoModelo(e, l) })).filter(m => m.baloes.length)).map(m => `<div class="modelo-msg">
+      <div class="linha entre"><strong>Modelo: ${esc(m.x.nome)}${m.x.exemplos.length > 1 ? ` ${m.i + 1}` : ''}</strong><span class="suave pequeno">${m.baloes.length} ${m.baloes.length === 1 ? 'balão' : 'balões'}</span></div>
+      <div class="baloes">${m.baloes.map(b => `<span class="balao-modelo">${esc(b)}</span>`).join('')}</div>
+      <div class="linha"><button class="forte" data-a="usarmodelo" data-lead="${l.id}" data-n="${t.numero}" data-tipo="${esc(m.x.id)}" data-ex="${m.i}">Usar este modelo</button></div>
+    </div>`).join('')}</div>`;
+}
 function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`, ps = N.partesDe(t), enviada = t.status === 'enviado';
   const pronta = !!(t.mensagem && t.data);
@@ -3802,7 +3821,7 @@ function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const canais = [...E.config.canais.map(c => [c, c]), ['__novo', '+ Novo canal…']];
   const lista = ps.length ? `<ol class="partes">${ps.map((p, i) => linhaParte(l.id, t, p, i, ps.length, enviada ? 'lida' : 'ficha')).join('')}</ol>` : '';
   return `<details class="msg-ficha dobra${enviada ? ' enviada' : pronta ? '' : ' pendente'}" id="msg-${k}"><summary><span class="tit-msg">Mensagem ${t.numero} <span class="suave pequeno">${ps.length ? quantos(ps.length) : 'Nenhum balão ainda'}</span></span><span class="linha">${estado}${enviada ? '' : seloToque(t)}</span></summary>
-    ${lista}${enviada ? '' : `${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
+    ${lista}${enviada ? '' : `${ps.length ? '' : modelosMensagem(l, t)}${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Ou escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
     <div class="campos">
       <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
       <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
@@ -3907,22 +3926,27 @@ function ficha(l) {
       <div class="linha"><select id="ficha-fluxo" aria-label="Fluxo" style="width:auto;margin:0"><option value="">Escolha o fluxo…</option>${opcoes(E.config.sequencias.map(s => [s.id, s.nome]), '')}</select><button class="forte" data-a="colocarfluxo" data-lead="${l.id}">Colocar no fluxo</button></div></div>` : ''}
     ${msgs.map(t => mensagemFicha(l, t)).join('') || (l.sequencia ? vazio('Nenhuma mensagem neste lead.') : '')}
   </section>
+  <section><details id="contexto-lead" class="dobra" open><summary>Contexto</summary>
+    <form data-f="contexto" data-lead="${l.id}" class="pilha">
+      <textarea id="contexto-${l.id}" name="contexto" rows="4" placeholder="O que você sabe deste lead: o que viu no Google, no Instagram, quem decide, o momento dele…">${esc(l.contexto)}</textarea>
+      <div class="linha" style="justify-content:flex-end"><button class="forte mini">Salvar contexto</button></div>
+    </form></details></section>
   <section><details id="dados-lead" class="dobra"><summary>Dados do lead</summary>
     ${editarDados === l.id ? `<form data-f="editar" data-lead="${l.id}" class="pilha">${camposLead(l, 'e')}
       <div class="linha entre"><div class="linha"><button class="forte">Salvar dados</button><button type="button" data-a="editardados" data-v="">Cancelar</button></div><button type="button" class="perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div>
     </form>` : `<div class="leitura"><div class="linha entre"><span class="suave pequeno">Clique em Editar para mudar.</span><button class="mini" data-a="editardados" data-v="${l.id}">Editar</button></div>
-      <dl>${[...CAMPOS, ['contexto', 'Contexto']].map(([c, r]) => { const v = c in N.VARIOS ? [l[c], ...(l[N.VARIOS[c]] || [])].map((x, i) => c === 'decisor' && l.decisor_provavel && !i ? `★ ${x} (provável decisor)` : c === 'whatsapp' && i ? `${x} (outro número)` : x).join('\n') : valorCampo(c, l[c]); const vazio = v == null || v === '';
+      <dl>${CAMPOS.map(([c, r]) => { const v = c in N.VARIOS ? [l[c], ...(l[N.VARIOS[c]] || [])].map((x, i) => c === 'decisor' && l.decisor_provavel && !i ? `★ ${x} (provável decisor)` : c === 'whatsapp' && i ? `${x} (outro número)` : x).join('\n') : valorCampo(c, l[c]); const vazio = v == null || v === '';
         return `<div><dt>${r}</dt><dd class="${vazio || v === 'não tem' ? 'suave' : ''}">${vazio ? '—' : c === 'maps' && linkSeguro(v) ? `<a target="_blank" rel="noreferrer" href="${esc(linkSeguro(v))}">Abrir no Maps</a>` : esc(v)}</dd></div>`; }).join('')}</dl>
       <div class="linha" style="justify-content:flex-end"><button class="texto perigo" data-a="apagar" data-lead="${l.id}">Apagar lead</button></div></div>`}
     </details></section>
-  <section class="prioridade"><h2>Prioridade</h2><div class="linha" role="group" aria-label="Prioridade">
-    ${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira b-${v}" data-a="prioridade" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.prioridade === v}" aria-label="${rot}" title="${rot}${v === 'normal' ? ' (sem prioridade)' : ''}">${BANDEIRA}</button>`).join('')}
-    <span class="suave pequeno">${l.prioridade === 'normal' ? 'Sem prioridade' : PRIORIDADES.find(p => p[0] === l.prioridade)?.[2]}. Um clique já salva.</span>
-  </div></section>
   <section><details id="comentarios" class="dobra"><summary>Comentários${coms.length ? ` (${coms.length})` : ''}</summary><div class="pilha">
     ${compositor('com:' + l.id, 'Escreva um comentário…', 'Novo comentário')}
     ${historia('com:' + l.id, coms, 'Nenhum comentário ainda.')}
   </div></details></section>
+  <section class="prioridade"><h2>Prioridade</h2><div class="linha" role="group" aria-label="Prioridade">
+    ${PRIORIDADES.map(([v, n, rot]) => `<button class="bandeira b-${v}" data-a="prioridade" data-lead="${l.id}" data-v="${v}" aria-pressed="${l.prioridade === v}" aria-label="${rot}" title="${rot}${v === 'normal' ? ' (sem prioridade)' : ''}">${BANDEIRA}</button>`).join('')}
+    <span class="suave pequeno">${l.prioridade === 'normal' ? 'Sem prioridade' : PRIORIDADES.find(p => p[0] === l.prioridade)?.[2]}. Um clique já salva.</span>
+  </div></section>
   <section><details id="historico" class="dobra"><summary>Histórico</summary>
     <ul class="historico">${[...l.historico].reverse().map(e => `<li><time>${dia(e.data)}</time><span>${esc(textoEvento(e))}${e.nota && e.tipo !== 'agenda' ? `<br><span class="suave">${esc(e.nota)}</span>` : ''}</span></li>`).join('')}</ul>
   </details></section>`;
@@ -4103,7 +4127,8 @@ function formTipo(t) {
     <label>Nome<input id="${k}-n" name="nome" required value="${esc(t.nome)}"></label>
     <label>Objetivo<textarea id="${k}-o" name="objetivo">${esc(t.objetivo)}</textarea></label>
     <label>Como escrever<textarea id="${k}-c" name="como" rows="4">${esc(t.como)}</textarea></label>
-    <label>Exemplos (separe com uma linha contendo só ---)<textarea id="${k}-e" name="exemplos" rows="6">${esc((t.exemplos || []).join('\n---\n'))}</textarea></label>
+    <label>Modelos de mensagem<textarea id="${k}-e" name="exemplos" rows="8" placeholder="Oi, tudo bem?&#10;Sou o {meu nome}, trabalho com tráfego para clínicas.&#10;Vi que a {empresa} tem nota alta no Google.&#10;Posso te mandar uma ideia em 2 minutos?">${esc((t.exemplos || []).join('\n---\n'))}</textarea>
+    <span class="suave pequeno">Cada modelo é a sequência inteira: <b>uma linha = um balão</b>. Para outro modelo, separe com uma linha contendo só ---. Marcadores que o app troca pelos dados do lead: {empresa}, {decisor}, {nicho}, {cidade}, {bairro} e {meu nome}.</span></label>
     <div class="linha entre"><button class="forte">Salvar tipo</button>${t.id ? `<button type="button" class="perigo" data-a="excluirtipo" data-v="${esc(t.id)}">Excluir tipo</button>` : ''}</div></form>`;
 }
 const fNicho = { fav: '', falta: '' }; // filtros da lista de nichos em Ajustes
@@ -4173,7 +4198,10 @@ function telaMercado() {
     ${filtrando ? '<button class="texto" data-a="limparfiltronicho">Limpar</button>' : ''}<span class="suave pequeno">${visiveis.length} de ${E.nichos.length} ${E.nichos.length === 1 ? 'nicho' : 'nichos'}</span></div>
   ${fNichoAberto ? `<div class="painel filtro-nichos">${Object.entries(N.MARCAS_NICHO).map(([k, m]) => `<div class="linha-marca${m.tempo ? ' largo' : ''}"><span>${m.nome}</span>${m.tempo ? filtroJornada('mercado') : segMarca(k, fNicho[k], 'filtronicho')}</div>`).join('')}<div class="linha-marca"><span>Nichos sem marcação</span><span class="chips-f"><button data-a="filtronicho" data-k="falta" data-v="sim" aria-pressed="${!!fNicho.falta}">Sem marcação</button></span></div></div>` : ''}` : ''}
   <div class="mercado${nichoAberto ? ' aberta' : ''}"><div class="col-lista">${lista}${E.nichos.length ? (visiveis.length ? '' : vazio('Nenhum nicho com esse filtro.')) : vazio('Nenhum nicho ainda. Clique em Novo nicho. Um nicho digitado no cadastro do lead também entra aqui sozinho.')}</div>
-    <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>`;
+    <div class="col-ficha"><div class="painel caixa-ficha" id="ficha-mercado" role="region" aria-label="Ficha do nicho">${nichoAberto ? htmlNicho(nichoAberto) : ''}</div></div></div>
+  <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que você e o Claude seguem ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Ao abrir uma mensagem vazia, o modelo aparece para aplicar a sequência inteira de balões. Sem nenhum tipo, o Claude varia a abordagem sozinho.</p>
+    ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
+    <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>`;
 }
 const opcaoChip = (nome, valor, rotulo, marcado) => `<label class="chip opcao"><input type="checkbox" name="${nome}" value="${esc(valor)}" ${marcado ? 'checked' : ''}>${esc(rotulo)}</label>`;
 function htmlNicho(nicho) {
@@ -4274,7 +4302,7 @@ function abrirConjunto(id) {
   if (!id) $('#cj-nome').focus();
 }
 const ONDE_ANTIGO = [[/^Anotação de (.+)/, 'Mercado › $1 › Contexto'], [/^Comentário de (.+)/, 'Leads › $1 › Comentários'], [/^Balão da mensagem (\d+) de (.+)/, 'Leads › $2 › Mensagem $1'], [/^Mensagens de (.+)/, 'Leads › $1 › Mensagens'],
-  [/^Público de (.+)/, 'Mercado › $1 › Públicos e personas'], [/^Nicho .+/, 'Mercado'], [/^Conjunto .+/, 'Mercado › Conjuntos'], [/^Tipo de mensagem .+/, 'Ajustes › Tipos de mensagem'], [/^Fluxo .+/, 'Fluxos'], [/^(Lead |\d+ lead).+/, 'Leads']]; // itens apagados antes de o app guardar o lugar
+  [/^Público de (.+)/, 'Mercado › $1 › Públicos e personas'], [/^Nicho .+/, 'Mercado'], [/^Conjunto .+/, 'Mercado › Conjuntos'], [/^Tipo de mensagem .+/, 'Mercado › Tipos de mensagem'], [/^Fluxo .+/, 'Fluxos'], [/^(Lead |\d+ lead).+/, 'Leads']]; // itens apagados antes de o app guardar o lugar
 function ondeEstava(x) { const r = !x.onde && ONDE_ANTIGO.find(([re]) => re.test(x.titulo)); return x.onde || (r ? x.titulo.replace(...r) : ''); }
 function htmlLixeira() {
   const xs = E.lixeira, falta = n => n <= 0 ? 'hoje' : n === 1 ? 'falta 1 dia' : `faltam ${n} dias`;
@@ -4288,11 +4316,8 @@ function pintarLixeira() { const d = $('#lixeira'), alto = $('.itens-lixo', d)?.
 let restaurar = null; // backup lido, esperando confirmação
 const telaAjustes = () => {
   const chave = guardado.ler('chave'), ultimo = guardado.ler('backup');
-  return `<div class="cab"><div><h1>Ajustes</h1><p>Tipos de mensagem, backup no Drive, lixeira e conexão com o Claude.</p></div></div>
+  return `<div class="cab"><div><h1>Ajustes</h1><p>Backup no Drive, lixeira e conexão com o Claude. Os tipos de mensagem ficam no Mercado.</p></div></div>
 
-  <section class="painel pilha"><h2>Tipos de mensagem</h2><p class="suave">Os modelos que o Claude segue ao escrever as mensagens, como “Dado do nicho” ou “Saída honrosa”. Sem nenhum tipo, ele varia a abordagem sozinho.</p>
-    ${E.biblioteca.tipos.map(t => `<details id="tipo-${esc(t.id)}"><summary>${esc(t.nome)}</summary>${formTipo(t)}</details>`).join('') || '<p class="suave">Nenhum tipo cadastrado ainda.</p>'}
-    <details id="tipo-novo"><summary>Criar novo tipo</summary>${formTipo({})}</details></section>
   <section class="painel pilha drive"><h2>Google Drive</h2>
     ${guardado.ler('google_id') ? `<p>Um clique guarda tudo no seu Drive: leads, mensagens, fluxos, comentários e anexos. O app só enxerga o arquivo que ele mesmo cria, “${DRIVE_ARQ}”.</p>
       <p class="suave">${quandoDrive() ? `Último backup no Drive: ${quandoDrive()}.` : 'Nenhum backup no Drive ainda.'}</p>
@@ -4695,6 +4720,11 @@ const ACOES = {
     gravarFeitos(`${d.lead}-${d.n}`, []);
     return apagar('partes', { lead: d.lead, numero: +d.n, op: 'tirar', i: d.i }, 'Balão apagado.', { onde: `Leads › ${l.empresa} › Mensagem ${d.n}`, titulo: `Balão da mensagem ${d.n} de ${l.empresa}`, trecho: trechoDe(p) });
   },
+  usarmodelo: async d => {
+    const l = E.leads.find(x => x.id === d.lead), tipo = E.biblioteca.tipos.find(x => x.id === d.tipo);
+    const baloes = l && tipo ? baloesDoModelo(tipo.exemplos[+d.ex], l) : [];
+    if (baloes.length) await somarPartes(`${d.lead}-${d.n}`, baloes);
+  },
   moverparte: d => { gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'mover', i: d.i, passo: d.passo }); },
   pegarparte: async (d, b) => {
     const p = N.partesDe(lead(d.lead).toques.find(t => t.numero === +d.n))[+d.i], k = `${d.lead}-${d.n}`;
@@ -4828,7 +4858,7 @@ const ACOES = {
     if (filtro.conjunto === d.v) filtro.conjunto = '';
     if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { onde: 'Mercado › Conjuntos', titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
-  excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
+  excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Mercado › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
   editarmetas: () => abrirEditarMetas(),
   fonte_metas: (d, b) => { const caixa = $('#fonte-metas'); caixa.hidden = !caixa.hidden; b.setAttribute('aria-expanded', String(!caixa.hidden)); },
   fecharmetas: () => $('#editar-metas').close(),
@@ -4932,6 +4962,7 @@ const FORMS = {
     const e = document.getElementById(campo);
     if (e) await agir('salvar_mensagens', { lead: e.dataset.lead, mensagens: [{ numero: +e.dataset.n, canal: r.nome }] }, e);
   },
+  contexto: f => agir('editar_lead', { lead: f.dataset.lead, campos: { contexto: f.elements.contexto.value } }, f),
   venda: f => {
     const p = Object.fromEntries(new FormData(f));
     $('#reuniao').close();
