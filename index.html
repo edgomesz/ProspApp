@@ -833,23 +833,45 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 .anexo-arquivo svg { flex: none; color: var(--verde); }
 .anexo-arquivo:hover { color: var(--verde); }
 .historico.comentarios li > div { display: grid; gap: 2px; }
-/* esperando você */
+/* esperando você: só os primeiros na Agenda, o resto numa janela grande */
 .esperando { margin-bottom: 28px; }
-.esperando h2 { font-family: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; font-size: 21px; letter-spacing: 0; display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; color: var(--texto); }
-.esperando h2 span { font-family: inherit; font-size: 13px; font-weight: 700; color: #8a5a00; background: #fff1d6; border-radius: 99px; padding: 1px 9px; }
-.esperando ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.esperando-item { display: flex; align-items: center; gap: 10px; border: 0; background: var(--painel); border-radius: 999px; padding: 7px 14px 7px 12px; box-shadow: 0 1px 2px rgba(20,32,27,.06), 0 0 0 1px rgba(20,32,27,.05); font-size: 13.5px; text-align: left; }
+.esperando-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 10px; }
+.esperando h2 { font-family: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; font-size: 21px; letter-spacing: 0; display: flex; align-items: baseline; gap: 8px; color: var(--texto); }
+.esperando h2 span, .esperando-janela h2 span { font-family: inherit; font-size: 13px; font-weight: 700; color: #8a5a00; background: #fff1d6; border-radius: 99px; padding: 1px 9px; }
+.esperando-grade { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.esperando-grade > li { display: grid; }
+.esperando-item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 10px; row-gap: 3px; width: 100%; height: 100%; border: 0; background: var(--painel); border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(20,32,27,.06), 0 0 0 1px rgba(20,32,27,.05); font-size: 13.5px; text-align: left; }
 .esperando-item:hover { box-shadow: 0 0 0 1.5px var(--verde); color: var(--texto); }
-.esperando-item .ponto { width: 8px; height: 8px; border-radius: 50%; background: #e2a72e; flex: none; }
+.esperando-item .ponto { width: 8px; height: 8px; border-radius: 50%; background: #e2a72e; }
 .esperando-item.data .ponto { background: #5b8fe0; }
-.esperando-item .quem { display: flex; align-items: baseline; gap: 6px; }
-.esperando-item .quem strong { font-weight: 600; }
-.esperando-item small { font-size: 12px; color: var(--suave); }
-.esperando-item .acao { font-size: 12px; font-weight: 600; color: var(--verde); margin-left: 4px; }
+.esperando-item .quem { display: grid; min-width: 0; }
+.esperando-item .quem strong { font-weight: 600; overflow-wrap: anywhere; }
+.esperando-item small { font-size: 12px; color: var(--suave); overflow-wrap: anywhere; }
+.esperando-item .acao { grid-column: 2; font-size: 12px; font-weight: 600; color: var(--verde); }
+.esperando-mais { width: 100%; margin-top: 10px; padding: 11px 14px; border-style: dashed; border-radius: 14px; background: none; color: var(--verde); font-weight: 700; }
+.esperando-mais:hover { background: var(--verde-claro); }
 .esperando-nota { font-size: 12px; color: var(--suave); margin-top: 10px; }
-[data-tema=escuro] .esperando h2 span { background: #2e2717; color: #e2c587; }
+#esperando-todos { width: min(1280px, 96vw); height: min(920px, 94dvh); max-width: none; max-height: none; padding: 0; border-radius: 20px; overflow: hidden; background: var(--fundo); }
+.esperando-janela { height: 100%; display: flex; flex-direction: column; }
+.esperando-janela > header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 18px 24px; background: var(--painel); border-bottom: 1px solid var(--linha); }
+.esperando-janela > header > div { flex: 1 1 280px; min-width: 0; }
+.esperando-janela h2 { font-family: ui-serif, "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; font-size: 24px; display: flex; align-items: baseline; gap: 9px; }
+.esperando-janela .busca-esperando { flex: 0 1 320px; margin: 0; border-radius: 99px; }
+.esperando-corpo { flex: 1; min-height: 0; overflow-y: auto; padding: 20px 24px 28px; }
+.esperando-grupo + .esperando-grupo { margin-top: 26px; }
+.esperando-grupo > h3 { margin-bottom: 12px; color: var(--suave); font-size: 13px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.esperando-corpo .esperando-grade { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.esperando-vazio { color: var(--suave); text-align: center; padding: 56px 20px; }
+@media (max-width: 900px) { .esperando-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) {
+  .esperando-grade { grid-template-columns: 1fr; }
+  .esperando-janela > header, .esperando-corpo { padding-left: 16px; padding-right: 16px; }
+  .esperando-janela .busca-esperando { flex-basis: 100%; order: 3; }
+}
+[data-tema=escuro] .esperando h2 span, [data-tema=escuro] .esperando-janela h2 span { background: #2e2717; color: #e2c587; }
 [data-tema=escuro] .esperando-item { background: var(--painel); box-shadow: 0 0 0 1px #2c2c31; }
 [data-tema=escuro] .esperando-item:hover { box-shadow: 0 0 0 1.5px var(--verde); }
+[data-tema=escuro] .esperando-mais { background: none; }
 </style>
 </head>
 <body>
@@ -866,6 +888,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="claude" aria-label="Pedir ao Claude"></dialog>
 <dialog id="lixeira" aria-label="Lixeira"></dialog>
 <dialog id="config-fluxo" aria-label="Configurar o fluxo"></dialog>
+<dialog id="esperando-todos" aria-label="Esperando você: todos os leads"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -2854,7 +2877,7 @@ function avisar(texto, erro = false) {
   d.textContent = texto;
   if (erro) d.className = 'erro';
   // com um diálogo aberto, o aviso precisa estar dentro dele para aparecer por cima
-  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || $('#esperando-todos[open]') || document.body).append($('#avisos'));
   $('#avisos').append(d);
   while ($$('#avisos > :not(#desfazeres)').length > 3) $('#avisos > :not(#desfazeres)').remove();
   setTimeout(() => d.remove(), Math.max(4000, texto.length * 75));
@@ -2863,7 +2886,7 @@ function avisarDesfazer(texto, volta) { // pequeno, embaixo à esquerda; some em
   const d = document.createElement('div');
   d.className = 'desfazer';
   d.innerHTML = `<svg aria-hidden="true"><rect/><rect class="anda" pathLength="1"/></svg><span>${esc(texto)}</span><button type="button">Desfazer</button>`;
-  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos'));
+  ($('#claude[open]') || $('#lixeira[open]') || $('#reuniao[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || $('#esperando-todos[open]') || document.body).append($('#avisos'));
   if (!$('#desfazeres')) $('#avisos').append(Object.assign(document.createElement('div'), { id: 'desfazeres' }));
   $('#desfazeres').append(d);
   const tempo = $('.anda', d).animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 5000, fill: 'forwards' });
@@ -2952,6 +2975,7 @@ function desenhar() {
   } else if (f.open) f.close();
   if (aba === 'mercado') hidratarAnexos();
   if ($('#lixeira').open) pintarLixeira();
+  if ($('#esperando-todos').open) pintarEsperando();
   if (nichoAberto && nichoEm === 'janela' && $('#reuniao').open) { pintar($('#reuniao'), htmlNicho(nichoAberto)); hidratarAnexos(); }
 }
 const lead = id => E.leads.find(l => l.id === id);
@@ -3178,20 +3202,58 @@ function calendario() {
     <h3 class="dia-titulo">${sel === E.hoje ? 'Hoje' : esc(diaLongo(sel))}</h3>${listaDia(sel)}
   </div>`;
 }
+/* “Esperando você”: a Agenda mostra só os primeiros; o resto fica na janela grande */
+const LIMITE_ESPERANDO = 6;
+let buscaEsperando = '';
+const esperandoAgora = () => ({
+  pend: E.leads.filter(l => l.msg_pendente),
+  semData: E.leads.filter(l => l.sem_data && !l.msg_pendente),
+});
+const itemEsperando = (l, data) => `<li data-busca="${esc(semAcento(`${l.empresa} ${l.nicho || ''}`))}"><button class="esperando-item${data ? ' data' : ''}" data-a="ficha" data-lead="${l.id}"><span class="ponto"></span><span class="quem"><strong>${esc(l.empresa)}</strong>${l.nicho ? `<small>${esc(l.nicho)}</small>` : ''}</span><span class="acao">${data ? 'Definir data →' : 'Escrever mensagens →'}</span></button></li>`;
+function htmlEsperandoTodos() {
+  const { pend, semData } = esperandoAgora(), total = pend.length + semData.length;
+  const grupo = (titulo, leads, data) => leads.length ? `<section class="esperando-grupo"><h3>${titulo} (${leads.length})</h3><ul class="esperando-grade">${leads.map(l => itemEsperando(l, data)).join('')}</ul></section>` : '';
+  return `<div class="esperando-janela"><header><div><h2>Esperando você <span>${total}</span></h2><p class="suave pequeno">Clique num lead para escrever as mensagens. Ao fechar a ficha, você volta para esta lista.</p></div>
+    <input class="busca-esperando" id="busca-esperando" type="search" placeholder="Buscar por empresa ou nicho…" value="${esc(buscaEsperando)}" aria-label="Buscar entre os leads esperando você">
+    <button type="button" class="ic-ficha fechar-x" data-a="fecharesperando" aria-label="Fechar" title="Fechar">✕</button></header>
+    <div class="esperando-corpo">${total ? grupo('Escrever mensagens', pend, false) + grupo('Definir data', semData, true) : '<p class="esperando-vazio">Nada esperando você. 🎉</p>'}
+    <p class="esperando-vazio" id="esperando-sem-resultado" hidden>Nenhum lead com essa busca.</p></div></div>`;
+}
+function filtrarEsperando() {
+  const d = $('#esperando-todos'), q = semAcento(buscaEsperando);
+  let visiveis = 0;
+  for (const g of $$('.esperando-grupo', d)) {
+    let n = 0;
+    for (const li of $$('li[data-busca]', g)) { const mostra = !q || li.dataset.busca.includes(q); li.hidden = !mostra; if (mostra) n++; }
+    g.hidden = !n; visiveis += n;
+  }
+  const vazio = $('#esperando-sem-resultado', d);
+  if (vazio) vazio.hidden = !!visiveis || !q;
+}
+function pintarEsperando() {
+  const d = $('#esperando-todos'), corpo = $('.esperando-corpo', d), alto = corpo?.scrollTop || 0, av = $('#avisos'), dentro = d.contains(av), buscando = document.activeElement?.id === 'busca-esperando';
+  if (dentro) document.body.append(av);
+  d.innerHTML = htmlEsperandoTodos();
+  if (dentro) d.append(av);
+  if (buscando) { const b = $('#busca-esperando', d); b.focus({ preventScroll: true }); b.setSelectionRange(b.value.length, b.value.length); }
+  filtrarEsperando();
+  if ($('.esperando-corpo', d)) $('.esperando-corpo', d).scrollTop = alto;
+}
 function telaAgenda() {
   const a = E.agenda.hoje, s = E.plano.semana, r = E.plano.taxas_reais;
   const enviados = E.leads.flatMap(l => l.toques).filter(t => t.enviado_em === E.hoje).length;
-  const pend = E.leads.filter(l => l.msg_pendente);
-  const semData = E.leads.filter(l => l.sem_data && !l.msg_pendente);
+  const { pend, semData } = esperandoAgora();
+  const esperando = [...pend.map(l => [l, false]), ...semData.map(l => [l, true])];
+  const ocultos = esperando.length - LIMITE_ESPERANDO;
   const comAcao = E.leads.filter(l => l.dicas.some(d => d.acao && d.acao !== 'claude_toques')).slice(0, 8);
   const cartao = (n, t, extra = '') => `<div class="painel"><div class="numero">${n}</div><p class="suave">${t}</p>${extra}</div>`;
   const barra = `<div class="trilho fino"><i style="width:${s.meta ? Math.min(100, s.cadastrados / s.meta * 100) : 0}%"></i></div>`;
   const proximos = Array.from({ length: 7 }, (_, i) => N.somarDias(E.hoje, i + 1)).filter(d => itensDoDia(d).total);
   return `<div class="cab"><div><h1>Agenda</h1><p>${diaLongo(E.hoje)}</p></div><button class="forte" data-a="novo" data-v="primeiro">+ Novo lead</button></div>${avisoBackup()}
   <section class="grade">${cartao(a.toques.length, 'mensagens para enviar')}${cartao(enviados, 'enviados hoje')}${cartao(`${s.cadastrados} de ${s.meta}`, 'leads na semana', barra)}${cartao(pend.length, 'leads sem mensagem')}${cartao(pct(r.resposta), 'taxa de resposta', `<p class="suave pequeno">${r.contatados} ${r.contatados === 1 ? 'lead contatado' : 'leads contatados'}</p>`)}</section>
-  ${pend.length || semData.length ? `<section class="esperando"><h2>Esperando você <span>${pend.length + semData.length}</span></h2>
-    <ul>${pend.map(l => `<li><button class="esperando-item" data-a="ficha" data-lead="${l.id}"><span class="ponto"></span><span class="quem"><strong>${esc(l.empresa)}</strong>${l.nicho ? `<small>${esc(l.nicho)}</small>` : ''}</span><span class="acao">Escrever mensagens →</span></button></li>`).join('')}
-    ${semData.map(l => `<li><button class="esperando-item data" data-a="ficha" data-lead="${l.id}"><span class="ponto"></span><span class="quem"><strong>${esc(l.empresa)}</strong>${l.nicho ? `<small>${esc(l.nicho)}</small>` : ''}</span><span class="acao">Definir data →</span></button></li>`).join('')}</ul>
+  ${esperando.length ? `<section class="esperando"><div class="esperando-topo"><h2>Esperando você <span>${esperando.length}</span></h2>${ocultos > 0 ? `<button class="mini" data-a="abriresperando">Ver todos os ${esperando.length} →</button>` : ''}</div>
+    <ul class="esperando-grade">${esperando.slice(0, LIMITE_ESPERANDO).map(([l, data]) => itemEsperando(l, data)).join('')}</ul>
+    ${ocultos > 0 ? `<button class="esperando-mais" data-a="abriresperando">+ ${ocultos} ${ocultos === 1 ? 'lead oculto' : 'leads ocultos'} — clique para ver todos</button>` : ''}
     <p class="esperando-nota">Primeiro as mensagens, depois a data. Com data, o lead entra no calendário.</p></section>` : ''}
   <div class="agenda">
     <div class="principal">
@@ -4567,6 +4629,8 @@ const ACOES = {
     if (await apagar('excluir_conjunto', { id: d.v }, `Conjunto ${nome} excluído.`, { onde: 'Mercado › Conjuntos', titulo: `Conjunto ${nome}` })) $('#reuniao').close();
   },
   excluirtipo: async d => { const nome = E.biblioteca.tipos.find(x => x.id === d.v)?.nome; await apagar('excluir_tipo', { id: d.v }, `Tipo ${nome} excluído.`, { onde: 'Ajustes › Tipos de mensagem', titulo: `Tipo de mensagem ${nome}` }); },
+  abriresperando: () => { buscaEsperando = ''; pintarEsperando(); $('#esperando-todos').showModal(); if (matchMedia('(pointer: fine)').matches) $('#busca-esperando')?.focus(); },
+  fecharesperando: () => $('#esperando-todos').close(),
   abrirlixeira: () => { pintarLixeira(); $('#lixeira').showModal(); },
   fecharlixeira: () => $('#lixeira').close(),
   trazerlixo: d => agir('desfazer_acao', { lixo: d.v }, null, true),
@@ -4707,6 +4771,7 @@ document.addEventListener('submit', e => { e.preventDefault(); FORMS[e.target.da
 document.addEventListener('input', e => {
   const x = e.target;
   if (x.id && x.type !== 'file') x.dataset.sujo = 1;
+  if (x.id === 'busca-esperando') { delete x.dataset.sujo; buscaEsperando = x.value; return filtrarEsperando(); }
   if (x.dataset.fjn) { delete x.dataset.sujo; fJornada[x.dataset.fjn].n = x.value.replace(/\D/g, ''); return filtrarJornada(x.dataset.fjn); }
   if (x.dataset.fju) { delete x.dataset.sujo; fJornada[x.dataset.fju].u = x.value; return filtrarJornada(x.dataset.fju); }
   if (x.closest('[data-tempo]') && nichoAberto) return anotarTempo(x.closest('[data-tempo]'), x.tagName === 'SELECT');
@@ -4795,11 +4860,11 @@ $('#ficha').addEventListener('close', () => {
   if (gravandoAudio) gravandoAudio.stop();
   editarParte = null; editarNota = null;
   if (tocando) { tocando.som.pause(); tocando = null; }
-  document.body.append($('#avisos'));
+  ($('#esperando-todos[open]') || document.body).append($('#avisos')); // voltando para a lista, o aviso fica dentro dela
   $('#ficha').innerHTML = '';
   carregar(); // a ficha pode ter mudado o que a agenda mostra
 });
-for (const d of ['#reuniao', '#claude', '#pergunta', '#lixeira', '#config-fluxo']) $(d).addEventListener('close', () => ($('#lixeira[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || document.body).append($('#avisos')));
+for (const d of ['#reuniao', '#claude', '#pergunta', '#lixeira', '#config-fluxo', '#esperando-todos']) $(d).addEventListener('close', () => ($('#lixeira[open]') || $('#config-fluxo[open]') || $('#ficha[open]') || $('#esperando-todos[open]') || document.body).append($('#avisos')));
 $('#config-fluxo').addEventListener('close', () => { editandoSeq = false; $('#config-fluxo').innerHTML = ''; });
 $('#config-fluxo').addEventListener('cancel', e => { e.preventDefault(); fecharComCuidado($('#config-fluxo')); });
 
