@@ -4820,7 +4820,7 @@ const ACOES = {
     $('#sugestao-modelo')?.close();
     const l = E.leads.find(x => x.id === d.lead), tipo = E.biblioteca.tipos.find(x => x.id === d.tipo);
     const baloes = l && tipo ? baloesDoModelo(tipo.exemplos[+d.ex], l) : [];
-    if (baloes.length) await somarPartes(`${d.lead}-${d.n}`, baloes);
+    if (baloes.length) await somarPartes(`${d.lead}-${d.n}`, baloes.map(texto => ({ texto }))); // cada balão entra como parte da mensagem
   },
   moverparte: d => { gravarFeitos(`${d.lead}-${d.n}`, []); agir('partes', { lead: d.lead, numero: +d.n, op: 'mover', i: d.i, passo: d.passo }); },
   pegarparte: async (d, b) => {
