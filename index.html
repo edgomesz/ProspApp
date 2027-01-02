@@ -768,6 +768,15 @@ details.tipo-msg > summary::-webkit-details-marker { display: none; }
 .balao-caixa .tirar:hover { color: var(--ruim); background: var(--painel2); }
 .compositor-modelo { width: min(680px, 100%); margin: 22px auto 0; }
 .botao-sugestao { font-size: .88em; padding: 5px 14px; border-radius: 999px; }
+.botao-data { width: 100%; text-align: left; border-radius: 12px; padding: 10px 14px; }
+#calendario { width: min(420px, 94vw); }
+.cal-grade { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.cal-grade .cal-semana { font-size: .82em; font-weight: 700; color: var(--suave); padding: 6px 0; }
+.cal-dia { border: 0; background: none; border-radius: 50%; width: 42px; height: 42px; margin: 0 auto; padding: 0; font-size: 15px; }
+.cal-dia:hover { background: var(--verde-claro); }
+.cal-dia.fora { color: var(--suave); opacity: .45; }
+.cal-dia.hoje { box-shadow: inset 0 0 0 2px #c9a45c; }
+.cal-dia.escolhido { background: #c9a45c; color: #171410; font-weight: 800; }
 #sugestao-modelo { width: min(680px, 94vw); }
 #sugestao-modelo .modelo-msg { border: 0; padding: 0; }
 details.msg-ficha > summary { justify-content: flex-start; font-size: 16px; }
@@ -974,6 +983,7 @@ button.fav[aria-pressed=true] path { fill: #e0a526; }
 <dialog id="esperando-todos" aria-label="Esperando você: todos os leads"></dialog>
 <dialog id="editar-metas" aria-label="Editar metas"></dialog>
 <dialog id="sugestao-modelo" aria-label="Sugestão de modelo"></dialog>
+<dialog id="calendario" aria-label="Escolher a data de envio"></dialog>
 <dialog id="pergunta" aria-label="Pergunta"></dialog>
 <div id="avisos" role="status" aria-live="polite"></div>
 <div id="atalho-dados">
@@ -1513,6 +1523,19 @@ function datar(b, l, inicio) {
   for (const t of pendentes(l)) if (t.sequencia === l.sequencia) t.data = somarFluxo(b.config, f, inicio, t.dia - 1);
   return inicio;
 }
+function sincronizarToques(b, l) { // passo novo no fluxo vira mensagem nova nos leads que já estão nele
+  const f = b.config.sequencias.find(x => x.id === l.sequencia);
+  if (!f || l.arquivado || !l.toques.some(t => t.sequencia === f.id && t.status === 'pendente')) return 0;
+  let criadas = 0;
+  for (const passo of f.passos) {
+    if (l.toques.some(t => t.sequencia === f.id && t.dia === passo.dia && t.status !== 'cancelado')) continue;
+    const t = novoToque(f.id, maiorNumero(l) + 1, passo.dia, passo.tipo, canalPossivel(l, passo.canal));
+    const ref = l.toques.filter(x => x.sequencia === f.id && x.dia < passo.dia && (x.data || x.enviado_em)).sort((a, c) => a.dia - c.dia).at(-1);
+    if (ref) t.data = somarFluxo(b.config, f, ref.data || ref.enviado_em, passo.dia - ref.dia);
+    l.toques.push(t); criadas++;
+  }
+  return criadas;
+}
 function criarToques(b, l, seqId) {
   const ultimo = maiorNumero(l);
   l.sequencia = seqId;
@@ -1642,7 +1665,7 @@ function salvarMensagens(b, id, lista, exigirAvaliacao = false) {
     }
     if ('tipo' in item && (item.tipo === '' || b.biblioteca.tipos.some(x => x.id === item.tipo))) t.tipo = item.tipo;
     if (item.canal) { exigirCanal(b, item.canal); t.canal = item.canal; }
-    if (item.data) t.data = lerData(item.data);
+    if ('data' in item) t.data = item.data ? lerData(item.data) : null;
     if (t.agendado && !igual(antes, [partesDe(t), t.canal, t.data])) {
       t.agendado = false;
       avisos.push(`A mensagem ${t.numero} já estava agendada no aplicativo. Atualize lá também.`);
@@ -2180,6 +2203,7 @@ function migrar(b) {
   b.config.fonte_metas ??= { fluxo: '', coluna: 'extraido' }; // de onde a meta de leads puxa; '' = todos os leads cadastrados
   b.config.notas_nicho ??= {};
   b.config.fichas_nicho ??= {};
+  for (const l of b.dados.leads) sincronizarToques(b, l); // fluxo ganhou mensagem: lead que já está nele ganha também
   for (const [k, texto] of Object.entries(b.config.notas_nicho)) { // a anotação única virou a primeira do histórico, sem data
     if (texto) ((b.config.fichas_nicho[k] ??= {}).historico ??= []).unshift({ quando: '', texto, anexos: [] });
     delete b.config.notas_nicho[k];
@@ -2388,9 +2412,14 @@ function salvarSequencia(b, s) {
     return { dia, tipo: p.tipo, canal: p.canal };
   });
   if (!passos.length) throw new Erro('A sequência precisa de pelo menos uma mensagem.');
-  if (s.id) Object.assign(acharSequencia(b, s.id), { nome, passos });
-  else b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos });
-  return 'Sequência salva. Vale para leads novos; os atuais não mudam.';
+  if (s.id) {
+    Object.assign(acharSequencia(b, s.id), { nome, passos });
+    let criadas = 0;
+    for (const l of b.dados.leads) if (l.sequencia === s.id) criadas += sincronizarToques(b, l);
+    return criadas ? `Fluxo salvo. ${criadas} ${criadas === 1 ? 'mensagem nova entrou' : 'mensagens novas entraram'} nos leads que já estão nele.` : 'Fluxo salvo.';
+  }
+  b.config.sequencias.push({ id: idLivre(nome, b.config.sequencias.map(x => x.id)), nome, passos });
+  return 'Fluxo salvo.';
 }
 function salvarTipo(b, t) {
   const nome = String(t.nome ?? '').trim();
@@ -3862,6 +3891,26 @@ function htmlSugestaoModelo(l, t) {
     </div>`).join('') || '<p class="suave">Nenhum modelo cadastrado ainda. Cadastre em Mercado › Tipos de mensagem.</p>'}
   </div>`;
 }
+let calAlvo = null; // { lead, n, mes } do calendário de agendar
+function htmlCalendario() {
+  const [ano, mes] = calAlvo.mes.split('-').map(Number);
+  const primeiro = `${calAlvo.mes}-01`, inicio = N.somarDias(primeiro, -((new Date(primeiro + 'T12:00').getDay())));
+  const nomeMes = new Date(primeiro + 'T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const t = E.leads.find(l => l.id === calAlvo.lead)?.toques.find(x => x.numero === calAlvo.n);
+  const dias = Array.from({ length: 42 }, (_, i) => N.somarDias(inicio, i));
+  const atalho = (rotulo, data) => `<button type="button" class="botao-fantasma botao-sugestao" data-a="escolherdata" data-v="${data}">${rotulo}</button>`;
+  const seg = N.somarDias(E.hoje, ((8 - ((new Date(E.hoje + 'T12:00').getDay() + 6) % 7)) % 7) || 7);
+  return `<div class="pilha">
+    <div class="linha entre"><strong style="text-transform:capitalize">${nomeMes}</strong>
+      <span class="linha"><button type="button" class="ic-ficha" data-a="mescalendario" data-v="-1" aria-label="Mês anterior">‹</button><button type="button" class="ic-ficha" data-a="mescalendario" data-v="1" aria-label="Próximo mês">›</button>
+      <button type="button" class="ic-ficha fechar-x" data-a="fecharcalendario" aria-label="Fechar" title="Fechar">${IC.x}</button></span></div>
+    <div class="cal-grade">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(d => `<span class="cal-semana">${d}</span>`).join('')}
+      ${dias.map(d => `<button type="button" class="cal-dia${d.slice(0, 7) !== calAlvo.mes ? ' fora' : ''}${d === E.hoje ? ' hoje' : ''}${t?.data === d ? ' escolhido' : ''}" data-a="escolherdata" data-v="${d}">${+d.slice(8)}</button>`).join('')}
+    </div>
+    <div class="linha" style="flex-wrap:wrap">${atalho('Hoje', E.hoje)}${atalho('Amanhã', N.somarDias(E.hoje, 1))}${atalho('+2 dias', N.somarDias(E.hoje, 2))}${atalho('Próxima segunda', seg)}
+      ${t?.data ? '<button type="button" class="texto perigo" data-a="escolherdata" data-v="">Limpar</button>' : ''}</div>
+  </div>`;
+}
 function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   const k = `${l.id}-${t.numero}`, attr = `data-lead="${l.id}" data-n="${t.numero}"`, ps = N.partesDe(t), enviada = t.status === 'enviado';
   const pronta = !!(t.mensagem && t.data);
@@ -3871,7 +3920,7 @@ function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
   return `<details class="msg-ficha dobra${enviada ? ' enviada' : pronta ? '' : ' pendente'}" id="msg-${k}"><summary><span class="tit-msg">Mensagem ${t.numero} <span class="suave pequeno">${ps.length ? quantos(ps.length) : 'Nenhum balão ainda'}</span></span><span class="linha">${estado}${enviada ? '' : seloToque(t)}</span></summary>
     ${lista}${enviada ? '' : `${compositor(k, ps.length ? 'Escreva o próximo balão…' : 'Escreva o primeiro balão…', `Escrever balão da mensagem ${t.numero}`)}
     <div class="campos">
-      <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
+      <label>Data de envio<button type="button" class="botao-data" data-a="abrircalendario" ${attr}>${t.data ? dia(t.data) : 'Escolher a data…'}</button></label>
       <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
     </div>${recomendacao(l, t)}${ps.length ? '' : botaoSugestaoModelo(l, t)}
     `}
@@ -3968,7 +4017,7 @@ function ficha(l) {
     ${l.pode_desfazer ? `<button class="texto" data-a="desfazer" data-lead="${l.id}">Desfazer: ${esc(l.pode_desfazer.toLowerCase())}</button>` : ''}
     ${l.arquivado ? `<button data-a="desarquivar" data-lead="${l.id}">Tirar do arquivo</button>` : ''}
   </section>
-  <section class="pilha"><div class="linha entre"><h2>Mensagens</h2>${pend.length ? `<button data-a="claudetoques" data-lead="${l.id}">${pend.some(t => t.mensagem) ? 'Reescrever com o Claude' : 'Escrever com o Claude'}</button>` : ''}</div>
+  <section class="pilha"><h2>Mensagens</h2>
     ${pend.some(t => !t.mensagem || !t.data) ? '<p class="suave">Clique numa mensagem para abrir. Escreva os balões e escolha a data: só com data ela entra na Agenda. Tudo salva sozinho.</p>' : ''}
     ${!l.sequencia ? `<div class="sem-fluxo-ficha"><p>Este lead está na base, <b>sem fluxo</b>. Coloque num fluxo para ele ganhar as mensagens.</p>
       <div class="linha"><select id="ficha-fluxo" aria-label="Fluxo" style="width:auto;margin:0"><option value="">Escolha o fluxo…</option>${opcoes(E.config.sequencias.map(s => [s.id, s.nome]), '')}</select><button class="forte" data-a="colocarfluxo" data-lead="${l.id}">Colocar no fluxo</button></div></div>` : ''}
@@ -4104,7 +4153,7 @@ function telaFluxos() {
         <button class="camada-corpo" data-a="abrirfluxo" data-v="${f.id}"><span class="linha" style="gap:8px"><strong>${esc(f.nome)}</strong></span>
           <span class="suave pequeno">${f.passos.length} ${f.passos.length === 1 ? 'mensagem' : 'mensagens'} · ${textoDias(f)}${espera ? ` · ${espera} a caminho` : ''}</span></button>
         <div class="numeros"><div><b>${ativos.length}</b><span>leads</span></div><div><b>${resp}</b><span>responderam</span></div><div><b>${contatados ? Math.round(resp / contatados * 100) + '%' : '–'}</b><span>resposta</span></div></div>
-        <div class="acoes-fluxo"><button class="mini" data-a="abrirfluxo" data-v="${f.id}">Abrir ${IC.seta}</button>${menu('Opções do fluxo ' + f.nome, `<button data-a="exportarfluxo" data-v="${f.id}">Exportar fluxo</button><button data-a="exportarfluxoleads" data-v="${f.id}">Exportar os leads deste fluxo</button>`)}
+        <div class="acoes-fluxo"><button class="mini" data-a="abrirfluxo" data-v="${f.id}">Abrir ${IC.seta}</button>${menu('Opções do fluxo ' + f.nome, `<button data-a="configfluxodireto" data-v="${f.id}">Configurar fluxo</button><button data-a="exportarfluxo" data-v="${f.id}">Exportar fluxo</button><button data-a="exportarfluxoleads" data-v="${f.id}">Exportar os leads deste fluxo</button>`)}
           <span class="ordem"><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i - 1}" aria-label="Subir ${esc(f.nome)}" title="Subir" ${i ? '' : 'disabled'}>↑</button><button data-a="ordemfluxo" data-v="${f.id}" data-pos="${i + 1}" aria-label="Descer ${esc(f.nome)}" title="Descer" ${i < fs.length - 1 ? '' : 'disabled'}>↓</button></span></div>
       </div><p class="regra-fluxo">${resumoFim(f)}${regras.length ? ` · ⚡ ${regras.join(' · ')}` : ''}</p></div></li>`;
   };
@@ -4739,6 +4788,7 @@ const ACOES = {
   abrirfluxo: d => { invAberto = false; selInv.clear(); fluxoAberto = d.v; buscaAberta = false; editandoSeq = false; sel.clear(); modoSel = false; $('#tela').innerHTML = ''; desenhar(); scrollTo(0, 0); },
   voltarfluxos: () => { fluxoAberto = null; editandoSeq = false; sel.clear(); $('#tela').innerHTML = ''; desenhar(); },
   configfluxo: () => abrirConfigFluxo(),
+  configfluxodireto: d => { fluxoAberto = d.v; abrirConfigFluxo(); },
   fecharconfig: () => fecharComCuidado($('#config-fluxo')),
   abrirbusca: () => {
     buscaAberta = !(buscaAberta || filtro.busca); // fechar a busca também limpa o que foi digitado
@@ -4814,6 +4864,23 @@ const ACOES = {
     setTimeout(() => { b.innerHTML = antes; b.title = 'Copiar esta mensagem'; }, 1400);
   },
   tirarbalao: (d, b) => { b.closest('.balao-caixa')?.remove(); },
+  abrircalendario: d => {
+    const t = E.leads.find(l => l.id === d.lead)?.toques.find(x => x.numero === +d.n);
+    calAlvo = { lead: d.lead, n: +d.n, mes: (t?.data || E.hoje).slice(0, 7) };
+    const dlg = $('#calendario'); dlg.innerHTML = htmlCalendario();
+    if (!dlg.open) dlg.showModal();
+  },
+  fecharcalendario: () => $('#calendario')?.close(),
+  mescalendario: d => {
+    const [ano, mes] = calAlvo.mes.split('-').map(Number);
+    const novo = new Date(ano, mes - 1 + (+d.v), 1);
+    calAlvo.mes = `${novo.getFullYear()}-${String(novo.getMonth() + 1).padStart(2, '0')}`;
+    $('#calendario').innerHTML = htmlCalendario();
+  },
+  escolherdata: async d => {
+    $('#calendario')?.close();
+    if (calAlvo) await agir('salvar_mensagens', { lead: calAlvo.lead, mensagens: [{ numero: calAlvo.n, data: d.v || null }] });
+  },
   abrirmodelo: d => {
     const l = E.leads.find(x => x.id === d.lead), t = l?.toques.find(x => x.numero === +d.n), dlg = $('#sugestao-modelo');
     if (!l || !t || !dlg) return;
