@@ -98,6 +98,7 @@ input::placeholder, textarea::placeholder { color: #7a8781; }
 .largo { grid-column: 1 / -1; }
 
 .toque { display: grid; gap: 12px; }
+.toque.atraso { border-left: 4px solid var(--ruim); }
 .toque .msg { white-space: pre-wrap; background: var(--bolha); border-radius: 4px 18px 18px 18px; padding: 16px 18px; overflow-wrap: anywhere; max-width: 70ch; font-size: 15.5px; }
 .etiqueta { font-size: 12.5px; font-weight: 600; color: var(--suave); background: var(--painel2); border-radius: 99px; padding: 3px 11px; white-space: nowrap; }
 .etiqueta.ouro { color: #7a5200; background: #fff1d6; }
@@ -3258,21 +3259,19 @@ async function enviarBalao(k) {
 }
 function cartaoToque(t) {
   const attr = `data-lead="${t.lead}" data-n="${t.numero}"`;
-  return `<article class="painel toque">
+  return `<article class="painel toque${t.atrasado ? ' atraso' : '' }">
     <div class="linha entre">
       <div class="linha"><button class="nome" data-a="ficha" data-lead="${t.lead}">${esc(t.empresa)}</button><span class="suave">${htmlDonos(t)}</span></div>
       <div class="linha">
         ${seloPrio(t.prioridade)}
-        ${t.atrasado ? `<span class="etiqueta ruim">Atrasado desde ${dia(t.data)}</span>` : ''}
-        ${t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : ''}
+        ${t.atrasado ? `<span class="etiqueta ruim">⚠ Em atraso desde ${dia(t.data)}</span>` : ''}
       </div>
     </div>
     <p class="suave">Mensagem ${t.numero} por <strong>${esc(t.canal)}</strong>${t.nome_tipo ? `: ${esc(t.nome_tipo)}` : ''}</p>
     ${t.mensagem ? envioRapido(t) : `<div class="linha"><span>Sem mensagem ainda.</span><button data-a="claudetoques" data-lead="${t.lead}">Escrever com o Claude</button></div>`}
     <div class="linha">
       ${abrirCanal(t)}
-      <button class="forte" data-a="enviado" ${attr}>Enviado</button>
-      ${t.mensagem ? botaoAgendado(t, attr) : ''}
+      <button class="forte" data-a="enviado" ${attr}>Marcar como enviada</button>
     </div>
     <details id="fb-${t.lead}-${t.numero}"><summary>Registrar feedback</summary>${botoesFeedback(t.lead)}</details>
   </article>`;
@@ -3824,9 +3823,7 @@ function linkSeguro(u) {
     return /^https?:$/.test(x.protocol) ? x.href : '';
   } catch { return ''; }
 }
-function seloToque(t) { // usado também ao salvar
-  return t.agendado ? '<span class="etiqueta bom">Agendado no app</span>' : '';
-}
+function seloToque(t) { return ''; } // sem selo de agendamento: Eduardo não agenda em outro aplicativo
 function recomendacao(l, t) { // o que o fluxo manda para esta mensagem
   const f = E.config.sequencias.find(s => s.id === t.sequencia), p = f?.passos.find(x => x.dia === t.dia);
   if (!f) return '';
@@ -3850,10 +3847,18 @@ function botaoSugestaoModelo(l, t) { // só um botãozinho discreto; o modelo ab
 function htmlSugestaoModelo(l, t) {
   return `<div class="pilha">
     <div class="linha entre"><h2 style="margin:0">Sugestão de modelo</h2><button type="button" class="ic-ficha fechar-x" data-a="fecharmodelo" aria-label="Fechar" title="Fechar">${IC.x}</button></div>
-    ${modelosDaMensagem(l, t).map(m => `<div class="modelo-msg">
-      <div class="linha entre"><strong>${esc(m.x.nome)}${m.x.exemplos.length > 1 ? ` ${m.i + 1}` : ''}</strong><span class="suave pequeno">${m.baloes.length} ${m.baloes.length === 1 ? 'balão' : 'balões'}</span></div>
-      <div class="baloes">${m.baloes.map(b => `<span class="balao-modelo">${esc(b)}</span>`).join('')}</div>
-      <div class="linha" style="justify-content:center"><button class="forte" data-a="usarmodelo" data-lead="${l.id}" data-n="${t.numero}" data-tipo="${esc(m.x.id)}" data-ex="${m.i}">Usar este modelo</button></div>
+    ${modelosDaMensagem(l, t).map(m => `<div class="pilha" style="gap:0">
+      <button type="button" class="tipo-linha" data-a="expandirmodelo" aria-expanded="false">
+        <span class="letra-tipo">${esc((m.x.nome || '?').trim().charAt(0).toUpperCase())}</span>
+        <strong>${esc(m.x.nome)}${m.x.exemplos.length > 1 ? ` ${m.i + 1}` : ''}</strong>
+        ${m.x.objetivo ? `<span class="selo-objetivo">${esc(m.x.objetivo)}</span>` : ''}
+      </button>
+      <div class="modelo-expandido" hidden>
+        <div class="baloes" style="display:grid;gap:8px;justify-items:center;margin:16px 0">
+          ${m.baloes.map(b => `<span class="balao-modelo">${esc(b)}</span>`).join('')}
+        </div>
+        <div class="linha" style="justify-content:center"><button class="forte" data-a="usarmodelo" data-lead="${l.id}" data-n="${t.numero}" data-tipo="${esc(m.x.id)}" data-ex="${m.i}">Usar este modelo</button></div>
+      </div>
     </div>`).join('') || '<p class="suave">Nenhum modelo cadastrado ainda. Cadastre em Mercado › Tipos de mensagem.</p>'}
   </div>`;
 }
@@ -3869,7 +3874,7 @@ function mensagemFicha(l, t) { // fechada, é uma linha; aberta, os balões
       <label>Data de envio<input type="date" id="td-${k}" data-toque="data" ${attr} value="${t.data || ''}"></label>
       <label>Onde enviar<select id="tc-${k}" data-toque="canal" ${attr} data-canal="${k}">${opcoes(canais, t.canal)}</select></label>
     </div>${recomendacao(l, t)}${ps.length ? '' : botaoSugestaoModelo(l, t)}
-    ${t.mensagem ? `<div class="linha"><button data-a="enviado" ${attr}>Marcar como enviada</button>${pronta ? botaoAgendado(t, attr) : ''}</div>` : ''}`}
+    `}
   </details>`;
 }
 function textoEvento(e) {
@@ -4816,6 +4821,15 @@ const ACOES = {
     if (!dlg.open) dlg.showModal();
   },
   fecharmodelo: () => $('#sugestao-modelo')?.close(),
+  expandirmodelo: (d, b) => {
+    const caixa = b.parentElement.querySelector('.modelo-expandido');
+    const abrir = caixa.hidden;
+    $$('#sugestao-modelo .modelo-expandido').forEach(x => x.hidden = true);
+    $$('#sugestao-modelo .tipo-linha').forEach(x => { x.classList.remove('aberto'); x.setAttribute('aria-expanded', 'false'); });
+    caixa.hidden = !abrir;
+    b.classList.toggle('aberto', abrir);
+    b.setAttribute('aria-expanded', String(abrir));
+  },
   usarmodelo: async d => {
     $('#sugestao-modelo')?.close();
     const l = E.leads.find(x => x.id === d.lead), tipo = E.biblioteca.tipos.find(x => x.id === d.tipo);
